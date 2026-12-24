@@ -20,6 +20,7 @@ const ART: Record<NewsDef['id'], (state: GameState) => Doodle> = {
   showdown: (s) => lookOf(s.levelId).boss(),
   builds: (s) => buildArt(s.levelId, 5),
   mega: () => rockArt(),
+  march: () => icon('boots'),
   golden: (s) => weaponArt(s.levelId, 0, 'item'),
   race: () => portraitArt({ hair: 1, hat: 1 }, 13),
   souvenirs: () => icon('snowGlobe'),

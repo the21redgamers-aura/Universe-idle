@@ -124,15 +124,15 @@ export class Sound {
         break;
       case 'buy':
         // Two quick pencil scratches.
-        this.hiss(3300 * shift, 2.4, 0, 0.06, 0.3);
-        this.hiss(4100 * shift, 2.4, 0.07, 0.05, 0.24);
+        this.hiss(3300 * shift, 2.4, 0, 0.06, 0.95);
+        this.hiss(4100 * shift, 2.4, 0.07, 0.05, 0.75);
         break;
       case 'upgrade':
         this.hiss(3600, 2.4, 0, 0.08, 0.25);
         [523, 659, 784].forEach((pitch, i) => this.tone('triangle', pitch, pitch, 0.05 + i * 0.07, 0.14, 0.2));
         break;
       case 'paper':
-        for (let i = 0; i < 5; i++) this.hiss(1500 + Math.random() * 3200, 0.7, i * 0.045, 0.09, 0.16);
+        for (let i = 0; i < 5; i++) this.hiss(1500 + Math.random() * 3200, 0.7, i * 0.045, 0.09, 0.32);
         break;
       case 'fanfare':
         [[392, 0, 0.13], [392, 0.15, 0.1], [523, 0.27, 0.16], [659, 0.45, 0.16], [784, 0.63, 0.42]]
@@ -151,7 +151,7 @@ export class Sound {
       case 'mega':
         // It whistles on the way down, and then the ground says something.
         this.tone('sine', 1300, 300, 0, 0.32, 0.16);
-        this.tone('sine', 130, 38, 0.32, 0.45, 0.75);
+        this.tone('sine', 130, 38, 0.32, 0.45, 0.4);
         this.tone('triangle', 360, 90, 0.32, 0.16, 0.4);
         this.hiss(420, 0.6, 0.32, 0.26, 0.45);
         break;

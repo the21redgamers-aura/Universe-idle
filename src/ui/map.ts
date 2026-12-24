@@ -5,6 +5,7 @@ import { levelOf, type GameState } from '../engine/state.ts';
 import { lookOf, type MapArt } from './art/looks.ts';
 import { doodle, type Pen } from './art/pen.ts';
 import { WORLD_SIZE } from './art/world.ts';
+import { createCampaign } from './campaign.ts';
 import { hideCard, withCard } from './cards.ts';
 import { Bar, button, el, setClass, setHidden, setText } from './dom.ts';
 import { icon, type IconName } from './art/icons.ts';
@@ -21,9 +22,8 @@ import { lostWorld, number, ofAll, places, specialtyLine } from './words.ts';
 /** Without an end, the map starts over after every last page. */
 const pagesNow = (state: GameState): Territory[] => conquestOrder(state).slice(-levelOf(state).numbers.territoryHealth.length);
 
-const pathOf = (draw: (p: Pen) => void): string => doodle(draw, 'gray', 2.2).frames[0].map((part) => part.d).join('');
-
-function worldSvg({ title, backdrop, orbits, lands, details, flags }: MapArt): string {
+function worldSvg({ title, backdrop, orbits, lands, details, flags, wobble = 2.2 }: MapArt): string {
+  const pathOf = (draw: (p: Pen) => void): string => doodle(draw, 'gray', wobble).frames[0].map((part) => part.d).join('');
   const [width, height] = WORLD_SIZE;
   const coasts = backdrop.map(({ draw, look }) => `<path class="${look}" d="${pathOf(draw)}"/>`).join('');
   const shapes = Object.entries(lands).map(([id, draw]) => {
@@ -157,6 +157,7 @@ export function createMap(ui: Ui): Part {
     lands.get(order[(at + step + order.length) % order.length].id)?.focus();
   });
 
+  const drawCampaign = createCampaign(world.querySelector('svg')!, lookOf(ui.game.state.levelId).map.flags);
   const drawRival = createRival(ui, world.querySelector('svg')!, lookOf(ui.game.state.levelId).map.flags);
   let nextFor = '';
   /** The places you can choose from, as buttons. */
@@ -192,6 +193,7 @@ export function createMap(ui: Ui): Part {
       setHidden(next, open.length < 2);
       drawChoices(next, open, target?.id ?? '');
       drawRival();
+      drawCampaign(state);
 
       const known = drawnFor !== '';
       root.style.setProperty('--flag', `var(--cloth-${state.settings.cloth})`);

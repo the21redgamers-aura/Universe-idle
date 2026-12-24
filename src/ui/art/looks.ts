@@ -13,7 +13,8 @@ import type { IconName } from './icons.ts';
 import { crackerWithRock, SPACE_SHOTS, SPACE_WEAPONS, STRAIGHT_SHOTS } from './space-weapons.ts';
 import { ORBITS, SPACE_BACKDROP, SPACE_DETAILS, SPACE_LANDS, WORLD_SPOTS } from './space-map.ts';
 import { robot, WEAPON_ART, type WeaponArt } from './weapons.ts';
-import { COASTLINES, FLAG_SPOTS, LANDS, LAND_DETAILS, LAND_MARKS, SEA_MARKS } from './world.ts';
+import { FLAG_SPOTS, LAND_DETAILS, LAND_MARKS, PENGUIN_EMPIRE, SEA_MARKS } from './world.ts';
+import { COASTLINES, LANDS } from './world-shapes.ts';
 
 type Draw = (p: Pen) => void;
 
@@ -26,6 +27,8 @@ export interface MapArt {
   details: Record<string, Draw>;
   /** Where the flag goes. */
   flags: Record<string, [number, number]>;
+  /** How shaky the lines are: less for shapes with small bays. */
+  wobble?: number;
   /** Where the level before this one is, and how big: the zoom starts there. */
   home?: [number, number, number];
 }
@@ -54,15 +57,6 @@ interface LevelLook {
 const KEVIN = 17;
 const BOLT = 19;
 
-function middle(points: number[]): [number, number] {
-  let x = 0;
-  let y = 0;
-  for (let i = 0; i < points.length; i += 2) {
-    x += points[i];
-    y += points[i + 1];
-  }
-  return [(x * 2) / points.length, (y * 2) / points.length];
-}
 const each = <T, R>(from: Record<string, T>, make: (value: T, id: string) => R): Record<string, R> =>
   Object.fromEntries(Object.entries(from).map(([id, value]) => [id, make(value, id)]));
 
@@ -91,9 +85,10 @@ const LOOKS: Record<string, LevelLook> = {
         ...COASTLINES.map((points) => ({ draw: (p: Pen) => void p.blob(points), look: 'coast' })),
         { draw: LAND_MARKS, look: 'marks' },
       ],
-      lands: each(LANDS, (points): Draw => (p) => p.blob(points)),
+      lands: each({ ...LANDS, penguinEmpire: [PENGUIN_EMPIRE] }, (shapes): Draw => (p) => shapes.forEach((points) => p.blob(points))),
       details: LAND_DETAILS,
-      flags: each(LANDS, (points, id) => FLAG_SPOTS[id] ?? middle(points)),
+      flags: FLAG_SPOTS,
+      wobble: 1,
     },
   },
   solar: {

@@ -137,6 +137,9 @@
 :is(.look-blocks, .look-poly, .look-real) .map-world { background: var(--sea); border-radius: var(--wonky); overflow: hidden; }
 :is(.look-blocks, .look-poly, .look-real) .land-shape { fill: var(--land); stroke: #0000005c; }
 :is(.look-blocks, .look-poly, .look-real) .coast { fill: var(--coast); }
+:is(.look-blocks, .look-poly, .look-real) .campaign-crew { filter: drop-shadow(0 2px 2px #0006); }
+:is(.look-blocks, .look-poly, .look-real) .campaign-leg { stroke: #ffffffd9; }
+:is(.look-blocks, .look-poly, .look-real) .campaign-leg.now { stroke: #ffd23f; }
 :is(.look-blocks, .look-poly, .look-real) .land.taken .land-shape { fill: var(--mine); stroke: #ffffffb0; }
 :is(.look-blocks, .look-poly, .look-real) .land.target .land-shape { fill: #e2574a; stroke: #fff; }
 :is(.look-blocks, .look-poly, .look-real) .land.taken .land-scribble { display: none; }

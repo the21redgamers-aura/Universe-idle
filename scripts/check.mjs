@@ -1049,6 +1049,28 @@ const CHECKS = {
     await page.waitForTimeout(300);
     is(await reveal.isHidden(), 'the second one is news too');
   }],
+  'the army marches over the map while the health drops, and never catches a click': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.settings.tutorial = false;
+    s.settings.newsSeen = 99;
+    s.run.territoryDamage = 0;
+    s.run.owned = s.run.owned.map((count, i) => (i < 4 ? Math.min(count, 12) : 0));
+    s.run.captains.fill(false);
+    return s;
+  }, async (page) => {
+    const army = page.locator('.campaign-army');
+    await page.locator('.campaign-guy').locator('svg, img').first().waitFor();
+    const legs = await page.locator('.campaign-leg:not([hidden])').count();
+    is(legs >= 4 && legs <= 7, `${legs} legs`);
+    is(await page.locator('.campaign-leg.now').count() === 1, 'no way to the target');
+    is(await page.locator('.campaign').evaluate((node) => getComputedStyle(node).pointerEvents) === 'none', 'it catches clicks');
+    const from = await army.getAttribute('style');
+    for (let i = 0; i < 40 && await army.getAttribute('style') === from; i++) {
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(120);
+    }
+    is(await army.getAttribute('style') !== from, 'nobody marches');
+  }],
   'a captain nobody ever hired gets a big entrance, and an old friend does not': [WIDE, () => {
     const s = MOMENTS.middle.state();
     s.settings.tutorial = false;

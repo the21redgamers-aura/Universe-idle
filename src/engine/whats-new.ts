@@ -16,6 +16,7 @@ const MET: Record<NewsDef['id'], (state: GameState) => boolean> = {
   builds: buildOpen,
   race: raceOn,
   mega: (s) => Boolean(s.progress.unlocked.shop),
+  march: (s) => Boolean(s.progress.unlocked.map),
   golden: (s) => s.run.owned.some((count) => count >= 100),
   souvenirs: (s) => s.progress.firstCapitalDone,
   garage: garageOpen,
