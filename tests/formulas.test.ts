@@ -177,9 +177,14 @@ describe('prestige math', () => {
 });
 
 describe('weapon order', () => {
-  it('needs one of the weapon before', () => {
+  it('needs one recruit of the weapon before, and the rock Guy starts with is not a recruit', () => {
     const s = game();
+    expect(weaponUnlocked(s, 0)).toBe(true);
+    expect(weaponUnlocked(s, 1)).toBe(false);
+    s.run.owned[0] = 2;
     expect(weaponUnlocked(s, 1)).toBe(true);
     expect(weaponUnlocked(s, 2)).toBe(false);
+    s.run.owned[1] = 1;
+    expect(weaponUnlocked(s, 2)).toBe(true);
   });
 });

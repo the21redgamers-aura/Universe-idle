@@ -165,9 +165,10 @@ export function buyCount(state: GameState, i: number, mode: BuyMode): number {
   return mode;
 }
 
-/** A weapon can be bought once you own at least one of the weapon before it. */
+/** A weapon can be bought once you have recruited one of the weapon before it. Guy's own rock does not count. */
 export function weaponUnlocked(state: GameState, i: number): boolean {
-  return i === 0 || state.run.owned[i] > 0 || state.run.owned[i - 1] > 0;
+  const { owned } = state.run;
+  return i === 0 || owned[i] > 0 || owned[i - 1] > (levelOf(state).numbers.startingOwned[i - 1] ?? 0);
 }
 
 // ---------------------------------------------------------------- might and loot

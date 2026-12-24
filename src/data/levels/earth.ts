@@ -140,7 +140,7 @@ export const EARTH: LevelDef = {
       ],
     },
     {
-      name: "War Elephant", plural: "War Elephants", captain: "Peanut (she is the elephant)",
+      name: "War Elephant", plural: "War Elephants", captain: "Peanut", captainNote: "she is the elephant",
       shopLine: "Four legs, no brakes.",
       hint: "The ground is shaking. It smells like peanuts.",
       upgrades: [

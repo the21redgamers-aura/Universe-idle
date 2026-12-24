@@ -1,0 +1,32 @@
+@import '@fontsource/patrick-hand/latin-400.css';
+
+:root {
+  --paper: #fdfdfb;
+  --line: #c9dcf2;
+  --margin: #e8a0a0;
+  --blue: #1f3fae;
+  --red: #d3222a;
+  --gray: #55565a;
+  --yellow: #ffe94a;
+  --green: #1d8a4e;
+  --pink: #f6b8bd;
+  --faint: #c4c6cc;
+}
+
+/* Wobble: three versions of each drawing take turns, about 4 a second. */
+.wob { visibility: hidden; animation: wobble 0.75s steps(1) infinite; }
+.wob0 { visibility: visible; }
+.wob1 { animation-delay: -0.5s; }
+.wob2 { animation-delay: -0.25s; }
+@keyframes wobble {
+  0% { visibility: visible; }
+  33.4%, 100% { visibility: hidden; }
+}
+
+/* Gallery page, dev only */
+.gallery { font-family: 'Patrick Hand', cursive; background: var(--paper); color: var(--gray); }
+.gallery-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.gallery figure { margin: 0; width: 150px; text-align: center; }
+.gallery .g-item svg { width: 72px; height: 72px; }
+.gallery .g-troop svg { width: 140px; height: 120px; }
+.gallery .g-wall svg { width: 150px; height: 190px; }

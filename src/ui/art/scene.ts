@@ -1,0 +1,119 @@
+/** Guy himself, and the small things that fly around the battlefield. */
+import { hats, HEAD, stickman, type Pose } from './figures.ts';
+import { doodle, type Doodle, type Pen } from './pen.ts';
+import { robot, weaponArt } from './weapons.ts';
+
+export type GuyPose = 'idle' | 'hit' | 'windup';
+
+const POSES: Record<GuyPose, { pose: Pose; rock: [number, number] }> = {
+  idle: { pose: { front: [22, -56], back: [-15, -42], feet: [-12, 12], face: 'calm' }, rock: [25, -63] },
+  windup: { pose: { front: [-12, -112], back: [16, -58], feet: [-16, 12], lean: -5, face: 'happy' }, rock: [-13, -121] },
+  hit: { pose: { front: [40, -38], back: [-24, -62], feet: [-20, 16], lean: 13, face: 'angry' }, rock: [48, -34] },
+};
+
+const HAIR: ((pen: Pen) => void)[] = [
+  () => {},
+  (p) => { p.line([-6, -13, -9, -22]).line([0, -14, 0, -24]).line([6, -13, 9, -22]); },
+  (p) => { p.blob([-15, 0, -16, -12, -6, -20, 8, -19, 15, -10, 4, -11, -8, -8], { fill: 'main' }); },
+  (p) => { p.curve([-13, -6, -22, -4, -20, 6, -26, 10]).curve([-10, -11, -20, -14, -26, -6]); },
+  (p) => { p.curve([-2, -14, -6, -24, 4, -26, 3, -19]); },
+  (p) => { for (const [x, y] of [[-12, -9], [-5, -15], [4, -16], [11, -11]]) p.circle(x, y, 5.5, { fill: 'main' }); },
+];
+const HATS: ((pen: Pen) => void)[] = [
+  () => {}, () => {}, () => {},
+  hats.cap, hats.beanie, hats.topHat, hats.band,
+];
+
+export interface Looks {
+  hair: number;
+  hat: number;
+}
+
+/** The first Guy has nothing on his head. His descendants roll for hair and a hat. */
+export function looksOf(generation: number, seed: number): Looks {
+  if (generation <= 1) return { hair: 0, hat: 0 };
+  return { hair: Math.abs(seed) % HAIR.length, hat: Math.abs(Math.floor(seed / 97)) % HATS.length };
+}
+
+const guys = new Map<string, Doodle>();
+export function guyArt(looks: Looks, pose: GuyPose): Doodle {
+  const key = `${looks.hair}/${looks.hat}/${pose}`;
+  let art = guys.get(key);
+  if (!art) {
+    const { pose: body, rock } = POSES[pose];
+    art = doodle((p) => {
+      stickman(p, body, {
+        hat: () => p.at(HEAD.x + (body.lean ?? 3), HEAD.y, () => { HAIR[looks.hair](p); HATS[looks.hat](p); }),
+      });
+      p.at(rock[0], rock[1], () => {
+        p.shape([-14, 4, -11, -9, -1, -14, 10, -10, 15, 1, 8, 11, -7, 12]);
+        p.line([-1, -14, 1, -5, 15, 1], { width: 2 }).line([1, -5, -6, 5, -7, 12], { width: 2 });
+      }, 0, 0.9);
+    });
+    guys.set(key, art);
+  }
+  return art;
+}
+
+function once(make: () => Doodle): () => Doodle {
+  let art: Doodle | undefined;
+  return () => (art ??= make());
+}
+
+const crate = (p: Pen): void => {
+  p.rect(-20, -17, 40, 34, { fill: 'yellow' }).line([-20, -17, 20, 17], { width: 2 }).line([20, -17, -20, 17], { width: 2 }).rect(-20, -17, 40, 34, { fill: null });
+};
+export const crateArt = once(() => doodle((p) => {
+  p.line([-34, -62, -16, -17], { width: 1.8 }).line([34, -62, 16, -17], { width: 1.8 }).line([0, -62, 0, -17], { width: 1.8 });
+  p.blob([-44, -58, -38, -86, 0, -100, 38, -86, 44, -58, 30, -66, 15, -58, 0, -66, -15, -58, -30, -66]);
+  p.curve([-15, -60, -14, -84, 0, -98], { width: 2 }).curve([15, -60, 14, -84, 0, -98], { width: 2 });
+  crate(p);
+}));
+export const gooseArt = once(() => doodle((p) => {
+  p.at(-8, -58, () => crate(p), -8, 0.8);
+  p.line([-8, -14, -14, 0, -6, 0], { ink: 'main' }).line([8, -14, 14, -1, 22, 0], { ink: 'main' });
+  p.blob([-36, -30, -44, -42, -26, -40, 4, -44, 26, -34, 22, -16, -4, -10, -28, -16]);
+  p.blob([14, -34, 22, -58, 20, -76, 28, -84, 40, -78, 38, -66, 32, -56, 30, -30]);
+  p.shape([38, -78, 56, -74, 39, -69], { fill: 'yellow' }).dot(31, -76, 2.2).line([26, -83, 34, -80], { width: 2 }).curve([-22, -30, -6, -24, 8, -30], { width: 2 });
+}));
+
+export const starArt = once(() => doodle((p) => {
+  const points: number[] = [];
+  for (let i = 0; i < 10; i++) {
+    const angle = (i / 10) * Math.PI * 2 - Math.PI / 2;
+    const r = i % 2 ? 5 : 12;
+    points.push(Math.cos(angle) * r, Math.sin(angle) * r);
+  }
+  p.shape(points, { fill: 'yellow', width: 2 });
+}));
+export const burstArt = once(() => doodle((p) => {
+  const points: number[] = [];
+  for (let i = 0; i < 22; i++) {
+    const angle = (i / 22) * Math.PI * 2;
+    const r = i % 2 ? 24 : 40 + (i % 3) * 5;
+    points.push(Math.cos(angle) * r, Math.sin(angle) * r);
+  }
+  p.shape(points, { fill: 'yellow', width: 3 });
+}));
+export const poofArt = once(() => doodle((p) => {
+  p.blob([-60, 0, -78, -22, -58, -46, -62, -78, -28, -84, -6, -106, 24, -92, 56, -90, 62, -58, 80, -34, 62, -2, 30, 6, 0, -2, -28, 8], { ink: 'gray' });
+  p.curve([-40, -30, -30, -44, -14, -38], { ink: 'gray', width: 2 }).curve([10, -62, 26, -72, 38, -58], { ink: 'gray', width: 2 }).curve([18, -22, 32, -30, 44, -20], { ink: 'gray', width: 2 });
+}));
+export const flagArt = once(() => doodle((p) => {
+  p.line([0, 0, 0, -62], { width: 3.4 }).blob([0, -62, 14, -67, 28, -60, 42, -65, 40, -40, 26, -36, 14, -42, 0, -37]);
+}, 'red'));
+export const ballArt = once(() => doodle((p) => { p.circle(0, 0, 8, { fill: 'main' }).arc(-1, -1, 5, 190, 260, { ink: 'paper', width: 1.6 }); }));
+export const spoonGuyArt = once(() => doodle((p) => {
+  stickman(p, { front: [26, -54], back: [14, -40], lean: 8, face: 'worried' });
+  p.at(26, -54, () => p.line([-10, 6, 10, -8], { width: 3 }).oval(17, -13, 8, 5.5, { fill: 'paper' }));
+}));
+export const robotWithRockArt = once(() => doodle((p) => {
+  robot(p);
+  p.at(61, -122, () => p.shape([-9, 3, -6, -7, 3, -9, 9, 0, 4, 8, -5, 8]), 0, 0.9);
+}));
+
+export function projectileArt(weapon: number): Doodle {
+  if (weapon <= 7) return weaponArt(weapon, 'item');
+  return weapon === 16 ? weaponArt(16, 'item') : ballArt();
+}
+

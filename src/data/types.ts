@@ -50,6 +50,7 @@ export interface WeaponDef {
   /** Shown while the weapon is still a silhouette. Never gives the name away. */
   hint: string;
   captain: string;
+  captainNote?: string;
   upgrades: string[];
   special?: SpecialDef;
 }

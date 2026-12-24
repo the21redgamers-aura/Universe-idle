@@ -164,7 +164,10 @@ describe('capitals', () => {
 
 describe('buying', () => {
   it('takes the exact cost and refuses what you can not afford or see', () => {
-    const s = game((s) => (s.run.loot = 100));
+    const s = game((s) => {
+      s.run.owned[0] = 2;
+      s.run.loot = 100;
+    });
     const cost = weaponCost(s, 1);
     expect(buyWeapon(s, 1, 1)).toBe(true);
     expect(s.run.loot).toBeCloseTo(100 - cost);
@@ -519,6 +522,7 @@ describe('unlocks', () => {
     run(s, 0.1, { emit });
     expect(order()).toEqual(['loot', 'shop']);
     s.run.loot = 100;
+    buyWeapon(s, 0, 1);
     buyWeapon(s, 1, 1);
     run(s, 0.1, { emit });
     expect(order()).toEqual(['loot', 'shop', 'rates']);

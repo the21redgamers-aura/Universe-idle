@@ -1,0 +1,254 @@
+/**
+ * A pen that draws like a kid with a ballpoint. Drawings are recorded as points, then turned into a few slightly
+ * different wobbly versions, so they can play like a flipbook. The same drawing works on a canvas and as SVG.
+ */
+
+export type Ink = 'blue' | 'red' | 'gray' | 'yellow' | 'green' | 'paper' | 'main' | 'pink' | 'faint';
+
+export interface Style {
+  /** Line color, or null for no line. */
+  ink?: Ink | null;
+  /** Fill color, or null for no fill. Closed shapes are filled with paper so they hide what is behind them. */
+  fill?: Ink | null;
+  width?: number;
+}
+
+interface Shape {
+  points: number[];
+  closed: boolean;
+  smooth: boolean;
+  ink: Ink | null;
+  fill: Ink | null;
+  width: number;
+}
+
+export interface PathPart {
+  d: string;
+  ink: Ink | null;
+  fill: Ink | null;
+  width: number;
+}
+
+export const WOBBLE_FRAMES = 3;
+
+export class Pen {
+  readonly shapes: Shape[] = [];
+  private m = [1, 0, 0, 1, 0, 0];
+  private readonly main: Ink;
+
+  constructor(main: Ink = 'blue') {
+    this.main = main;
+  }
+
+  /** Draw something moved, turned (degrees) and scaled. */
+  at(x: number, y: number, draw: () => void, turn = 0, scaleX = 1, scaleY = scaleX): this {
+    const old = this.m;
+    const angle = (turn * Math.PI) / 180;
+    const [a, b, c, d, e, f] = old;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    this.m = [
+      (a * cos + c * sin) * scaleX, (b * cos + d * sin) * scaleX,
+      (c * cos - a * sin) * scaleY, (d * cos - b * sin) * scaleY,
+      a * x + c * y + e, b * x + d * y + f,
+    ];
+    draw();
+    this.m = old;
+    return this;
+  }
+
+  private add(points: number[], closed: boolean, smooth: boolean, style: Style): this {
+    const [a, b, c, d, e, f] = this.m;
+    const moved: number[] = [];
+    for (let i = 0; i < points.length; i += 2) {
+      moved.push(a * points[i] + c * points[i + 1] + e, b * points[i] + d * points[i + 1] + f);
+    }
+    const color = (ink: Ink | null): Ink | null => (ink === 'main' ? this.main : ink);
+    this.shapes.push({
+      points: moved, closed, smooth,
+      ink: color(style.ink === undefined ? 'main' : style.ink),
+      fill: color(style.fill === undefined ? (closed ? 'paper' : null) : style.fill),
+      width: (style.width ?? 3) * Math.sqrt(Math.abs(a * d - b * c)),
+    });
+    return this;
+  }
+
+  line(points: number[], style: Style = {}): this {
+    return this.add(points, false, false, style);
+  }
+  curve(points: number[], style: Style = {}): this {
+    return this.add(points, false, true, style);
+  }
+  shape(points: number[], style: Style = {}): this {
+    return this.add(points, true, false, style);
+  }
+  blob(points: number[], style: Style = {}): this {
+    return this.add(points, true, true, style);
+  }
+  rect(x: number, y: number, w: number, h: number, style: Style = {}): this {
+    return this.shape([x, y, x + w, y, x + w, y + h, x, y + h], style);
+  }
+  oval(x: number, y: number, rx: number, ry = rx, style: Style = {}): this {
+    const points: number[] = [];
+    const count = Math.max(8, Math.min(20, Math.round((rx + ry) / 2)));
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2;
+      points.push(x + Math.cos(angle) * rx, y + Math.sin(angle) * ry);
+    }
+    return this.blob(points, style);
+  }
+  circle(x: number, y: number, r: number, style: Style = {}): this {
+    return this.oval(x, y, r, r, style);
+  }
+  /** Part of a circle, in degrees, clockwise from the right. */
+  arc(x: number, y: number, r: number, from: number, to: number, style: Style = {}, ry = r): this {
+    const points: number[] = [];
+    const count = Math.max(4, Math.ceil(Math.abs(to - from) / 24));
+    for (let i = 0; i <= count; i++) {
+      const angle = ((from + ((to - from) * i) / count) * Math.PI) / 180;
+      points.push(x + Math.cos(angle) * r, y + Math.sin(angle) * ry);
+    }
+    return this.curve(points, style);
+  }
+  dot(x: number, y: number, r = 2, ink: Ink = 'main'): this {
+    return this.oval(x, y, r, r, { ink: null, fill: ink });
+  }
+  /** Zigzag shading inside a box. */
+  scribble(x: number, y: number, w: number, h: number, style: Style = {}, gap = 5): this {
+    const points: number[] = [];
+    for (let i = 0, along = 0; along <= w; i++, along += gap) points.push(x + along, i % 2 ? y : y + h);
+    return this.line(points, { width: 1.4, ...style });
+  }
+}
+
+// ---------------------------------------------------------------- wobble
+
+/** Repeatable noise from -1 to 1. */
+function noise(seed: number): number {
+  let t = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d);
+  t = Math.imul(t ^ (t >>> 12), 0x297a2d39);
+  return (((t ^ (t >>> 15)) >>> 0) / 2147483648) - 1;
+}
+
+const LONGEST_PIECE = 22;
+
+function wobbly(shape: Shape, seed: number, amount: number): string {
+  const { points, closed, smooth } = shape;
+  const count = points.length / 2;
+  const line: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const x = points[i * 2];
+    const y = points[i * 2 + 1];
+    line.push(x, y);
+    if (smooth || (i === count - 1 && !closed)) continue;
+    // Long straight lines get extra points in the middle, so they are not ruler-straight.
+    const nextX = points[((i + 1) % count) * 2];
+    const nextY = points[((i + 1) % count) * 2 + 1];
+    const pieces = Math.floor(Math.hypot(nextX - x, nextY - y) / LONGEST_PIECE);
+    for (let p = 1; p <= pieces; p++) {
+      const t = p / (pieces + 1);
+      line.push(x + (nextX - x) * t, y + (nextY - y) * t);
+    }
+  }
+  const n = line.length / 2;
+  const at = (i: number): [string, string, number, number] => {
+    const k = ((i % n) + n) % n;
+    const x = line[k * 2] + noise(seed + k * 7919) * amount;
+    const y = line[k * 2 + 1] + noise(seed + k * 104729 + 13) * amount;
+    return [x.toFixed(1), y.toFixed(1), x, y];
+  };
+  const middle = (i: number): string => {
+    const [, , x1, y1] = at(i);
+    const [, , x2, y2] = at(i + 1);
+    return `${((x1 + x2) / 2).toFixed(1)} ${((y1 + y2) / 2).toFixed(1)}`;
+  };
+  if (!smooth || n < 3) {
+    let d = '';
+    for (let i = 0; i < n; i++) d += `${i ? 'L' : 'M'}${at(i)[0]} ${at(i)[1]}`;
+    return closed ? `${d}Z` : d;
+  }
+  if (closed) {
+    let d = `M${middle(-1)}`;
+    for (let i = 0; i < n; i++) d += `Q${at(i)[0]} ${at(i)[1]} ${middle(i)}`;
+    return `${d}Z`;
+  }
+  let d = `M${at(0)[0]} ${at(0)[1]}`;
+  for (let i = 1; i < n - 1; i++) {
+    const end = i === n - 2 ? `${at(i + 1)[0]} ${at(i + 1)[1]}` : middle(i);
+    d += `Q${at(i)[0]} ${at(i)[1]} ${end}`;
+  }
+  return d;
+}
+
+/** A finished drawing, with one set of paths per wobble frame. */
+export interface Doodle {
+  frames: PathPart[][];
+  /** Left, top, right, bottom, with room for the line width. */
+  box: [number, number, number, number];
+}
+
+export function doodle(draw: (pen: Pen) => void, main: Ink = 'blue', wobble = 0.7): Doodle {
+  const pen = new Pen(main);
+  draw(pen);
+  const box: Doodle['box'] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const shape of pen.shapes) {
+    const edge = shape.width / 2 + wobble + 1;
+    for (let i = 0; i < shape.points.length; i += 2) {
+      box[0] = Math.min(box[0], shape.points[i] - edge);
+      box[1] = Math.min(box[1], shape.points[i + 1] - edge);
+      box[2] = Math.max(box[2], shape.points[i] + edge);
+      box[3] = Math.max(box[3], shape.points[i + 1] + edge);
+    }
+  }
+  const frames = Array.from({ length: WOBBLE_FRAMES }, (_, frame) =>
+    pen.shapes.map((shape, i) => ({
+      d: wobbly(shape, (frame + 1) * 1_000_003 + i * 611_953, wobble),
+      ink: shape.ink,
+      fill: shape.fill,
+      width: shape.width,
+    })));
+  return { frames, box };
+}
+
+// ---------------------------------------------------------------- output
+
+/** Real colors for the canvas. SVG uses the CSS variables with the same names. */
+export const COLORS: Record<Exclude<Ink, 'main'>, string> = {
+  blue: '#1f3fae', red: '#d3222a', gray: '#55565a', yellow: '#ffe94a', green: '#1d8a4e',
+  paper: '#fdfdfb', pink: '#f6b8bd', faint: '#c4c6cc',
+};
+
+const paths = new WeakMap<PathPart, Path2D>();
+
+export function paint(ctx: CanvasRenderingContext2D, drawing: Doodle, frame: number, solid?: string): void {
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const part of drawing.frames[frame % WOBBLE_FRAMES]) {
+    let path = paths.get(part);
+    if (!path) paths.set(part, (path = new Path2D(part.d)));
+    if (part.fill) {
+      ctx.fillStyle = solid ?? COLORS[part.fill as keyof typeof COLORS];
+      ctx.fill(path);
+    }
+    if (part.ink) {
+      ctx.strokeStyle = solid ?? COLORS[part.ink as keyof typeof COLORS];
+      ctx.lineWidth = part.width;
+      ctx.stroke(path);
+    }
+  }
+}
+
+/** Inline SVG with all wobble frames. CSS shows them one after another. */
+export function toSvg(drawing: Doodle, className = '', padding = 2): string {
+  const [left, top, right, bottom] = drawing.box;
+  const view = [left - padding, top - padding, right - left + padding * 2, bottom - top + padding * 2];
+  const frames = drawing.frames.map((parts, f) => {
+    const inner = parts.map((part) => {
+      const fill = part.fill ? `var(--${part.fill})` : 'none';
+      const stroke = part.ink ? ` stroke="var(--${part.ink})" stroke-width="${part.width.toFixed(1)}"` : '';
+      return `<path d="${part.d}" fill="${fill}"${stroke}/>`;
+    }).join('');
+    return `<g class="wob wob${f}">${inner}</g>`;
+  }).join('');
+  return `<svg class="doodle ${className}" viewBox="${view.map((n) => n.toFixed(1)).join(' ')}" aria-hidden="true">${frames}</svg>`;
+}

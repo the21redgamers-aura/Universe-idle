@@ -1,0 +1,678 @@
+/** The canvas: Guy, his army, the defenders, sieges, drops, and above all the bonk. */
+import { RULES } from '../data/rules.ts';
+import type { GameEvent } from '../engine/events.ts';
+import { atCapital, conquestOrder, currentTarget, might, type Territory } from '../engine/formulas.ts';
+import { format } from '../engine/num.ts';
+import { levelOf, type GameState } from '../engine/state.ts';
+import { defenderArt, gregoryArt } from './art/defenders.ts';
+import { COLORS, WOBBLE_FRAMES, type Doodle } from './art/pen.ts';
+import {
+  burstArt, crateArt, flagArt, gooseArt, guyArt, looksOf, poofArt, projectileArt, robotWithRockArt, spoonGuyArt,
+  starArt, type GuyPose, type Looks,
+} from './art/scene.ts';
+import { wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
+import { WEAPON_ART, weaponArt } from './art/weapons.ts';
+import { figureCounts, formation, type Formation, type Slot } from './formation.ts';
+import { Sprites } from './sprites.ts';
+
+const TAU = Math.PI * 2;
+const GROUND = 0.88;
+const WORDS = ['BONK', 'THWACK', 'BOP'];
+const WEAK_WORDS = ['CRACK', 'BONK!', 'CRUNCH'];
+/** Letters that hit the weak spot from the keyboard. C is taken by supply drops. */
+const WEAK_KEYS = 'FJDKSLAG';
+const MAX_EFFECTS = 40;
+const ROBOT = 19;
+
+interface Effect {
+  kind: 'word' | 'number' | 'star' | 'burst' | 'poof';
+  text?: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  turn: number;
+  born: number;
+  life: number;
+  color?: string;
+}
+
+interface Shot {
+  art: Doodle;
+  x: number;
+  y: number;
+  toX: number;
+  toY: number;
+  born: number;
+  life: number;
+  size: number;
+}
+
+interface Squad {
+  territory: Territory;
+  art: Doodle;
+  members: { x: number; row: number; phase: number }[];
+  born: number;
+  leftAt: number;
+}
+
+export interface BattlefieldHooks {
+  /** Returns the loot, or null if it did not count. */
+  bonk(weakSpot: boolean): number | null;
+  claimDrop(): void;
+}
+
+export interface MotionSettings {
+  still: boolean;
+  shake: boolean;
+  words: boolean;
+}
+
+const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
+const easeOut = (t: number): number => 1 - (1 - clamp(t, 0, 1)) ** 3;
+const random = (low: number, high: number): number => low + Math.random() * (high - low);
+
+export class Battlefield {
+  readonly canvas: HTMLCanvasElement;
+  motion: MotionSettings = { still: false, shake: true, words: true };
+
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly hooks: BattlefieldHooks;
+  private readonly sprites = new Sprites();
+  private state!: GameState;
+  private width = 0;
+  private height = 0;
+
+  private formationKey = '';
+  private army: Formation = { ground: [], air: [], depth: 0 };
+  private unit = 0;
+  private guyX = 0;
+  private lastBonk = -1e9;
+  private looks: Looks = { hair: 0, hat: 0 };
+  private looksKey = '';
+  private hops: number[] = [];
+
+  private squad: Squad | null = null;
+  private leaving: Squad[] = [];
+  private effects: Effect[] = [];
+  private shots: Shot[] = [];
+  private nextShot = 0;
+  private stampede = -1e9;
+  private gooseKick = -1e9;
+
+  private held: { id: number; x: number; y: number } | null = null;
+  private nextHold = 0;
+  private now = 0;
+  private last = 0;
+
+  constructor(canvas: HTMLCanvasElement, hooks: BattlefieldHooks) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d')!;
+    this.hooks = hooks;
+    new ResizeObserver(() => this.resize()).observe(canvas);
+    canvas.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      const box = canvas.getBoundingClientRect();
+      this.held = { id: event.pointerId, x: event.clientX - box.left, y: event.clientY - box.top };
+      this.nextHold = performance.now() + 1000 / RULES.bonk.holdPerSecond;
+      this.press(this.held.x, this.held.y);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (this.held?.id !== event.pointerId) return;
+      const box = canvas.getBoundingClientRect();
+      this.held.x = event.clientX - box.left;
+      this.held.y = event.clientY - box.top;
+    });
+    for (const type of ['pointerup', 'pointercancel'] as const) {
+      window.addEventListener(type, (event) => {
+        if (this.held?.id === event.pointerId) this.held = null;
+      });
+    }
+    window.addEventListener('blur', () => (this.held = null));
+  }
+
+  /** Call when the game was swapped for another one (restore, erase). */
+  reset(): void {
+    this.squad = null;
+    this.leaving = [];
+    this.effects = [];
+    this.shots = [];
+    this.formationKey = '';
+    this.unit = 0;
+    this.guyX = 0;
+  }
+
+  private resize(): void {
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    this.width = this.canvas.clientWidth;
+    this.height = this.canvas.clientHeight;
+    this.canvas.width = Math.round(this.width * ratio);
+    this.canvas.height = Math.round(this.height * ratio);
+    this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    this.sprites.clear();
+    this.unit = 0;
+    this.guyX = 0;
+    if (this.state && this.width > 0) this.draw(this.state, performance.now());
+  }
+
+  // -------------------------------------------------------------- input
+
+  private press(x: number, y: number): void {
+    const drop = this.dropPlace();
+    if (drop && Math.hypot(x - drop.x, y - drop.y) < drop.radius) {
+      this.gooseKick = performance.now();
+      this.addStars(drop.x, drop.y, 4);
+      this.hooks.claimDrop();
+      this.held = null;
+      return;
+    }
+    const weak = this.weakSpot();
+    this.bonk(weak !== null && Math.hypot(x - weak.x, y - weak.y) < weak.radius * 1.15);
+  }
+
+  /** Bonk from the keyboard or a button too. */
+  bonk(weakSpot = false): void {
+    const loot = this.hooks.bonk(weakSpot);
+    if (loot !== null) this.showBonk(loot, weakSpot);
+  }
+
+  /** The letter that hits the weak spot right now, for keyboard players. */
+  weakKey(): string | null {
+    return this.weakSpot()?.key ?? null;
+  }
+
+  private showBonk(loot: number, weakSpot: boolean): void {
+    const now = performance.now();
+    this.lastBonk = now;
+    const spot = weakSpot ? this.weakSpot() : null;
+    const x = spot?.x ?? this.strikeX() + this.guyUnit() * 0.5;
+    const y = spot?.y ?? this.height * GROUND - this.guyUnit() * 0.42;
+    this.add({ kind: 'burst', x, y, vx: 0, vy: 0, size: this.guyUnit() * (weakSpot ? 1.1 : 0.75), turn: random(0, 1), life: 130 });
+    this.addStars(x, y, weakSpot ? 6 : 3);
+    if (this.motion.words) {
+      const words = weakSpot ? WEAK_WORDS : WORDS;
+      this.add({
+        kind: 'word', text: words[Math.floor(Math.random() * words.length)],
+        x: clamp(x + random(-0.12, 0.12) * this.width, 60, this.width - 60), y: y - this.guyUnit() * random(0.55, 0.85),
+        vx: 0, vy: -20, size: clamp(this.height * 0.1, 26, 46) * (weakSpot ? 1.25 : 1), turn: random(-0.22, 0.22), life: 480,
+        color: weakSpot ? COLORS.red : COLORS.blue,
+      });
+    }
+    this.add({
+      kind: 'number', text: `+${format(loot, this.state.settings.numberStyle)}`,
+      x: clamp(x + random(-24, 40), 30, this.width - 40), y: y - 16, vx: random(-8, 8), vy: -70,
+      size: clamp(this.height * 0.055, 17, 24), turn: 0, life: 850, color: COLORS.green,
+    });
+  }
+
+  onEvent(event: GameEvent): void {
+    const now = performance.now();
+    if (event.type === 'bought') this.hops[event.weapon] = now;
+    else if (event.type === 'trampled') this.stampede = now;
+    else if (event.type === 'captured' && this.squad) {
+      if (event.how === 'nuke' || event.capital) {
+        this.add({ kind: 'poof', x: this.width * 0.8, y: this.height * GROUND, vx: 0, vy: -6, size: this.height * 0.5, turn: 0, life: 1100 });
+      }
+      this.squad.leftAt = now;
+      this.leaving = [...this.leaving, this.squad].slice(-2);
+      this.squad = null;
+    }
+  }
+
+  private add(effect: Omit<Effect, 'born'>): void {
+    if (this.effects.length >= MAX_EFFECTS) this.effects.shift();
+    this.effects.push({ ...effect, born: performance.now() });
+  }
+
+  private addStars(x: number, y: number, count: number): void {
+    if (this.motion.still) return;
+    for (let i = 0; i < count; i++) {
+      const angle = random(-Math.PI, 0);
+      const speed = random(90, 210);
+      this.add({
+        kind: 'star', x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+        size: random(9, 15), turn: random(0, TAU), life: random(320, 520),
+      });
+    }
+  }
+
+  // -------------------------------------------------------------- where things are
+
+  private guyUnit(): number {
+    return Math.max(this.unit * 1.1, this.height * 0.24);
+  }
+
+  /** Where Guy stands when he hits something. */
+  private strikeX(): number {
+    if (!this.state.progress.unlocked.shop) return this.guyX;
+    const front = atCapital(this.state) ? this.wallPlace().left : this.width * 0.7 - this.enemyUnit() * 0.3;
+    return Math.max(this.guyX, front - this.guyUnit() * 0.55);
+  }
+
+  private enemyUnit(): number {
+    return clamp(this.unit * 1.05, this.height * 0.22, this.height * 0.34);
+  }
+
+  private wallPlace(): { x: number; left: number; scale: number } {
+    const scale = Math.min((this.height * 0.68) / WALL_HEIGHT, (this.width * 0.36) / WALL_WIDTH);
+    const x = this.width * 0.78;
+    return { x, left: x - (WALL_WIDTH / 2) * scale, scale };
+  }
+
+  private weakSpot(): { x: number; y: number; radius: number; key: string } | null {
+    const siege = this.state?.run.siege;
+    if (!siege) return null;
+    const step = Math.floor((siege.total - siege.left) / RULES.bonk.weakSpotSeconds);
+    const spread = (salt: number): number => Math.abs(Math.sin((step + 1) * 12.9898 + salt + this.state.run.conquered) * 43758.5453) % 1;
+    const { x, scale } = this.wallPlace();
+    return {
+      x: x + (spread(1) - 0.5) * WALL_WIDTH * 0.66 * scale,
+      y: this.height * GROUND - (0.18 + spread(2) * 0.6) * WALL_HEIGHT * scale,
+      radius: Math.max(26, this.height * 0.075),
+      key: WEAK_KEYS[Math.floor(spread(3) * WEAK_KEYS.length)],
+    };
+  }
+
+  private dropPlace(): { x: number; y: number; radius: number; scale: number; flip: boolean } | null {
+    const drop = this.state?.run.drop;
+    if (!drop) return null;
+    const along = drop.age / (drop.age + drop.left);
+    const scale = clamp(this.height * 0.0024, 0.62, 0.95);
+    if (drop.goose) {
+      const lap = (along * 3 + drop.clicks * 0.31) % 2;
+      const x = this.width * (0.08 + 0.84 * (lap < 1 ? lap : 2 - lap));
+      const jump = Math.max(0, 1 - (this.now - this.gooseKick) / 350);
+      return { x, y: this.height * GROUND - 42 * scale - Math.sin(jump * Math.PI) * 40, radius: 64 * scale, scale, flip: lap >= 1 };
+    }
+    return {
+      x: this.width * (0.1 + 0.8 * along) + Math.sin(drop.age * 1.6) * 14,
+      y: this.height * 0.26 + Math.sin(drop.age * 1.1) * 8,
+      radius: 66 * scale, scale, flip: false,
+    };
+  }
+
+  // -------------------------------------------------------------- drawing
+
+  draw(state: GameState, now: number): void {
+    this.state = state;
+    if (this.width === 0 || this.height === 0) return;
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = this.now = now;
+    if (this.held && now >= this.nextHold) {
+      this.nextHold = Math.max(now, this.nextHold + 1000 / RULES.bonk.holdPerSecond);
+      this.press(this.held.x, this.held.y);
+    }
+    this.arrange(state, dt);
+
+    const { ctx } = this;
+    const frame = this.motion.still ? 0 : Math.floor(now / 250) % WOBBLE_FRAMES;
+    ctx.clearRect(0, 0, this.width, this.height);
+    ctx.save();
+    const sinceBonk = now - this.lastBonk;
+    if (this.motion.shake && !this.motion.still && sinceBonk < 110) {
+      const push = 2.5 * (1 - sinceBonk / 110);
+      ctx.translate(push, -push * 0.6);
+    }
+    this.drawGround(frame);
+    const started = Boolean(state.progress.unlocked.shop);
+    if (started) this.drawEnemies(frame);
+    this.drawArmy(frame);
+    if (this.now - this.stampede < 1700) this.drawStampede(frame);
+    this.drawGuy(frame);
+    if (started) this.drawShots(frame);
+    this.drawDrop(frame);
+    this.drawEffects(frame, dt);
+    ctx.restore();
+  }
+
+  /** Work out who stands where, and ease the camera back as the army grows. */
+  private arrange(state: GameState, dt: number): void {
+    const { run, progress } = state;
+    // One of the rocks is Guy himself.
+    const counts = figureCounts(run.owned.map((count, i) => (i === 0 ? Math.max(0, count - 1) : count)));
+    const key = counts.join();
+    if (key !== this.formationKey) {
+      this.formationKey = key;
+      const widths = WEAPON_ART.map((art, i) => {
+        const [left, , right] = weaponArt(i, 'troop').box;
+        return ((right - left) / 100) * (art.size ?? 1);
+      });
+      this.army = formation(counts, widths, WEAPON_ART.map((art) => art.flies ?? false));
+      this.army.ground.sort((a, b) => b.row - a.row || b.x - a.x);
+    }
+    const looksKey = `${progress.prestiges}/${progress.guySeed}`;
+    if (looksKey !== this.looksKey) {
+      this.looksKey = looksKey;
+      this.looks = looksOf(progress.prestiges + 1, progress.guySeed);
+    }
+
+    const { ground, air, depth } = this.army;
+    const started = Boolean(progress.unlocked.shop);
+    const guyTarget = this.width * (started ? 0.44 : 0.5);
+    const rows = ground.reduce((most, slot) => Math.max(most, slot.row), 0);
+    const tall = ground.some((slot) => slot.weapon === ROBOT) ? 1.75 : 1.2;
+    const needed = (air.length > 0 ? 3.1 : tall) + rows * 0.17;
+    const target = clamp(
+      Math.min(this.height * 0.4, (this.width * 0.42) / (depth + 0.7), (this.height * GROUND * 0.96) / needed),
+      this.height * 0.115, this.height * 0.4,
+    );
+    const ease = this.unit === 0 || this.motion.still ? 1 : 1 - Math.exp(-dt * 2.2);
+    this.unit += (target - this.unit) * ease;
+    this.guyX += (guyTarget - this.guyX) * (this.guyX === 0 || this.motion.still ? 1 : 1 - Math.exp(-dt * 3));
+  }
+
+  private drawGround(frame: number): void {
+    const { ctx } = this;
+    const y = this.height * GROUND + 2;
+    const started = this.state.progress.unlocked.shop;
+    const from = started ? 6 : this.guyX - this.guyUnit() * 0.6;
+    const to = started ? this.width - 6 : this.guyX + this.guyUnit() * 0.6;
+    ctx.strokeStyle = COLORS.gray;
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let x = from, i = 0; x <= to; x += 26, i++) {
+      const wobble = Math.sin(i * 7.3 + frame * 2.1) * 1.1;
+      if (i === 0) ctx.moveTo(x, y + wobble);
+      else ctx.lineTo(x, y + wobble);
+    }
+    ctx.stroke();
+    if (!started) return;
+    ctx.strokeStyle = COLORS.faint;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let x = 18, i = 0; x < this.width; x += 47, i++) {
+      const at = x + Math.sin(i * 5.1) * 14;
+      const low = y + 8 + ((i * 7) % 11);
+      ctx.moveTo(at, low);
+      ctx.lineTo(at + 12, low + Math.sin(i + frame) * 0.8);
+    }
+    ctx.stroke();
+  }
+
+  private drawArmy(frame: number): void {
+    const { ground, air } = this.army;
+    const groundY = this.height * GROUND;
+    const front = this.guyX - this.guyUnit() * 0.42;
+    const frenzy = this.state.run.frenzy > 0;
+    const bounce = this.motion.still ? 0 : frenzy ? 0.12 : 0.035;
+    const speed = frenzy ? 2.6 : 1;
+    const drawSlot = (slot: Slot, baseY: number): void => {
+      const x = front - slot.x * this.unit;
+      if (x < -this.unit * 1.2) return;
+      const art = slot.weapon === ROBOT && this.state.run.upgrades[ROBOT] === levelOf(this.state).numbers.upgradeAt.length
+        ? robotWithRockArt() : weaponArt(slot.weapon, 'troop');
+      const wave = Math.abs(Math.sin((this.now / 1000) * speed * 2.6 + slot.phase * TAU));
+      const sinceHop = (this.now - (this.hops[slot.weapon] ?? -1e9)) / 260;
+      const hop = sinceHop < 1 && !this.motion.still ? Math.sin(sinceHop * Math.PI) * 0.22 : 0;
+      const scale = (this.unit / 100) * (WEAPON_ART[slot.weapon].size ?? 1) * (1 - slot.row * 0.045);
+      this.sprites.draw(this.ctx, art, x, baseY - slot.y * this.unit - (wave * bounce + hop) * this.unit, scale, (frame + Math.floor(slot.phase * 3)) % WOBBLE_FRAMES, {
+        fade: slot.row, stretch: 1 + hop * 0.35,
+      });
+    };
+    const rows = ground.length > 0 ? ground[0].row : 0;
+    for (const slot of air) drawSlot(slot, groundY - this.unit * (1.65 + rows * 0.17));
+    for (const slot of ground) drawSlot(slot, groundY);
+  }
+
+  private drawGuy(frame: number): void {
+    const since = this.now - this.lastBonk;
+    const unit = this.guyUnit();
+    let pose: GuyPose = 'idle';
+    let stretch = 1;
+    let x = this.guyX;
+    if (since < 95) {
+      // Contact on the very first frame: squash, then spring back.
+      pose = 'hit';
+      stretch = 0.84 + 0.16 * (since / 95);
+    } else if (since < 210) {
+      pose = 'windup';
+      stretch = 1.09 - 0.09 * ((since - 95) / 115);
+    }
+    const stay = 210;
+    if (since < stay + 260) {
+      const back = since < stay ? 0 : easeOut((since - stay) / 260);
+      x = this.strikeX() + (this.guyX - this.strikeX()) * back;
+    }
+    const breathe = this.motion.still ? 0 : Math.sin(this.now / 420) * 0.012;
+    this.sprites.draw(this.ctx, guyArt(this.looks, pose), x, this.height * GROUND, unit / 100, frame, {
+      stretch: pose === 'idle' ? 1 + breathe : stretch,
+    });
+  }
+
+  private makeSquad(territory: Territory): Squad {
+    const art = defenderArt(territory.id);
+    const wide = (art.box[2] - art.box[0]) / 100;
+    const count = territory.capital ? 0 : wide > 1.1 ? 3 : 5;
+    const members = Array.from({ length: count }, (_, i) => ({
+      x: i / (count - 1), row: (i * 2) % 3, phase: (i * 0.37) % 1,
+    })).sort((a, b) => b.row - a.row);
+    return { territory, art, members, born: this.now, leftAt: 0 };
+  }
+
+  private drawEnemies(frame: number): void {
+    const target = currentTarget(this.state);
+    if (target && this.squad?.territory.id !== target.id) this.squad = this.makeSquad(target);
+    if (!target) this.squad = null;
+    this.leaving = this.leaving.filter((squad) => this.now - squad.leftAt < 2300);
+    for (const squad of this.leaving) this.drawSquad(squad, frame);
+    if (!this.squad) return;
+    if (this.squad.territory.capital) this.drawWall(this.squad.territory, frame);
+    else this.drawSquad(this.squad, frame);
+  }
+
+  private drawSquad(squad: Squad, frame: number): void {
+    const { run } = this.state;
+    const unit = this.enemyUnit();
+    const groundY = this.height * GROUND;
+    const gone = squad.leftAt > 0 ? (this.now - squad.leftAt) / 1000 : -1;
+    const walkIn = this.motion.still ? 0 : 1 - easeOut((this.now - squad.born) / 900);
+    const dizzy = gone >= 0 ? squad.members.length
+      : Math.floor((run.territoryDamage / squad.territory.health) * (squad.members.length + 0.5));
+    const recoil = Math.max(0, 1 - (this.now - this.lastBonk) / 140);
+    squad.members.forEach((member, i) => {
+      const order = squad.members.length - 1 - i;
+      let x = this.width * (0.71 + 0.24 * member.x) + walkIn * this.width * 0.4;
+      let y = groundY - member.row * unit * 0.16;
+      let turn = 0;
+      const running = gone > 0.55;
+      if (gone < 0) {
+        if (!this.motion.still) y -= Math.abs(Math.sin(this.now / 300 + member.phase * TAU)) * unit * 0.03;
+        if (order === 0) x += recoil * unit * 0.16;
+        if (order < dizzy) turn = this.motion.still ? 0.12 : Math.sin(this.now / 260 + member.phase * 9) * 0.13;
+      } else if (running) {
+        const t = gone - 0.55 + member.phase * 0.2;
+        x += t * t * this.width * 0.42;
+        y -= Math.abs(Math.sin(t * 13)) * unit * 0.12;
+      }
+      if (x > this.width + unit) return;
+      const scale = (unit / 100) * (1 - member.row * 0.06);
+      this.sprites.draw(this.ctx, squad.art, x, y, scale, (frame + i) % WOBBLE_FRAMES, { fade: member.row, flip: !running, turn });
+      if (gone >= 0) this.sprites.draw(this.ctx, flagArt(), x + unit * 0.22, y - unit * 0.55, scale * 0.85, frame, { turn: this.motion.still ? 0 : Math.sin(this.now / 90 + i) * 0.22 });
+      if (order < dizzy || gone >= 0) this.drawDizzy(x, y - unit * 1.12, unit, member.phase);
+    });
+  }
+
+  private drawDizzy(x: number, y: number, unit: number, phase: number): void {
+    for (let i = 0; i < 3; i++) {
+      const angle = (this.motion.still ? 0 : this.now / 330) + (i / 3 + phase) * TAU;
+      this.sprites.draw(this.ctx, starArt(), x + Math.cos(angle) * unit * 0.26, y + Math.sin(angle) * unit * 0.07, unit / 170, 0);
+    }
+  }
+
+  private drawWall(territory: Territory, frame: number): void {
+    const { ctx } = this;
+    const { run } = this.state;
+    const { x, left, scale } = this.wallPlace();
+    const groundY = this.height * GROUND;
+    const rise = this.motion.still ? 1 : easeOut((this.now - (this.squad?.born ?? 0)) / 700);
+    const share = run.siege ? clamp(run.siege.damage / run.wall, 0, 1) : 0;
+    const jolt = run.siege ? Math.max(0, 1 - (this.now - this.lastBonk) / 120) * 4 : 0;
+    const wallY = groundY + (1 - rise) * WALL_HEIGHT * scale;
+
+    // The ruler peeks over the top. For the last one that is Emperor Gregory himself.
+    const boss = territory.position === conquestOrder(this.state).length - 1;
+    const peek = this.motion.still ? 0 : Math.sin(this.now / 700) * 5;
+    this.sprites.draw(ctx, boss ? gregoryArt() : defenderArt(territory.id), x + jolt, wallY - (WALL_HEIGHT - 12) * scale + peek * scale, scale * 0.8, frame, { flip: true });
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, this.width, groundY + 2);
+    ctx.clip();
+    this.sprites.draw(ctx, wallArt(territory.id), x + jolt, wallY, scale, frame);
+    ctx.restore();
+    this.drawCracks(x + jolt, scale, share, territory.position);
+
+    if (!run.siege) {
+      // Siege Camp: stickmen with spoons.
+      for (let i = 0; i < 2; i++) {
+        const chip = this.motion.still ? 0 : Math.max(0, Math.sin(this.now / 170 + i * 2.4)) * 0.14;
+        this.sprites.draw(ctx, spoonGuyArt(), left - (16 + i * 40) * scale, groundY + i * 3, scale * 0.52, (frame + i) % WOBBLE_FRAMES, { turn: chip });
+      }
+      return;
+    }
+    const weak = this.weakSpot()!;
+    const pulse = this.motion.still ? 1 : 1 + Math.sin(this.now / 190) * 0.07;
+    ctx.save();
+    ctx.translate(weak.x, weak.y);
+    ctx.scale(pulse, pulse);
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = COLORS.yellow;
+    ctx.beginPath();
+    ctx.arc(0, 0, weak.radius, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = COLORS.red;
+    ctx.lineWidth = 3;
+    for (const ring of [1, 0.58]) {
+      ctx.beginPath();
+      ctx.arc(0, 0, weak.radius * ring, frame, frame + TAU * 0.97);
+      ctx.stroke();
+    }
+    if (matchMedia('(hover: hover)').matches) this.text(weak.key, 0, 1, weak.radius * 0.85, COLORS.red, 0);
+    ctx.restore();
+  }
+
+  private drawCracks(x: number, scale: number, share: number, seed: number): void {
+    const { ctx } = this;
+    const count = Math.floor(share * 9);
+    ctx.strokeStyle = COLORS.gray;
+    ctx.lineWidth = 2.4;
+    ctx.lineJoin = 'round';
+    for (let i = 0; i < count; i++) {
+      const spread = (salt: number): number => Math.abs(Math.sin((i + 1) * 78.233 + salt * 3.7 + seed) * 43758.5453) % 1;
+      let atX = x + (spread(1) - 0.5) * WALL_WIDTH * 0.8 * scale;
+      let atY = this.height * GROUND - (0.2 + spread(2) * 0.6) * WALL_HEIGHT * scale;
+      ctx.beginPath();
+      ctx.moveTo(atX, atY);
+      for (let step = 0; step < 4; step++) {
+        atX += (spread(step + 3) - 0.5) * 34 * scale;
+        atY += spread(step + 8) * 17 * scale;
+        ctx.lineTo(atX, atY);
+      }
+      ctx.stroke();
+    }
+  }
+
+  private drawStampede(frame: number): void {
+    const t = (this.now - this.stampede) / 1700;
+    if (this.motion.still) return;
+    const unit = Math.max(this.unit, this.height * 0.2);
+    for (let i = 0; i < 4; i++) {
+      const x = -unit + t * (this.width + unit * 5) - i * unit * 0.95;
+      const y = this.height * GROUND - Math.abs(Math.sin(t * 24 + i)) * unit * 0.13 + (i % 2) * 5;
+      this.sprites.draw(this.ctx, weaponArt(8, 'troop'), x, y, unit / 100, (frame + i) % WOBBLE_FRAMES);
+    }
+  }
+
+  private drawShots(frame: number): void {
+    const { ground, air } = this.army;
+    const count = ground.length + air.length;
+    const hasTarget = this.squad !== null && (!this.squad.territory.capital || this.state.run.siege !== null);
+    if (!this.motion.still && count > 0 && hasTarget && this.now >= this.nextShot && might(this.state) > 0) {
+      this.nextShot = this.now + clamp(1100 / Math.sqrt(count), 90, 900) * random(0.7, 1.3);
+      const slot = [...ground, ...air][Math.floor(Math.random() * count)];
+      const flies = WEAPON_ART[slot.weapon].flies;
+      const lift = flies ? 1.65 + slot.y : 0.7 + slot.y;
+      this.shots.push({
+        art: projectileArt(slot.weapon), size: (this.unit / 100) * (slot.weapon === 16 ? 0.6 : slot.weapon <= 7 ? 0.7 : 0.9),
+        x: Math.max(0, this.guyX - this.guyUnit() * 0.42 - slot.x * this.unit), y: this.height * GROUND - lift * this.unit,
+        toX: this.width * random(0.71, 0.9), toY: this.height * GROUND - this.enemyUnit() * random(0.3, 0.8),
+        born: this.now, life: random(480, 680),
+      });
+    }
+    this.shots = this.shots.filter((shot) => {
+      const t = (this.now - shot.born) / shot.life;
+      if (t >= 1) {
+        this.add({ kind: 'star', x: shot.toX, y: shot.toY, vx: 0, vy: -30, size: 9, turn: random(0, TAU), life: 220 });
+        return false;
+      }
+      const x = shot.x + (shot.toX - shot.x) * t;
+      const y = shot.y + (shot.toY - shot.y) * t - Math.sin(t * Math.PI) * this.height * 0.2;
+      this.sprites.draw(this.ctx, shot.art, x, y, shot.size, frame, { turn: t * 5 });
+      return true;
+    });
+  }
+
+  private drawDrop(frame: number): void {
+    const place = this.dropPlace();
+    if (!place) return;
+    const { drop } = this.state.run;
+    const { ctx } = this;
+    ctx.globalAlpha = 0.45;
+    ctx.fillStyle = COLORS.yellow;
+    ctx.beginPath();
+    ctx.arc(place.x, place.y, place.radius * 0.95, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    const sway = this.motion.still ? 0 : Math.sin(this.now / 480) * 0.12;
+    if (drop!.goose) this.sprites.draw(ctx, gooseArt(), place.x, place.y + 42 * place.scale, place.scale, frame, { flip: place.flip, turn: sway * 0.5 });
+    else this.sprites.draw(ctx, crateArt(), place.x, place.y + 42 * place.scale, place.scale, frame, { turn: sway });
+  }
+
+  private drawEffects(frame: number, dt: number): void {
+    const { ctx } = this;
+    this.effects = this.effects.filter((effect) => {
+      const age = this.now - effect.born;
+      const t = age / effect.life;
+      if (t >= 1) return false;
+      effect.x += effect.vx * dt;
+      effect.y += effect.vy * dt;
+      if (effect.kind === 'star') effect.vy += 520 * dt;
+      const fade = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
+      if (effect.kind === 'star') {
+        ctx.globalAlpha = fade;
+        this.sprites.draw(ctx, starArt(), effect.x, effect.y, effect.size / 12, frame, { turn: effect.turn + t * 3 });
+      } else if (effect.kind === 'burst') {
+        ctx.globalAlpha = 1 - t * 0.6;
+        this.sprites.draw(ctx, burstArt(), effect.x, effect.y, (effect.size / 90) * (0.75 + 0.35 * t), frame, { turn: effect.turn });
+      } else if (effect.kind === 'poof') {
+        ctx.globalAlpha = fade;
+        this.sprites.draw(ctx, poofArt(), effect.x, effect.y, (effect.size / 100) * (0.5 + 0.7 * easeOut(t * 2.5)), frame);
+      } else {
+        ctx.globalAlpha = fade;
+        const pop = effect.kind === 'word' && age < 90 && !this.motion.still ? 1.35 - 0.35 * (age / 90) : 1;
+        this.text(effect.text!, effect.x, effect.y, effect.size * pop, effect.color!, effect.turn);
+      }
+      ctx.globalAlpha = 1;
+      return true;
+    });
+  }
+
+  private text(text: string, x: number, y: number, size: number, color: string, turn: number): void {
+    const { ctx } = this;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(turn);
+    ctx.font = `${Math.round(size)}px 'Patrick Hand', cursive`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = size * 0.24;
+    ctx.strokeStyle = COLORS.paper;
+    ctx.strokeText(text, 0, 0);
+    ctx.fillStyle = color;
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  }
+}

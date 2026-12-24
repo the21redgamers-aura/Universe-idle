@@ -14,7 +14,8 @@ describe('Earth data', () => {
   it('has every weapon, captain, joke and upgrade from the plan', () => {
     expect(EARTH.weapons).toHaveLength(20);
     for (const weapon of EARTH.weapons) {
-      expect(plan).toContain(`**${weapon.name}.** Captain: ${weapon.captain}. "${weapon.shopLine}"`);
+      const captain = weapon.captain + (weapon.captainNote ? ` (${weapon.captainNote})` : '');
+      expect(plan).toContain(`**${weapon.name}.** Captain: ${captain}. "${weapon.shopLine}"`);
       expect(plan).toContain(weapon.upgrades.join(' / '));
       expect(weapon.upgrades).toHaveLength(6);
       expect(weapon.hint.toLowerCase()).not.toContain(weapon.name.toLowerCase());
