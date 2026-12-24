@@ -17,7 +17,8 @@ import { gagArt, wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
 import { finaleArt, lookOf, projectileArt, weaponArt } from './art/looks.ts';
 import { figureCounts, formation, ROW_STEP, type Formation, type Slot } from './formation.ts';
 import { drawDiorama } from './diorama.ts';
-import { lookNow, Sprites } from './sprites.ts';
+import { sceneryArt } from './art/scenery.ts';
+import { FADE_LEVELS, lookNow, Sprites } from './sprites.ts';
 
 const TAU = Math.PI * 2;
 const GROUND = 0.88;
@@ -33,6 +34,10 @@ const INVADERS = 'invaders';
 const REBELS = 'rebels';
 /** Pixels at the top that the name and health of the target need. */
 const TEXT_ROOM = 70;
+/** The view behind the fight: how wide and tall it is drawn, and how long one turns into the next. */
+const VIEW_WIDE = 400;
+const VIEW_TALL = 130;
+const VIEW_MS = 900;
 /** The line about rock, paper, scissors under it. */
 const HAND_ROOM = 28;
 /** How big whoever looks over a wall is next to it. */
@@ -133,6 +138,8 @@ export class Battlefield {
 
   private squad: Squad | null = null;
   private leaving: Squad[] = [];
+  /** The view behind the fight now, the one before it, and when they changed. */
+  private view = { id: '', before: '', since: -Infinity };
   private effects: Effect[] = [];
   private shots: Shot[] = [];
   private nextShot = 0;
@@ -441,6 +448,7 @@ export class Battlefield {
     if (lookOf(state.levelId).space) this.drawStars();
     if (look === 'notebook' || !outside) this.drawGround(frame);
     const started = Boolean(state.progress.unlocked.shop);
+    if (started) this.drawView();
     if (started) this.drawEnemies(frame);
     this.drawArmy(frame);
     if (this.now - this.stampede < 1700) this.drawStampede(frame);
@@ -491,6 +499,26 @@ export class Battlefield {
     const ease = this.unit === 0 || this.motion.still ? 1 : 1 - Math.exp(-dt * 2.2);
     this.unit += (target - this.unit) * ease;
     this.guyX += (guyTarget - this.guyX) * (this.guyX === 0 || this.motion.still ? 1 : 1 - Math.exp(-dt * 3));
+  }
+
+  /** The place itself, far behind everybody. It holds still, so the fight stays the liveliest thing here. */
+  private drawView(): void {
+    const { ctx, state, view } = this;
+    const { lost, rebels, crushLeft, conquered } = state.run;
+    const order = conquestOrder(state);
+    const territory = order[lost >= 0 ? lost : crushLeft > 0 ? rebels : Math.min(conquered, order.length - 1)];
+    if (territory.id !== view.id) this.view = { id: territory.id, before: view.id, since: view.id && !this.motion.still ? this.now : -Infinity };
+    const { id, before, since } = this.view;
+    const come = clamp((this.now - since) / VIEW_MS, 0, 1);
+    const scale = Math.min(this.width / VIEW_WIDE, (this.height * GROUND * 0.56) / VIEW_TALL);
+    const strength = lookNow() === 'notebook' ? 0.75 : 0.85;
+    for (const [which, share] of [[before, 1 - come], [id, come]] as const) {
+      const art = which && share > 0 ? sceneryArt(state.levelId, which) : null;
+      if (!art) continue;
+      ctx.globalAlpha = share * strength;
+      this.sprites.draw(ctx, art, this.width * 0.56, this.height * GROUND, scale, 0, { fade: lookNow() === 'notebook' ? FADE_LEVELS : 2 });
+    }
+    ctx.globalAlpha = 1;
   }
 
   private drawGround(frame: number): void {
