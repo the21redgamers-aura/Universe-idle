@@ -1,0 +1,28 @@
+{
+  "name": "one-guy-one-rock",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc -p tsconfig.engine.json && tsc -p tsconfig.json",
+    "test": "vitest run",
+    "sim": "node sim/run.ts",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview --port 4173 --strictPort"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource/patrick-hand": "^5.3.1"
+  }
+}
