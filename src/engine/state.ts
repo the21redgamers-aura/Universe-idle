@@ -1,4 +1,4 @@
-import type { LevelDef, Stance } from '../data/types.ts';
+import type { Ending, Hand, LevelDef, Stance } from '../data/types.ts';
 import type { NumberStyle } from './num.ts';
 import { LEVELS } from '../data/levels/index.ts';
 import { RULES } from '../data/rules.ts';
@@ -9,7 +9,7 @@ export const SAVE_VERSION = 1;
 /** Systems that stay completely hidden until they unlock (section 14). */
 export const UNLOCKS = [
   'loot', 'shop', 'rates', 'upgrades', 'map', 'captains', 'siege', 'drops', 'legends', 'perks', 'world',
-  'stance', 'friends', 'research', 'relics',
+  'stance', 'friends', 'research', 'relics', 'hands',
 ] as const;
 export type UnlockId = (typeof UNLOCKS)[number];
 
@@ -70,6 +70,8 @@ export interface RunState {
   chanceIn: number;
   chanceLeft: number;
   stance: Stance;
+  /** What Guy throws at the guards of the last level. */
+  hand: Hand;
   /** The stance to go back to after Auto-Defend, or '' when it did not step in. */
   stanceBefore: Stance | '';
   /** Seconds until the invaders set off, or -1 while nothing is planned. */
@@ -106,6 +108,10 @@ export interface Progress {
   /** Relics found, by the id of their place, and the ones in Guy's pockets, longest carried first. */
   relics: string[];
   carried: string[];
+  /** How often a guard showed you their favorite: rock, paper, scissors. */
+  lessons: number[];
+  /** This level goes on without an end. */
+  endless: boolean;
   /** The best result on each postcard: -1 is not found yet, then 0 to 3 stars. */
   postcards: number[];
   /** Seconds until each postcard pays again. */
@@ -177,6 +183,8 @@ export interface Settings {
   quartermasterShare: number;
   /** Show how long things take: "falls in 2m". */
   showTimes: boolean;
+  /** Let the perk pick the hand. */
+  autoHand: boolean;
   /** Tag the best deal in the shop. */
   showBestDeal: boolean;
   /** Hide weapons that hardly matter anymore. */
@@ -196,6 +204,10 @@ export interface GameState {
   settings: Settings;
   /** Ids of everything achieved, in order. Kept through everything. */
   achievements: string[];
+  /** Endings seen, times the page was turned, and the color of the pen. All three stay through a new page. */
+  endings: Ending[];
+  pages: number;
+  pen: string;
   /** The other levels, by id. */
   parked: Record<string, Parked>;
 }
@@ -239,6 +251,7 @@ export function newRun(level: LevelDef, start: string): RunState {
     chanceIn: RULES.chance.everySeconds,
     chanceLeft: 0,
     stance: 'attack',
+    hand: 'rock',
     stanceBefore: '',
     landingIn: -1,
     landingLeft: 0,
@@ -265,6 +278,7 @@ export function newSettings(): Settings {
     captainShare: RULES.autoBuy.maxShareOfLoot,
     quartermasterShare: RULES.autoBuy.maxShareOfLoot,
     showTimes: false,
+    autoHand: true,
     showBestDeal: true,
     foldSmall: false,
     backupReminderDone: false,
@@ -283,6 +297,8 @@ export function newProgress(level: LevelDef, guySeed: number): Progress {
     starFriend: '',
     relics: [],
     carried: [],
+    lessons: [0, 0, 0],
+    endless: false,
     hiredEver: Array(level.weapons.length).fill(false),
     prestiges: 0,
     recordTerritories: 0,
@@ -340,6 +356,9 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
     },
     settings: newSettings(),
     achievements: [],
+    endings: [],
+    pages: 0,
+    pen: '',
     parked: {},
   };
 }

@@ -3,7 +3,7 @@
 A browser idle game. **The full design is in GAME_PLAN.md. Read the matching section before building each part.**
 Progress, decisions and known problems live in PROGRESS.md. If you lose track, read that and `git log` first.
 
-**Earth, the Solar System, the Galaxy and the Universe are built.** The user allowed finishing the game. The Multiverse and the ending are next.
+**All five levels and the ending are built.** The user wants it to keep getting better: see "Player wishes" in PROGRESS.md.
 
 ## Commands
 - `npm install` install

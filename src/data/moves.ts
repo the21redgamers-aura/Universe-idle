@@ -27,6 +27,15 @@ export const GALAXY_MOVES: MoveDef[] = [
   { id: 'highSpeed', weapon: 9, owned: 2, name: 'High Speed', text: 'Chef Spiral turns the whisk all the way up.', cooldown: 480, effect: { hitSeconds: 20 }, say: 'WHIRRR. There is some planet on the ceiling.' },
 ];
 
+export const MULTIVERSE_MOVES: MoveDef[] = [
+  { id: 'paperStorm', weapon: 0, owned: 25, name: 'Paper Snowball Fight', text: 'The whole army throws paper at once. Someone hides a stone in one.', cooldown: 120, effect: { hitSeconds: 6 }, say: 'Snow day! Paper day! Same thing!' },
+  { id: 'snapBack', weapon: 1, owned: 25, name: 'Snap Back', text: 'Twangy Tess lets go of the big one. Every bonk you do now bounces.', cooldown: 240, effect: { feverSeconds: 6 }, say: 'TWANG! Everything bounces! Bonk now!' },
+  { id: 'fallsOut', weapon: 3, owned: 25, name: 'It Fell Through', text: 'Something falls out of a Plot Hole. Nobody can explain how it got in there.', cooldown: 1800, effect: { drop: true }, say: 'That makes no sense. Keep it!' },
+  { id: 'copyLoot', weapon: 5, owned: 5, name: 'Select All, Copy', text: 'Paula copies the loot. Paula pastes the loot. Paula agrees with Paula.', cooldown: 600, effect: { lootSeconds: 20 }, say: 'Copy. Paste. Paste. That is one too many. Nobody look.' },
+  { id: 'spoilEnding', weapon: 7, owned: 5, name: 'Spoil the Ending', text: 'Everyone hears how it ends. You win. That is good for morale.', cooldown: 900, effect: { frenzySeconds: 5 }, say: 'We win! It says so on the last page! CHARGE!' },
+  { id: 'crossOut', weapon: 9, owned: 2, name: 'One Thick Line', text: 'The Pencil draws one thick line through whoever stands there.', cooldown: 480, effect: { hitSeconds: 20 }, say: 'Sccccratch. They are fine. They are just a bit crossed out.' },
+];
+
 export const UNIVERSE_MOVES: MoveDef[] = [
   { id: 'meetYourOpposite', weapon: 0, owned: 25, name: 'Meet Your Opposite', text: 'Someone hands an Antimatter Pebble to a normal one. Stand back.', cooldown: 120, effect: { hitSeconds: 6 }, say: 'They met. They did not get along.' },
   { id: 'heavyPockets', weapon: 1, owned: 25, name: 'Heavy Pockets', text: 'Big Thud leans on his hammer, and everybody\'s loot rolls over.', cooldown: 600, effect: { lootSeconds: 20 }, say: 'Loot rolls downhill. You are downhill.' },

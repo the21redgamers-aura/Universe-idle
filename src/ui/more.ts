@@ -1,6 +1,6 @@
 /** The More tab: the Collection of jokes, the stats, and the settings. */
 import { RULES } from '../data/rules.ts';
-import { conquestOrder, globalMult, might, moraleMult, weaponMight } from '../engine/formulas.ts';
+import { globalMult, might, moraleMult, weaponMight } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import type { SaveInfo } from '../engine/save.ts';
 import { generationOf, levelOf, type GameState } from '../engine/state.ts';
@@ -9,10 +9,11 @@ import { cheererArt, stampArt } from './art/scene.ts';
 import { lessonContext, replayTutorial } from './coach.ts';
 import { closeDialog, openDialog } from './dialog.ts';
 import { button, el, setHidden, setHtml, setText } from './dom.ts';
+import { penButtons } from './ending.ts';
 import { knownLessons } from './lessons.ts';
 import { offerArt } from './shop.ts';
 import type { Part, Ui } from './ui.ts';
-import { achievementLines, capitalized, medals, number, offerEffect, offerName, parseOffer, places } from './words.ts';
+import { achievementLines, capitalized, medals, number, offerEffect, ofAll, offerName, parseOffer, places } from './words.ts';
 
 type Page = 'help' | 'achievements' | 'collection' | 'stats' | 'settings';
 const PAGES: { id: Page; label: string }[] = [
@@ -160,7 +161,7 @@ function statRows(state: GameState): [string, string][] {
   if (unlocked.drops) rows.push(['Supply drops caught', n(stats.dropsCaught)], ['Geese caught', n(stats.geeseCaught)]);
   if (progress.prestiges > 0) {
     rows.push([`${capitalized(medalWord[1])} earned`, n(progress.medalsEarned)], ['Guys retired', n(generationOf(state) - 1)],
-      [`Most ${placeWord[1]} in one run`, `${Math.max(progress.recordTerritories, run.conquered)} of ${conquestOrder(state).length}`]);
+      [`Most ${placeWord[1]} in one run`, ofAll(state, Math.max(progress.recordTerritories, run.conquered))]);
   }
   if (invaders && unlocked.stance) rows.push([`${invaders.name} sent home`, n(stats.landingsBlocked)], [`${capitalized(placeWord[1])} taken back`, n(stats.worldsRetaken)]);
   if (state.progress.fastest > 0) rows.push([`Fastest ${levelOf(state).name}`, formatTime(state.progress.fastest)]);
@@ -235,10 +236,13 @@ function createSettings(ui: Ui, applySettings: () => void): Part {
   }));
   const numberRow = el('div', 'setting', el('b', '', 'Big numbers'), el('div', 'modes', ...styles.map((s) => s.element)));
 
+  const pens = penButtons((id) => change((s) => (s.pen = id)), () => ui.game.state.pen);
+  const penRow = el('div', 'setting', el('div', '', el('b', '', 'Pen'), el('div', 'about', 'The color of your side.')), pens);
+
   const savedAt = el('p');
   const keys = el('p', 'about');
   const root = el('div', 'settings',
-    toggles[0].row, volumeRow, numberRow, ...toggles.slice(1).map((t) => t.row),
+    toggles[0].row, volumeRow, numberRow, penRow, ...toggles.slice(1).map((t) => t.row),
     el('h2', '', 'Your save'), savedAt,
     el('div', 'button-row',
       button('big', () => openBackupDialog(ui), 'Copy a backup code'),
@@ -258,6 +262,7 @@ function createSettings(ui: Ui, applySettings: () => void): Part {
         element.setAttribute('aria-label', label);
         setText(element, settings[key] ? 'on' : 'off');
       }
+      setHidden(penRow, state.pages === 0);
       if (document.activeElement !== volume) volume.value = String(Math.round(settings.volume * 100));
       for (const { style, element } of styles) element.setAttribute('aria-pressed', String(settings.numberStyle === style));
       const { unlocked } = state.progress;
@@ -364,7 +369,7 @@ export function openRestoreDialog(ui: Ui): void {
 const KINDS: Record<SaveInfo['kind'], string> = {
   auto: 'Autosave',
   prestige: 'Before the last retirement',
-  keep: 'Kept from before a restore or erase',
+  keep: 'Kept from before a restore, an erase or a new page',
 };
 
 function openSavesDialog(ui: Ui): void {

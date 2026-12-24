@@ -58,6 +58,8 @@ export function isEarned(state: GameState, { need }: AchievementDef): boolean {
     && run.research.length >= (need.research ?? 0)
     && (!need.researchBranch || Boolean(levelOf(state).research?.some((_, i) => nextTopic(state, i) === null)))
     && (!need.unusedIdeas || (Boolean(progress.unlocked.research) && ideasLeft(state) >= need.unusedIdeas))
+    && progress.lessons.reduce((sum, count) => sum + count, 0) >= (need.lessons ?? 0)
+    && (!need.ending || state.endings.includes(need.ending))
     && progress.relics.length >= (need.relics ?? 0)
     && progress.carried.length >= (need.carried ?? 0)
     && progress.carried.length <= (need.carriedAtMost ?? Infinity)

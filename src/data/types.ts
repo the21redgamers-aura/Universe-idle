@@ -148,6 +148,19 @@ export interface StartDef {
   lootMult: number;
 }
 
+export const HANDS = ['rock', 'paper', 'scissors'] as const;
+export type Hand = (typeof HANDS)[number];
+
+/** Rock, paper, scissors against whoever guards a place: damage for each result. */
+export interface HandsDef {
+  win: number;
+  tie: number;
+  lose: number;
+  /** Every guard you beat makes winning with their favorite hand this much better, up to so many times. */
+  perLesson: number;
+  mostLessons: number;
+}
+
 /** What a perk, a friend or a finished topic adds. */
 export interface Bonus {
   lootMult?: number;
@@ -225,6 +238,8 @@ export interface PerkEffect extends Bonus {
   extraDropSeconds?: number;
   offlineHours?: number;
   autoDefend?: boolean;
+  /** Throws the winning hand by itself. */
+  autoHand?: boolean;
 }
 
 export interface PerkDef {
@@ -308,6 +323,10 @@ export interface AchievementNeed {
   research?: number;
   researchBranch?: boolean;
   unusedIdeas?: number;
+  /** Lessons learned from the guards, in total. */
+  lessons?: number;
+  /** Endings chosen, by name, and pages turned. */
+  ending?: Ending;
   relics?: number;
   /** Relics in your pockets right now. */
   carried?: number;
@@ -329,6 +348,10 @@ export interface AchievementDef {
   need: AchievementNeed;
 }
 
+/** What you can do with the notebook once you know whose it is. */
+export const ENDINGS = ['rule', 'free', 'turn'] as const;
+export type Ending = (typeof ENDINGS)[number];
+
 export interface LevelDef {
   id: string;
   name: string;
@@ -347,6 +370,10 @@ export interface LevelDef {
   /** How many relics fit at a time. */
   pockets?: number;
   research?: ResearchBranch[];
+  /** The last level: your own old Guys guard the places. */
+  hands?: HandsDef;
+  /** What the diary says about the pages after the last one, over and over. */
+  endlessLines?: string[];
   /** What the tab for this level's own rule is called. */
   extraTab?: string;
   numbers: LevelNumbers;

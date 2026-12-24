@@ -7,6 +7,8 @@ import { GALAXY_CAPTAINS, GALAXY_SHOTS, GALAXY_STRAIGHT, GALAXY_WEAPONS, lickedW
 import { GALAXY_BACKDROP, GALAXY_DETAILS, GALAXY_HOME, GALAXY_LANDS, GALAXY_LINES, GALAXY_SPOTS } from './galaxy-places.ts';
 import { pressedIt, UNIVERSE_CAPTAINS, UNIVERSE_SHOTS, UNIVERSE_STRAIGHT, UNIVERSE_WEAPONS } from './universe.ts';
 import { UNIVERSE_BACKDROP, UNIVERSE_DETAILS, UNIVERSE_FLAGS, UNIVERSE_HOME, UNIVERSE_LANDS, UNIVERSE_LINES } from './universe-places.ts';
+import { drawsItself, MULTIVERSE_CAPTAINS, MULTIVERSE_SHOTS, MULTIVERSE_STRAIGHT, MULTIVERSE_WEAPONS } from './multiverse.ts';
+import { MULTIVERSE_BACKDROP, MULTIVERSE_DETAILS, MULTIVERSE_FLAGS, MULTIVERSE_HOME, MULTIVERSE_LANDS, MULTIVERSE_LINES } from './multiverse-places.ts';
 import type { IconName } from './icons.ts';
 import { crackerWithRock, SPACE_SHOTS, SPACE_WEAPONS, STRAIGHT_SHOTS } from './space-weapons.ts';
 import { ORBITS, SPACE_BACKDROP, SPACE_DETAILS, SPACE_LANDS, WORLD_SPOTS } from './space-map.ts';
@@ -157,6 +159,28 @@ const LOOKS: Record<string, LevelLook> = {
       details: UNIVERSE_DETAILS,
       flags: UNIVERSE_FLAGS,
       home: UNIVERSE_HOME,
+    },
+  },
+  multiverse: {
+    space: false,
+    paper: 'multiverse',
+    icon: 'multiverse',
+    medal: 'goldSticker',
+    weapons: MULTIVERSE_WEAPONS,
+    captains: MULTIVERSE_CAPTAINS,
+    shot: (weapon) => MULTIVERSE_SHOTS[weapon],
+    straight: MULTIVERSE_STRAIGHT,
+    finale: drawsItself,
+    boss: () => defenderArt('pageOne'),
+    party: [2, 4, 8],
+    map: {
+      title: 'Every page, all over the desk',
+      backdrop: MULTIVERSE_BACKDROP,
+      orbits: MULTIVERSE_LINES,
+      lands: MULTIVERSE_LANDS,
+      details: MULTIVERSE_DETAILS,
+      flags: MULTIVERSE_FLAGS,
+      home: MULTIVERSE_HOME,
     },
   },
 };

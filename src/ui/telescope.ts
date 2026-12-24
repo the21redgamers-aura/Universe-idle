@@ -138,7 +138,7 @@ interface Scene {
 }
 
 /** What every zoom has around it: the canvas, the caption, Skip, and one button at the end. */
-function openScene(app: HTMLElement, { total, still, sound, go: label }: { total: number; still: boolean; sound: Sound; go: string }, done: () => void): Scene {
+export function openScene(app: HTMLElement, { total, still, sound, go: label }: { total: number; still: boolean; sound: Sound; go: string }, done: () => void): Scene {
   setSceneOpen(true);
   const canvas = el('canvas');
   const text = el('p', 'scene-text');

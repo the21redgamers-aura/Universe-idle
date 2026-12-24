@@ -1,15 +1,17 @@
 /** The canvas: Guy, his army, the defenders, sieges, drops, and above all the bonk. */
 import { RULES } from '../data/rules.ts';
 import type { GameEvent } from '../engine/events.ts';
-import { atCapital, conquestOrder, currentTarget, might, retakeHealth, type Territory } from '../engine/formulas.ts';
+import { atCapital, conquestOrder, currentTarget, enemyHand, might, retakeHealth, type Territory } from '../engine/formulas.ts';
+import { guardAt } from '../engine/guards.ts';
 import { format } from '../engine/num.ts';
 import { generationOf, levelOf, type GameState } from '../engine/state.ts';
-import { defenderArt, friendArt } from './art/defenders.ts';
+import { defenderArt, friendArt, guardArt } from './art/defenders.ts';
 import { COLORS, WOBBLE_FRAMES, wobbleFrame, type Doodle } from './art/pen.ts';
 import {
   burstArt, crateArt, flagArt, gooseArt, guyArt, looksOf, poofArt, spoonGuyArt,
   starArt, type GuyPose, type Looks,
 } from './art/scene.ts';
+import { handArt } from './art/icons.ts';
 import { saucerArt, visitorArt } from './art/space.ts';
 import { gagArt, wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
 import { finaleArt, lookOf, projectileArt, weaponArt } from './art/looks.ts';
@@ -562,8 +564,37 @@ export class Battlefield {
     });
   }
 
+  /** Whoever lives there. On the last level that is one of your own. */
+  private enemyArt(territory: Territory): Doodle {
+    if (!levelOf(this.state).hands) return defenderArt(territory.id);
+    const { stranger, generation, seed } = guardAt(this.state, territory.position);
+    return guardArt(territory.id, looksOf(stranger ? 2 : generation, seed));
+  }
+
+  /** What they throw, in a bubble, so you can see it coming. */
+  private drawHand(frame: number): void {
+    const hand = enemyHand(this.state);
+    if (!hand) return;
+    const { ctx } = this;
+    const { siege } = this.state.run;
+    const wall = this.squad!.territory.capital;
+    const size = this.enemyUnit() * 0.42;
+    const x = wall ? this.wallPlace().left - size * 0.9 : this.width * 0.71 - size * 0.6;
+    const y = this.height * GROUND - this.enemyUnit() * (wall ? 1.35 : 1.62) + (this.motion.still ? 0 : Math.sin(this.now / 420) * 3);
+    ctx.fillStyle = COLORS.paper;
+    ctx.strokeStyle = COLORS.red;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(x, y, size * 0.9, size * 0.84, 0, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    const tail = (wall ? 0.9 : 0.62) * size;
+    for (const [dx, r] of [[tail, 5], [tail + 11, 3]]) { ctx.beginPath(); ctx.arc(x + dx, y + size * (0.86 + (dx - tail) * 0.018), r, 0, TAU); ctx.fill(); ctx.stroke(); }
+    this.sprites.draw(ctx, handArt(hand), x, y, size / 58, frame, { turn: siege && !this.motion.still ? Math.sin(this.now / 130) * 0.1 : 0 });
+  }
+
   private makeSquad(territory: Territory): Squad {
-    const art = territory.id === INVADERS ? visitorArt() : defenderArt(territory.id);
+    const art = territory.id === INVADERS ? visitorArt() : this.enemyArt(territory);
     const wide = (art.box[2] - art.box[0]) / 100;
     const count = territory.capital ? 0 : wide > 1.1 ? 3 : 5;
     const members = Array.from({ length: count }, (_, i) => ({
@@ -588,6 +619,7 @@ export class Battlefield {
     if (!this.squad) return this.drawParty(frame);
     if (this.squad.territory.capital) this.drawWall(this.squad.territory, frame);
     else this.drawSquad(this.squad, frame);
+    this.drawHand(frame);
     if (!this.state.run.siege) this.drawSpot(frame);
   }
 
@@ -596,7 +628,7 @@ export class Battlefield {
     const order = conquestOrder(this.state);
     const unit = this.enemyUnit();
     const { party, boss } = lookOf(this.state.levelId);
-    const guests = [...party.map((i) => defenderArt(order[i].id)), boss()];
+    const guests = [...party.map((i) => this.enemyArt(order[i])), boss()];
     guests.forEach((art, i) => {
       const hop = this.motion.still ? 0 : Math.abs(Math.sin(this.now / 260 + i * 1.3)) * unit * 0.16;
       const x = this.width * (0.66 + i * 0.1);
@@ -658,7 +690,7 @@ export class Battlefield {
     // The ruler peeks over the top. For the last one that is Emperor Gregory himself.
     const boss = territory.position === conquestOrder(this.state).length - 1;
     const peek = this.motion.still ? 0 : Math.sin(this.now / 700) * 5;
-    this.sprites.draw(ctx, boss ? lookOf(this.state.levelId).boss() : defenderArt(territory.id), x + jolt, wallY - (WALL_HEIGHT - 12) * scale + peek * scale, scale * 0.72, frame, { flip: true });
+    this.sprites.draw(ctx, boss ? lookOf(this.state.levelId).boss() : this.enemyArt(territory), x + jolt, wallY - (WALL_HEIGHT - 12) * scale + peek * scale, scale * 0.72, frame, { flip: true });
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, this.width, groundY + 2);

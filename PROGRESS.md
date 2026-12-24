@@ -89,6 +89,17 @@
 | Blueprint paper, a floor plan as the map, all drawings, zoom from the galaxy | passing |
 | Pacing tests and a whole playthrough in the browser | passing |
 
+## The Multiverse and the ending
+| Feature | State |
+|---|---|
+| 10 weapons, 12 pages, 3 walls, 15 perks, 3 starts, 6 Moves, 13 postcards, 20 achievements and 42 headlines | passing |
+| Rock, paper, scissors against your own retired Guys, with a trick learned from each one | passing |
+| Old Guys tab: the three hands, and who guards which page | passing |
+| Brown paper, a desk full of pages as the map, all drawings, zoom from the universe | passing |
+| The ending: look up, the desk, the hand with the pencil, and you can draw | passing |
+| Three choices: rule (pages without an end), free (credits), turn the page (new game, 2x loot, 5 more pens) | passing |
+| Pacing tests and a whole playthrough in the browser | passing |
+
 Earth and solar, simulator with achievements on (average of 5 seeds): active 1.9 to 2.1 h, casual 2.4 to 2.5 h, check-in 4.3 to 4.5 h. First retirement 21 to 33 min. All inside the Phase 4 row of section 21.
 
 ## Player wishes (24 December, after the user played it)
@@ -110,7 +121,7 @@ In this order. Tick off here when it was used in a real browser.
 - [x] Notebook minigames, with an idea per country (Scrapbook: 8 kinds of games in `src/engine/play.ts`, cards in `src/data/postcards.ts`, drawings in `src/ui/art/bits.ts`)
 - [x] The Galaxy
 - [x] The Universe
-- [ ] The Multiverse
+- [x] The Multiverse and the ending
 - [ ] Known weak spots: late territories alike, start of space, Ceres, Blorbs without stakes
 - [ ] Only after all that: a setting for another graphics style (3D)
 
@@ -223,6 +234,16 @@ The Universe:
   things cheaper: swapping would be free, so the best play would be to swap before and after every purchase.
 - `territoryHealth` and `medalScale` are far above the solar numbers. Three relics are worth about 3x, and with the plan's
   1.4x output on top the level took 14 minutes. The output is still the plan's.
+
+The Multiverse:
+- The guards are the real retired Guys of all levels, with their real numbers. A small family is filled up with strangers,
+  always the same ones for the same save. The oldest Guy waits on page one and only throws Rock.
+- Hands multiply damage, not loot: 1.5x, 1x, 0.7x. Someone who never switches wins, ties and loses about equally, so
+  ignoring it costs about a third of the damage and never blocks anyone.
+- A siege estimate counts all three throws of the guard, because the hand changes during the siege.
+- There is no fourth game mode after the ending. The three choices can all be done, in any order, in the same save.
+- Turning the page leaves every level behind, also relics and perks. Only 2x loot for each page, achievements and the pens
+  go along. The old game is kept as a backup first, and nothing happens if there is no room for it.
 
 ## How it is checked in a browser
 Set `CHROME_PATH`, run `npm run build`, then:

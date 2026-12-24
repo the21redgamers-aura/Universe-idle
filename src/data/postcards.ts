@@ -88,6 +88,23 @@ export const UNIVERSE_POSTCARDS: PostcardDef[] = [
   { weapon: 7, owned: 5, title: 'Bowling Night', how: 'Roll it over the pins. The moon is heavy, the star is quick, and the ball is a ball.', kind: 'throw', good: ['moonBall', 'smallStar', 'bowlingBall'], target: 'pins', gravity: 1 },
 ];
 
+export const MULTIVERSE_POSTCARDS: PostcardDef[] = [
+  { place: 'blankPage', title: 'Not So Blank', how: 'Tap every ink blot before it dries. Leave the eraser, it is only doing its job.', kind: 'whack', good: ['blot'], bad: ['rubber'] },
+  { place: 'backwardsPage', title: 'Shake on It', how: 'Find the pairs. No shaking hands with yourself.', kind: 'memory', good: ['handRock', 'handPaper', 'handScissors', 'handThumb', 'handWave', 'handFive'] },
+  { place: 'coffeeStain', title: 'Save the Coffee', how: 'Catch every drop. Ink is not coffee. It has been tested.', kind: 'catch', hero: 'mug', good: ['drop'], bad: ['blot'] },
+  { place: 'homework', title: 'Show Your Work', how: 'Press right when the pencil is on the answer. The answer is green.', kind: 'stop', hero: 'shortPencil' },
+  { place: 'bigHead', title: 'Hat on Hat', how: 'A big head needs more hats. Press to drop each one.', kind: 'stack', good: ['flatHat'] },
+  { place: 'crossedOut', title: 'They Missed One', how: 'Everyone here is crossed out. Everyone but one. Find that one.', kind: 'odd', good: ['crossedGuy'], bad: ['plainGuy'] },
+  { place: 'paperPlane', title: 'Please Stay Folded', how: 'Steer up and down. Grab the stars and miss the ink.', kind: 'steer', hero: 'plane', good: ['smallStar'], bad: ['blot'] },
+  { place: 'comicPage', title: 'POW!', how: 'Tap every POW. Do not tap the oops.', kind: 'whack', good: ['pow'], bad: ['oops'] },
+  { place: 'groceryList', title: 'Stick to the List', how: 'Pie, corn and melon. That is the list. The spider was never on the list.', kind: 'catch', hero: 'basket', good: ['pie', 'corn', 'melon'], bad: ['spider'] },
+  { place: 'tornPage', title: 'Tape It Together', how: 'Press to drop each strip. It will look like new. It will not.', kind: 'stack', good: ['strip'] },
+  { place: 'margin', title: 'Doodle Hunt', how: 'All flowers, and one tiny Guy who thinks he is hidden.', kind: 'odd', good: ['tinyFlower'], bad: ['tinyGuy'] },
+  { place: 'pageOne', title: 'One Rock Each', how: 'He walks, you throw. The boulder is slow, the pebble is quick. He has seen both.', kind: 'throw', good: ['boulder', 'pebble'], target: 'pageOne', moves: true, gravity: 1 },
+
+  { weapon: 0, owned: 50, title: 'From Way Back There', how: 'Point, press, and land the paper in the bin. Everybody has practiced this one.', kind: 'throw', good: ['crumple', 'plane'], target: 'bin', gravity: 0.9 },
+];
+
 /** Everything that decides how hard the games are. Sizes are on a sheet of 640 by 360. */
 export const PLAY = {
   width: 640,

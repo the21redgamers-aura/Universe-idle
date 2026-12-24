@@ -4,10 +4,13 @@
  */
 import { RULES } from '../data/rules.ts';
 import type { SpecialKind } from '../data/types.ts';
-import { atCapital, canPrestige, captainMult, conquestOrder, landingGift, moveUnlocked, offers, perkTotals, pockets, stanceOf, teamUpPercent } from '../engine/formulas.ts';
+import { atCapital, canPrestige, captainMult, conquestOrder, enemyHand, handOf, landingGift, moveUnlocked, offers, perkTotals, pockets, stanceOf, teamUpPercent } from '../engine/formulas.ts';
 import { newLevelWaiting } from '../engine/travel.ts';
+import { beaterOf, handsAreOn } from '../engine/guards.ts';
 import { format, formatPercent, formatTime } from '../engine/num.ts';
 import { buyerName, levelOf, type GameState } from '../engine/state.ts';
+
+import { HAND_NAMES, times } from './words.ts';
 
 export interface LessonContext {
   /** There is a keyboard and a mouse, so talk about keys. */
@@ -228,6 +231,13 @@ export const LESSONS: Lesson[] = [
     ready: (s) => has(s, 'relics'), used: (_, c) => c.tab === 'extra', point: ['.tab-extra'], stays: true,
     note: (s) => `You found ${levelOf(s).relics![0].name}! Relics change how your weapons work, and they stay yours for good.`,
     more: (s) => `Every place has one relic. Guy can carry ${pockets(s)} at a time, and only those do something. Swap them any time, except during a siege. Some are best for walls, some for a new run, and some for one huge weapon.`,
+  },
+  {
+    id: 'hands', title: 'Rock, paper, scissors',
+    exists: (s) => levelOf(s).hands !== undefined,
+    ready: (s) => handsAreOn(s), used: (s) => { const theirs = enemyHand(s); return theirs !== null && handOf(s) === beaterOf(theirs) && s.run.hand !== 'rock'; }, point: ['.hands'], stays: true, urgent: true,
+    note: (s) => { const theirs = enemyHand(s); return `That is an old Guy! He guards this page, and he plays rock, paper, scissors.${theirs ? ` He throws ${HAND_NAMES[theirs]}, so throw ${HAND_NAMES[beaterOf(theirs)]}.` : ''} Winning hits ${times(levelOf(s).hands!.win)} as hard.`; },
+    more: (s) => { const { win, tie, lose, perLesson } = levelOf(s).hands!; return `Every page is guarded by a Guy who retired. Win for ${times(win)} damage, the same hand is ${times(tie)}, and losing is ${times(lose)}. He changes his hand twice, so keep looking. Every Guy you beat teaches you his favorite hand: +${formatPercent(perLesson)} for good.`; },
   },
   {
     id: 'moves', title: 'Moves',

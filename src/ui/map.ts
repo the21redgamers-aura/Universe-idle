@@ -1,14 +1,17 @@
 /** The map, drawn by a kid from memory: one per level. Taken land gets scribbled in, the current target wiggles. */
 import { conquestOrder, currentTarget, secondsToCapture, startOf, type Territory } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
-import { levelOf } from '../engine/state.ts';
+import { levelOf, type GameState } from '../engine/state.ts';
 import { lookOf, type MapArt } from './art/looks.ts';
 import { doodle, type Pen } from './art/pen.ts';
 import { WORLD_SIZE } from './art/world.ts';
 import { withCard } from './cards.ts';
 import { Bar, el, setClass, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
-import { lostWorld, number } from './words.ts';
+import { lostWorld, number, ofAll } from './words.ts';
+
+/** Without an end, the map starts over after every last page. */
+const pagesNow = (state: GameState): Territory[] => conquestOrder(state).slice(-levelOf(state).numbers.territoryHealth.length);
 
 const pathOf = (draw: (p: Pen) => void): string => doodle(draw, 'gray', 2.2).frames[0].map((part) => part.d).join('');
 
@@ -42,7 +45,7 @@ export function createMap(ui: Ui): Part {
   root.setAttribute('aria-label', 'Map');
 
   const lands = new Map([...world.querySelectorAll<SVGGElement>('.land')].map((node) => [node.id.slice(5), node]));
-  const find = (id: string): Territory | undefined => conquestOrder(ui.game.state).find((t) => t.id === id);
+  const find = (id: string): Territory | undefined => pagesNow(ui.game.state).find((t) => t.id === id);
   for (const [id, node] of lands) {
     withCard(node as unknown as HTMLElement, () => {
       const { state } = ui.game;
@@ -67,7 +70,7 @@ export function createMap(ui: Ui): Part {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    const order = conquestOrder(ui.game.state);
+    const order = pagesNow(ui.game.state);
     const at = order.findIndex((t) => `land-${t.id}` === document.activeElement?.id);
     lands.get(order[(at + step + order.length) % order.length].id)?.focus();
   });
@@ -87,7 +90,7 @@ export function createMap(ui: Ui): Part {
       if (key === drawnFor) return;
       drawnFor = key;
       const order = conquestOrder(state);
-      for (const territory of order) {
+      for (const territory of pagesNow(state)) {
         const node = lands.get(territory.id)!;
         const taken = territory.position < state.run.conquered;
         const now = territory === target;
@@ -95,7 +98,7 @@ export function createMap(ui: Ui): Part {
         setClass(node, 'target', now);
         setClass(node, 'lost', territory.position === state.run.lost);
         setClass(node, 'capital', territory.capital);
-        node.setAttribute('tabindex', now || (!target && territory.position === 0) ? '0' : '-1');
+        node.setAttribute('tabindex', now || (!target && territory === order[0]) ? '0' : '-1');
         node.setAttribute('aria-label', `${territory.name}, ${territory.position === state.run.lost ? 'lost for now' : taken ? 'yours' : now ? 'under attack' : 'not yours yet'}`);
       }
       // The target is drawn last, so its wiggle is never under a neighbor.
@@ -119,6 +122,6 @@ function targetLine(ui: Ui): string {
   }
   const left = `${number(state, target.health - run.territoryDamage, 'up')} health left`;
   const seconds = secondsToCapture(state);
-  const place = `${run.conquered + 1} of ${conquestOrder(state).length}`;
+  const place = ofAll(state, run.conquered + 1);
   return state.settings.showTimes && Number.isFinite(seconds) ? `${left}, about ${formatTime(seconds)}. Number ${place}${state.progress.prestiges > 0 ? `, starting from ${startOf(state).name}` : ''}.` : `${left}. Number ${place}.`;
 }

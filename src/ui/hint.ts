@@ -3,13 +3,14 @@ import { RULES } from '../data/rules.ts';
 import { TRAINING } from '../data/training.ts';
 import { canBuyPerk } from '../engine/actions.ts';
 import {
-  armySiegeShare, atCapital, bestRelics, canPrestige, currentTarget, ideasLeft, isGoodTimeToRetire, levelIsDone, lootPerSec, medalMult, medalsFor, medalsToSpend, might, mightGain, nextTopic,
+  armySiegeShare, atCapital, bestRelics, canPrestige, currentTarget, enemyHand, handOf, ideasLeft, isGoodTimeToRetire, levelIsDone, lootPerSec, medalMult, medalsFor, medalsToSpend, might, mightGain, nextTopic,
   offers, runWithOffer, siegeSeconds, stanceOf, strengthWith, trainingCost, trainingToBuy, weakSpotDamage, weaponCost, weaponUnlocked,
 } from '../engine/formulas.ts';
+import { beaterOf, throwMult } from '../engine/guards.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { newLevelWaiting } from '../engine/travel.ts';
-import { cost, count, medals, number, offerName, stuckLine } from './words.ts';
+import { cost, count, HAND_NAMES, medals, number, offerName, stuckLine, times } from './words.ts';
 
 export interface Hint {
   text: string;
@@ -53,6 +54,12 @@ export function bestHint(state: GameState): Hint {
   if (newLevelWaiting(state)) return { text: 'Everything here is yours. The Telescope shows what comes next, and it is free.', point: ['.telescope-button'] };
   if (run.drop) return { text: 'Quick, a supply drop is floating by! Click it, or press C.', point: [] };
   if (run.landingLeft > 0 && !stanceOf(state)?.blocks) return { text: `${level.invaders!.name} are about to land. Switch to Defend, and they pay you instead.`, point: ['.stances'] };
+  const theirs = enemyHand(state);
+  if (theirs && handOf(state) !== beaterOf(theirs)) {
+    const best = beaterOf(theirs);
+    const gain = throwMult(state, best, theirs) / throwMult(state, handOf(state), theirs);
+    return { text: `They throw ${HAND_NAMES[theirs]}. Throw ${HAND_NAMES[best]}, and everything hits ${times(gain)} as hard.`, point: ['.hands'] };
+  }
   if (run.siege) return { text: 'Hit the glowing spot as fast as you can. Your whole army strikes with you.', point: [] };
 
   const perk = level.perks.find((p) => canBuyPerk(state, p.id));

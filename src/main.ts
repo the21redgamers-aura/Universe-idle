@@ -1,19 +1,22 @@
 /** Puts the page together: the loop, input, tabs and messages. */
 import './ui/style.css';
 import { RULES } from './data/rules.ts';
-import { bonk, claimDrop, hitChance } from './engine/actions.ts';
+import { bonk, claimDrop, hitChance, ruleNotebook } from './engine/actions.ts';
+import { PENS } from './data/pens.ts';
+import type { Ending } from './data/types.ts';
 import { LEVELS } from './data/levels/index.ts';
 import { conquestOrder, isGoodTimeToRetire, medalsToSpend } from './engine/formulas.ts';
 import { formatPercent, formatTime, guyName } from './engine/num.ts';
 import { generationOf, levelOf, wholeFamily, type GameState } from './engine/state.ts';
 import { newLevelWaiting } from './engine/travel.ts';
 import { Game, type Notice } from './game.ts';
-import { toSvg, usePaper, wobbleFrame, type Paper } from './ui/art/pen.ts';
+import { toSvg, usePaper, usePen, wobbleFrame, type Paper } from './ui/art/pen.ts';
 import { Battlefield } from './ui/battlefield.ts';
 import { hideCard, mountCards, refreshCard } from './ui/cards.ts';
 import { createCoach } from './ui/coach.ts';
 import { closeDialog, dialogOpen, mountDialogs, openDialog } from './ui/dialog.ts';
 import { button, el, setClass, setHidden, setText } from './ui/dom.ts';
+import { openChoices, playCredits, playFinale, type Decisions } from './ui/ending.ts';
 import { createField } from './ui/field.ts';
 import { createLegends, openRetireDialog } from './ui/legends.ts';
 import { Limiter } from './ui/limiter.ts';
@@ -50,6 +53,7 @@ let shownState: GameState | null = null;
 let askedAt = 0;
 let shownLevel = game.state.levelId;
 let paper: Paper = 'light';
+let pen = '';
 
 const battlefield = new Battlefield(el('canvas', 'battlefield'), {
   bonk(weakSpot) {
@@ -84,6 +88,7 @@ const ui: Ui = {
   fightIsBig: () => page.classList.contains('fight-big'),
   openTravel: () => openTravelDialog(ui, travel, () => zoomOut(null)),
   lookUp,
+  decide: () => openChoices(ui, decisions),
 };
 
 // ---------------------------------------------------------------- the page
@@ -94,7 +99,7 @@ const topbar = createTopbar(ui);
 const coach = createCoach(ui, app);
 const field = createField(ui, battlefield, coach, () => battlefield.bonk());
 // These know the weapons, places and perks of one level, so another level gets new ones.
-const levelParts = () => ({ shop: createShop(ui), captains: createCaptains(ui), extra: createExtra(ui), scrapbook: createScrapbook(ui), map: createMap(ui), legends: createLegends(ui), more: createMore(ui, applySettings) });
+const levelParts = () => ({ shop: createShop(ui), captains: createCaptains(ui), extra: createExtra(ui, () => ui.decide()), scrapbook: createScrapbook(ui), map: createMap(ui), legends: createLegends(ui), more: createMore(ui, applySettings) });
 let parts = levelParts();
 const ticker = createTicker(ui);
 
@@ -102,7 +107,7 @@ const TABS: { id: TabId; label: string; ready: (state: GameState) => boolean }[]
   { id: 'army', label: 'Army', ready: (s) => Boolean(s.progress.unlocked.shop) },
   { id: 'captains', label: 'Captains', ready: (s) => Boolean(s.progress.unlocked.captains) },
   // Every level after the solar system has a page of its own. Its name comes from the level.
-  { id: 'extra', label: 'Extra', ready: (s) => Boolean(levelOf(s).extraTab && (s.progress.unlocked.friends || s.progress.unlocked.relics)) },
+  { id: 'extra', label: 'Extra', ready: (s) => Boolean(levelOf(s).extraTab && (s.progress.unlocked.friends || s.progress.unlocked.relics || s.progress.unlocked.hands)) },
   { id: 'scrapbook', label: 'Scrapbook', ready: (s) => s.progress.postcards.some((stars) => stars >= 0) },
   { id: 'map', label: 'Map', ready: (s) => Boolean(s.progress.unlocked.map) },
   { id: 'legends', label: 'Legends', ready: (s) => Boolean(s.progress.unlocked.legends) },
@@ -146,14 +151,21 @@ function applySettings(): void {
   battlefield.motion = { still, shake: settings.screenShake, words: settings.bonkWords };
   setClass(document.documentElement, 'still', still);
   const next: Paper = lookOf(game.state.levelId).paper ?? (settings.dark ? 'dark' : 'light');
-  if (next !== paper) usePaperFor(next);
+  if (next !== paper || game.state.pen !== pen) usePaperFor(next);
 }
 function usePaperFor(next: Paper): void {
   paper = next;
   setClass(document.documentElement, 'dark', next === 'dark');
-  setClass(document.documentElement, 'space', next !== 'dark' && next !== 'light');
-  for (const own of ['galaxy', 'universe']) setClass(document.documentElement, own, next === own);
+  setClass(document.documentElement, 'space', !['dark', 'light', 'multiverse'].includes(next));
+  for (const own of ['galaxy', 'universe', 'multiverse']) setClass(document.documentElement, own, next === own);
+  pen = game.state.pen;
+  const ink = usePen(pen, next);
   usePaper(next);
+  const { style } = document.documentElement;
+  for (const [name, value] of [['--blue', ink], ['--blue-light', ink && `color-mix(in srgb, ${ink} 65%, var(--paper))`]]) {
+    if (value) style.setProperty(name, value);
+    else style.removeProperty(name);
+  }
   battlefield.repaint();
 }
 calm.addEventListener('change', applySettings);
@@ -265,7 +277,7 @@ function refresh(): void {
 function openVictory(): void {
   const { state } = game;
   const { progress, stats, run } = state;
-  const { name, ending } = levelOf(state);
+  const { name, ending, hands } = levelOf(state);
   const { boss, space } = lookOf(state.levelId);
   sound.play('fanfare');
   const people = [...wholeFamily(state).slice(-7), { generation: generationOf(state), seed: progress.guySeed }];
@@ -287,9 +299,51 @@ function openVictory(): void {
       el('li', '', `Walls broken: ${number(state, stats.siegesWon)}. Geese caught: ${number(state, stats.geeseCaught)}.`),
       el('li', '', `Guys who helped: ${generationOf(state)}.`))),
     el('p', '', ending.text),
-    el('p', '', 'You can keep playing here too: finish the corkboard, hunt achievements, or retire and see how fast the next Guy can do it.'),
-  ], [{ label: ending.button, main: true }], { big: true });
+    ...(hands ? [] : [el('p', '', 'You can keep playing here too: finish the corkboard, hunt achievements, or retire and see how fast the next Guy can do it.')]),
+  ], [{ label: ending.button, main: true, run: () => { if (hands) setTimeout(decisions.watch); } }], { big: true });
 }
+
+// ---------------------------------------------------------------- the end of the notebook
+
+function sawEnding(ending: Ending): void {
+  const { state } = game;
+  if (!state.endings.includes(ending)) state.endings.push(ending);
+}
+const decisions: Decisions = {
+  watch() {
+    const looks = looksOf(generationOf(game.state), game.state.progress.guySeed);
+    playFinale(app, { looks, still: battlefield.motion.still, sound }, () => {
+      refresh();
+      ui.decide();
+    });
+  },
+  rule() {
+    if (!ruleNotebook(game.state)) return;
+    sawEnding('rule');
+    sound.play('fanfare');
+    ui.openTab('army');
+    ui.say('There is a page 13. There is always another page.');
+  },
+  free() {
+    sawEnding('free');
+    playCredits(app, battlefield.motion.still, sound, () => {
+      refresh();
+      ui.say('Everybody is back, well rested. Nobody read the brochure.');
+    });
+  },
+  turn(id, withoutBackup) {
+    const had = game.state.endings.includes('turn');
+    sawEnding('turn');
+    if (!game.turnPage(id, withoutBackup)) {
+      if (!had) game.state.endings = game.state.endings.filter((ending) => ending !== 'turn');
+      return false;
+    }
+    sound.play('paper');
+    refresh();
+    ui.say(`A fresh page and a new pen: ${PENS.find((p) => p.id === id)!.name}. One guy, one rock.`);
+    return true;
+  },
+};
 
 // ---------------------------------------------------------------- things that happen
 

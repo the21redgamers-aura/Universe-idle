@@ -38,6 +38,11 @@ export function moment(m: Moment): GameState {
       state.run.conquered = levelOf(state).numbers.territoryHealth.length;
       travel(state, id, Date.now());
     }
+    // The last level is guarded by whoever retired before, so there has to be somebody.
+    if (m.level === 'multiverse') {
+      state.parked.earth.progress.family = Array.from({ length: 16 }, (_, i) => ({ generation: i + 1, seed: (i * 7919 + 31) * 97 % 100003, medals: 3 + i * i, territories: 6 + i, seconds: 4000 - i * 190, bonks: 5200 - ((i * 1733) % 4100) }));
+      state.parked.earth.progress.prestiges = 16;
+    }
   }
   const { run, progress, stats } = state;
   (m.weapons ?? []).forEach((count, i) => (run.owned[i] = count));

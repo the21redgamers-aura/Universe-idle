@@ -1,15 +1,16 @@
 /** Everything a player (or a captain) can do. Each action returns false or 0 if it was not possible. */
-import type { Stance } from '../data/types.ts';
+import { HANDS, type Hand, type Stance } from '../data/types.ts';
 import { doFeat } from './achievements.ts';
 import { RULES } from '../data/rules.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import {
   atCapital, bonkValue, buyCount, canPrestige, chanceHelps, conquestOrder, conquestMult, crateMult, currentTarget, feverMult, fullWall, ideasLeft, landingGift, landingTarget,
-  levelIsDone, lootPerSec, medalsFor, medalsToSpend, might, moveReady, nextTopic, nukeReady, offers, perkTotals, pockets, retakeHealth, siegeSeconds, special, stanceOf, trainingCost, unitGains, weaponCost, weaponCostMult,
+  lootPerSec, medalsFor, medalsToSpend, might, moveReady, nextTopic, nukeReady, offers, perkTotals, pockets, retakeHealth, siegeSeconds, special, stanceOf, trainingCost, unitGains, weaponCost, weaponCostMult,
   weakSpotDamage, weaponUnlocked, type BuyMode, type Offer,
 } from './formulas.ts';
+import { guardAt } from './guards.ts';
 import { between, type Rng } from './rng.ts';
-import { generationOf, levelOf, newRun, type DropPrize, type GameState } from './state.ts';
+import { generationOf, levelOf, newGame, newRun, type DropPrize, type GameState } from './state.ts';
 
 // ---------------------------------------------------------------- loot and damage
 
@@ -77,7 +78,8 @@ export function capture(state: GameState, how: 'army' | 'siege' | 'nuke', emit: 
   stats.territoriesEver += 1;
   if (capital) progress.firstCapitalDone = true;
   arriveAtTarget(state);
-  if (levelIsDone(state) && (progress.fastest === 0 || run.time < progress.fastest)) progress.fastest = run.time;
+  if (progress.unlocked.hands) progress.lessons[HANDS.indexOf(guardAt(state, position).favorite)] += 1;
+  if (run.conquered === levelOf(state).numbers.territoryHealth.length && (progress.fastest === 0 || run.time < progress.fastest)) progress.fastest = run.time;
   emit({ type: 'captured', position, capital, how });
 }
 
@@ -408,6 +410,36 @@ export function forgetAll(state: GameState): boolean {
   if (state.run.research.length === 0 || state.run.siege) return false;
   state.run.research = [];
   return true;
+}
+
+// ---------------------------------------------------------------- the last level
+
+/** Rock, paper or scissors. Any time, also in the middle of a siege. */
+export function throwHand(state: GameState, hand: Hand): void {
+  state.run.hand = hand;
+}
+
+/** The notebook goes on without an end. The army walks right on. */
+export function ruleNotebook(state: GameState): boolean {
+  if (!levelOf(state).hands || !state.progress.unlocked.world || state.progress.endless) return false;
+  state.progress.endless = true;
+  arriveAtTarget(state);
+  return true;
+}
+
+/** Everything from the start with a new pen. What stays: achievements, settings, endings, and one more turned page. */
+export function turnedPage(state: GameState, seed: number, now: number, pen: string): GameState {
+  const old = state.levelId === 'earth' ? state.progress : state.parked.earth?.progress;
+  const next = newGame(seed, now);
+  next.settings = state.settings;
+  next.achievements = state.achievements;
+  next.endings = state.endings;
+  next.pages = state.pages + 1;
+  next.pen = pen;
+  // They know how all of it works by now.
+  next.progress.notesDone = { ...old?.notesDone, world: false };
+  next.progress.firstCapitalDone = true;
+  return next;
 }
 
 // ---------------------------------------------------------------- relics

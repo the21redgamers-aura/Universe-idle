@@ -171,7 +171,8 @@ function checkUnlocks(state: GameState, emit: EventSink): void {
   unlock('drops', () => run.drop !== null);
   unlock('legends', () => canPrestige(state));
   unlock('perks', () => progress.prestiges > 0);
-  unlock('world', () => levelIsDone(state));
+  unlock('world', () => run.conquered >= numbers.territoryHealth.length);
+  unlock('hands', () => levelOf(state).hands !== undefined && run.conquered > 0);
   unlock('friends', () => progress.friends.length > 0);
   unlock('relics', () => progress.relics.length > 0);
   unlock('research', () => levelOf(state).research !== undefined && run.conquered > numbers.capitals[0]);

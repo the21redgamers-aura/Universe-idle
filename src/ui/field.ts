@@ -1,11 +1,12 @@
 /** Everything that lies on top of the battlefield canvas: the target, the siege, notes and messages. */
 import { RULES } from '../data/rules.ts';
 import { nuke, setStance, startSiege } from '../engine/actions.ts';
-import type { Stance } from '../data/types.ts';
+import { HANDS, type Stance } from '../data/types.ts';
+import { handsAreOn, throwMult } from '../engine/guards.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { newLevelWaiting } from '../engine/travel.ts';
 import {
-  armySiegeShare, atCapital, conquestMult, conquestOrder, currentTarget, landingGift, lootPerSec, nukeReady, secondsToCapture, special, stanceOf,
+  armySiegeShare, atCapital, conquestMult, conquestOrder, currentTarget, enemyHand, handOf, landingGift, levelIsDone, lootPerSec, nukeReady, perkTotals, secondsToCapture, special, stanceOf,
 } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import { icon } from './art/icons.ts';
@@ -15,9 +16,10 @@ import { withCard } from './cards.ts';
 import type { Coach } from './coach.ts';
 import { Bar, button, el, setClass, setHidden, setHtml, setOff, setText } from './dom.ts';
 import { bestHint } from './hint.ts';
+import { handLines, pickHand } from './guys.ts';
 import { createMoves } from './moves.ts';
 import type { Part, Ui } from './ui.ts';
-import { lostWorld, number, siegeEstimate } from './words.ts';
+import { HAND_ICONS, HAND_NAMES, lostWorld, number, siegeEstimate, times } from './words.ts';
 
 const MESSAGE_MS = 5200;
 /** With more messages waiting, each one still stays this long: enough to read a joke. */
@@ -64,7 +66,8 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       ],
     };
   }, false);
-  const target = el('div', 'target', name, bar.root, status, redButton);
+  const duel = el('div', 'duel');
+  const target = el('div', 'target', name, bar.root, status, duel, redButton);
 
   // ---- notes and messages, top left
   const messages = el('div', 'messages');
@@ -73,7 +76,10 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   const telescope = button('telescope-button big ready', () => ui.lookUp());
   telescope.innerHTML = `${toSvg(icon('telescope'))}<span>Telescope: free</span>`;
   const landing = el('div', 'landing');
-  const corner = el('div', 'corner', telescope, landing, siegeButton, estimate, coach.note, messages);
+  // After the last page, the pencil waits in the same corner.
+  const pencil = button('pencil-button big ready', () => ui.decide());
+  pencil.innerHTML = `${toSvg(icon('penPage'))}<span>Your pencil</span>`;
+  const corner = el('div', 'corner', telescope, pencil, landing, siegeButton, estimate, coach.note, messages);
   const buffs = el('div', 'buffs');
 
   // ---- the one button on the first page
@@ -121,6 +127,27 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   stanceBox.setAttribute('role', 'group');
   stanceBox.setAttribute('aria-label', 'How your army fights');
 
+  const hands = HANDS.map((hand) => {
+    const element = button('mode', () => {
+      pickHand(ui.game.state, hand);
+      ui.refresh();
+    });
+    element.innerHTML = `${toSvg(icon(HAND_ICONS[hand]))}<span>${HAND_NAMES[hand]}</span>`;
+    withCard(element, () => ({ title: `Throw ${HAND_NAMES[hand]}`, lines: handLines(ui.game.state, hand) }), false);
+    return { hand, element };
+  });
+  const autoHand = button('mode', () => {
+    const { state } = ui.game;
+    // The hand stays where the perk left it.
+    state.run.hand = handOf(state);
+    state.settings.autoHand = !state.settings.autoHand;
+    ui.refresh();
+  }, 'Auto');
+  withCard(autoHand, () => ({ title: 'Muscle Memory', lines: ['Guy always throws the winning hand by himself. Pick a hand yourself, and this switches off.'] }), false);
+  const handBox = el('div', 'stances hands', ...hands.map((h) => h.element), autoHand);
+  handBox.setAttribute('role', 'group');
+  handBox.setAttribute('aria-label', 'What Guy throws');
+
   const hintButton = button('tool', () => {
     coach.hint(coach.current() === 'hint' ? null : bestHint(ui.game.state));
     ui.refresh();
@@ -133,7 +160,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   const bigLoot = el('div', 'big-loot');
 
   const moves = createMoves(ui);
-  const strip = el('div', 'strip', el('div', 'strip-start', stanceBox, moves.root), bonkButton, el('div', 'strip-end', buffs, tools));
+  const strip = el('div', 'strip', el('div', 'strip-start', stanceBox, handBox, moves.root), bonkButton, el('div', 'strip-end', buffs, tools));
   const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, moves.needle), strip);
   root.setAttribute('aria-label', 'Battlefield');
 
@@ -235,6 +262,20 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       } else {
         setHidden(landing, true);
       }
+      const theirs = enemyHand(state);
+      setHidden(handBox, !handsAreOn(state) || levelIsDone(state));
+      setHidden(duel, !theirs);
+      if (theirs) {
+        const mine = handOf(state);
+        const mult = throwMult(state, mine, theirs);
+        setText(duel, `${HAND_NAMES[theirs]}! ${mult > 1 ? 'You win' : mult === 1 ? 'Same hand' : 'You lose'}: ${times(mult)} damage`);
+        setClass(duel, 'won', mult > 1);
+        const auto = perkTotals(state).autoHand;
+        setHidden(autoHand, !auto);
+        autoHand.setAttribute('aria-pressed', String(auto && state.settings.autoHand));
+        for (const { hand, element } of hands) element.setAttribute('aria-pressed', String(hand === mine));
+      }
+      setHidden(pencil, !levelOf(state).hands || !levelIsDone(state));
       setHidden(telescope, newLevelWaiting(state) === null);
       if (red) {
         setOff(redButton, !nukeReady(state));

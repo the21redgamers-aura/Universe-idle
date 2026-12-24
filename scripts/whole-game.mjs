@@ -59,8 +59,12 @@ const step = () => page.evaluate(() => {
   key(' ');
   all('.red-button').forEach(press);
   // The visitors: defend while they come, attack the rest of the time.
-  const [attack, defend] = all('.stances .mode');
+  const [attack, defend] = all('.stances:not(.hands) .mode');
   if (attack) press(all('.landing').length ? defend : attack);
+  // The old Guys: throw what beats what they show.
+  const hands = all('.hands .mode');
+  const theirs = all('.duel')[0]?.innerText.split('!')[0];
+  if (hands.length && theirs) press(hands[{ Rock: 1, Paper: 2, Scissors: 0 }[theirs]]);
   for (const offer of all('.offer.ready:not(.gone)')) press(offer);
   for (const buy of all('.buy[aria-disabled="false"]').reverse().slice(0, 3)) press(buy);
   // The star says it is a good time. It lives on the Legends page, so look there now and then, like a player.

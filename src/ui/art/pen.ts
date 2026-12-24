@@ -3,6 +3,8 @@
  * different wobbly versions, so they can play like a flipbook. The same drawing works on a canvas and as SVG.
  */
 
+import { PENS } from '../../data/pens.ts';
+
 export type Ink = 'blue' | 'red' | 'gray' | 'yellow' | 'green' | 'paper' | 'main' | 'pink' | 'faint';
 
 export interface Style {
@@ -239,16 +241,30 @@ const COLORS_UNIVERSE: Colors = {
   blue: '#dcecff', red: '#ff9a8a', gray: '#e6eefb', yellow: '#ffe27a', green: '#8fe3c4',
   paper: '#12346b', pink: '#e39ac4', faint: '#5f82bd',
 };
+/** The last one is light again: brown paper, like the bag the notebook came in. */
+const COLORS_MULTIVERSE: Colors = {
+  blue: '#233f8f', red: '#b3271f', gray: '#544c42', yellow: '#ffdf5c', green: '#3f9a5f',
+  paper: '#ecdcbc', pink: '#f0a79b', faint: '#c4b08c',
+};
 /** White notebook paper, a chalkboard, black construction paper, purple paper for the galaxy, a blueprint for the universe. */
-export type Paper = 'light' | 'dark' | 'space' | 'galaxy' | 'universe';
-const PAPERS: Record<Paper, Colors> = { light: COLORS_LIGHT, dark: COLORS_DARK, space: COLORS_SPACE, galaxy: COLORS_GALAXY, universe: COLORS_UNIVERSE };
+export type Paper = 'light' | 'dark' | 'space' | 'galaxy' | 'universe' | 'multiverse';
+const PAPERS: Record<Paper, Colors> = { light: COLORS_LIGHT, dark: COLORS_DARK, space: COLORS_SPACE, galaxy: COLORS_GALAXY, universe: COLORS_UNIVERSE, multiverse: COLORS_MULTIVERSE };
 
 /** Real colors for the canvas. SVG uses the CSS variables with the same names. */
 export const COLORS: Colors = { ...COLORS_LIGHT };
 
+const isLight = (paper: Paper): boolean => paper === 'light' || paper === 'multiverse';
+let pen: { onLight: string; onDark: string } | null = null;
+/** Your side in another color than blue, on every paper from now on. Returns that color for the page, or nothing for blue. */
+export function usePen(id: string, paper: Paper): string {
+  const found = PENS.find((p) => p.id === id);
+  pen = found?.onLight ? found : null;
+  return pen ? (isLight(paper) ? pen.onLight : pen.onDark) : '';
+}
+
 /** Swap the inks for another kind of paper. Pictures drawn before have to be drawn again. */
 export function usePaper(paper: Paper): void {
-  Object.assign(COLORS, PAPERS[paper]);
+  Object.assign(COLORS, PAPERS[paper], pen && { blue: isLight(paper) ? pen.onLight : pen.onDark });
 }
 
 const paths = new WeakMap<PathPart, Path2D>();

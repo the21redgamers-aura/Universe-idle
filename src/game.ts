@@ -1,6 +1,6 @@
 /** Runs the engine in a browser: the loop, saving, time away, and only one open tab at a time. */
 import { RULES } from './data/rules.ts';
-import { prestige } from './engine/actions.ts';
+import { prestige, turnedPage } from './engine/actions.ts';
 import type { EventSink, GameEvent } from './engine/events.ts';
 import { catchUp, type AwayReport } from './engine/offline.ts';
 import { rngFor, type Rng } from './engine/rng.ts';
@@ -171,6 +171,15 @@ export class Game {
     const { settings } = this.state;
     this.replace(newGame(randomSeed(), Date.now()));
     this.state.settings = settings;
+    this.save();
+    return true;
+  }
+
+  /** The last ending: a new game on a new page. The old one is kept first, like in `restore`. */
+  turnPage(pen: string, withoutBackup = false): boolean {
+    if (this.handedOver) return false;
+    if (!this.save('keep') && this.folder && !withoutBackup) return false;
+    this.replace(turnedPage(this.state, randomSeed(), Date.now(), pen));
     this.save();
     return true;
   }

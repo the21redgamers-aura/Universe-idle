@@ -11,6 +11,8 @@ const LATE = {
   captains: 16, upgrades: 4, prestiges: 8, medals: 900, perks: ['rockCollection', 'loyalCaptains'],
 };
 const GALAXY = { level: 'galaxy', weapons: [70, 55, 40, 28, 14, 4], conquered: 5, loot: 5e6, captains: 4, upgrades: 2 };
+const MULTIVERSE = { level: 'multiverse', weapons: [75, 60, 45, 30, 16, 5], conquered: 5, loot: 5e6, captains: 4, upgrades: 2 };
+const MULTIVERSE_DONE = { level: 'multiverse', weapons: [160, 150, 130, 110, 90, 70, 50, 32, 14, 3], conquered: 12, loot: 4e11, captains: 8, upgrades: 4, prestiges: 4, medals: 300, perks: ['paperStack', 'muscleMemory'] };
 const UNIVERSE = { level: 'universe', weapons: [75, 60, 45, 30, 16, 5], conquered: 5, loot: 5e6, captains: 4, upgrades: 2 };
 const SPACE = { level: 'solar', weapons: [60, 45, 30, 15, 4], conquered: 5, loot: 5e5, captains: 3, upgrades: 2 };
 const WIDE = { viewport: { width: 1366, height: 768 } };
@@ -472,7 +474,6 @@ const CHECKS = {
     const arms = page.locator('#train-arms');
     await arms.click(); await arms.click(); await arms.click();
     is((await page.locator('.skills li').first().innerText()).includes('level 3'), 'the level does not show');
-    await page.locator('.training-box').screenshot({ path: 'shots-training.png' });
     const after = (await hideThen(page)).progress;
     is(after.training[0] === 3 && after.medalsSpent - before.medalsSpent === [0, 1, 2].reduce((sum, i) => sum + Math.ceil(4 * 1.5 ** i), 0), `paid ${after.medalsSpent - before.medalsSpent}`);
   }],
@@ -639,6 +640,91 @@ const CHECKS = {
     await page.locator('.siege-button').click();
     await page.locator('#relic-bigEmpty').click({ force: true });
     is((await hideThen(page)).progress.carried.length === 2, 'swapped during a siege');
+  }],
+  'on to the multiverse: the zoom to brown paper': [WIDE, { ...UNIVERSE, conquered: 12 }, async (page) => {
+    await page.locator('.telescope-button').click();
+    await page.getByRole('button', { name: 'Look up' }).click();
+    await wait(300);
+    const after = await hideThen(page);
+    is(after.levelId === 'multiverse' && Object.keys(after.parked).length === 4, 'a level went missing');
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await wait(1000);
+    await page.getByRole('button', { name: 'Hello, me.' }).click();
+    await wait(200);
+    is(await page.evaluate(() => { const c = document.documentElement.classList; return c.contains('multiverse') && !c.contains('space') && !c.contains('universe'); }), 'the paper is not brown');
+    is((await page.locator('.hands:visible').count()) === 0, 'the hands are there before the first old Guy');
+  }],
+  'rock, paper, scissors: the right hand wins, and the page says so': [WIDE, MULTIVERSE, async (page) => {
+    const theirs = (await page.locator('.duel').innerText()).split('!')[0];
+    const best = { Rock: 'Paper', Paper: 'Scissors', Scissors: 'Rock' }[theirs];
+    const hands = page.locator('.hands');
+    await hands.getByRole('button', { name: theirs }).click();
+    is((await page.locator('.duel').innerText()).includes('Same hand: 1x'), 'the same hand is not a tie');
+    await hands.getByRole('button', { name: best }).click();
+    is(/You win: 1.\d+x/.test(await page.locator('.duel').innerText()), 'the winning hand does not win');
+    is((await hideThen(page)).run.hand === best.toLowerCase(), 'the hand was not saved');
+    await tab(page, 'Old Guys');
+    is((await page.locator('.friend.guard').count()) === 12, 'not 12 guards');
+    is((await page.locator('.friend.guard.unknown').count()) === 6, 'the ones ahead are not a surprise');
+    is((await page.locator('.friend.guard').nth(0).innerText()).includes('Guy XVI'), 'the newest Guy is not on the first page');
+    is(!(await page.locator('.desk').isVisible()), 'the ending is given away');
+    await page.locator('.friends.three .friend').nth(0).click();
+    is((await hideThen(page)).run.hand === 'rock', 'the cards do not throw');
+  }],
+  'Muscle Memory throws by itself until you pick a hand': [WIDE, { ...MULTIVERSE_DONE, conquered: 9 }, async (page) => {
+    is((await page.locator('.duel').innerText()).includes('You win'), 'it does not win by itself');
+    await page.locator('.hands').getByRole('button', { name: 'Rock' }).click();
+    is((await page.getByRole('button', { name: 'Auto', exact: true }).getAttribute('aria-pressed')) === 'false', 'a press does not switch it off');
+    await page.getByRole('button', { name: 'Auto', exact: true }).click();
+    is((await page.locator('.duel').innerText()).includes('You win'), 'it does not come back');
+  }],
+  'the ending: look up, draw, and rule the notebook': [WIDE, MULTIVERSE_DONE, async (page) => {
+    await page.locator('.pencil-button').click();
+    await page.getByRole('button', { name: 'Look up again' }).click();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await wait(900);
+    const picture = () => page.evaluate(() => { const c = document.querySelector('.finale canvas'); return [...c.getContext('2d').getImageData(c.width * 0.58, c.height * 0.2, 60, 60).data].reduce((a, b) => a + b, 0); });
+    const box = page.viewportSize();
+    await page.mouse.move(box.width * 0.4, box.height * 0.8);
+    await wait(100);
+    const before = await picture();
+    await page.mouse.move(box.width * 0.57, box.height * 0.18);
+    await page.mouse.down();
+    await page.mouse.move(box.width * 0.64, box.height * 0.32, { steps: 8 });
+    await page.mouse.up();
+    await page.mouse.move(box.width * 0.4, box.height * 0.8);
+    await wait(100);
+    is((await picture()) !== before, 'the pencil does not draw');
+    await page.locator('.reveal-go').click();
+    await page.locator('#ending-rule').click();
+    await wait(200);
+    is((await page.locator('.target-name').innerText()) === 'Page 13', 'there is no page 13');
+    const after = await hideThen(page);
+    is(after.progress.endless && after.endings.join() === 'rule', 'ruling was not saved');
+    await page.reload();
+    await wait(300);
+    is((await page.locator('.target-name').innerText()) === 'Page 13', 'page 13 is gone after a refresh');
+  }],
+  'the ending: free everybody': [WIDE, MULTIVERSE_DONE, async (page) => {
+    await page.locator('.pencil-button').click();
+    await page.locator('#ending-free').click();
+    is((await page.locator('.credit-list li').count()) > 60, 'somebody is missing in the credits');
+    await wait(700);
+    is((await page.locator('.credit-roll').evaluate((e) => e.scrollTop)) > 5, 'the credits do not roll');
+    await page.getByRole('button', { name: 'Back to the notebook' }).click();
+    is((await hideThen(page)).endings.join() === 'free', 'it was not saved');
+  }],
+  'the ending: turn the page, with a backup of the old one': [WIDE, MULTIVERSE_DONE, async (page) => {
+    await page.locator('.pencil-button').click();
+    await page.locator('#ending-turn').click();
+    await page.getByRole('button', { name: 'Green' }).click();
+    await page.getByRole('button', { name: 'Turn the page' }).click();
+    await wait(300);
+    const after = await hideThen(page);
+    is(after.levelId === 'earth' && after.pages === 1 && after.pen === 'green' && after.endings.join() === 'turn', 'the new page is wrong');
+    is(await page.evaluate(() => Object.entries(localStorage).some(([k, v]) => k.includes('/keep/') && v.includes('"levelId":"multiverse"'))), 'the old game is not kept');
+    is((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--blue').trim())) === '#0f6133', 'the pen is not green');
+    is((await page.locator('#bonk').isVisible()) && !(await page.locator('.tabs').isVisible()), 'it does not start with one rock');
   }],
   'text and button sizes on a phone': [PHONE, LATE, async (page) => {
     for (const name of ['Army', 'Map', 'Legends', 'More']) {

@@ -110,6 +110,7 @@ const NEWS: NewsDef[] = [
 
 export const UNIVERSE: LevelDef = {
   id: 'universe',
+  next: 'multiverse',
   name: 'The Universe',
   placeWord: ['place', 'places'],
   medalWord: ['Cosmic Medal', 'Cosmic Medals'],

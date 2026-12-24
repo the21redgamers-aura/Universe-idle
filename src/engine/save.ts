@@ -4,6 +4,7 @@
  *  - Every save gets its own new key. Older good ones are only removed after the new one is written.
  *  - The last few good saves are kept, plus one from the last prestige, plus one from before anything risky.
  */
+import { ENDINGS, HANDS } from '../data/types.ts';
 import { RULES } from '../data/rules.ts';
 import { LEVELS } from '../data/levels/index.ts';
 import { pockets } from './formulas.ts';
@@ -164,6 +165,8 @@ function checked(raw: RawSave): GameState {
   for (const name of ['captainShare', 'quartermasterShare'] as const) {
     if (!(state.settings[name] > 0 && state.settings[name] <= 1)) state.settings[name] = RULES.autoBuy.maxShareOfLoot;
   }
+  state.endings = ENDINGS.filter((ending) => state.endings.includes(ending));
+  if (!Number.isInteger(state.pages) || state.pages < 0 || state.pages > 1000) throw new Error('save.pages is out of range');
   if (levelId === 'earth' && state.progress.fastest === 0) state.progress.fastest = state.stats.fastestLevel;
   return state;
 }
@@ -177,7 +180,7 @@ type PlayedLevel = Pick<GameState, 'run' | 'progress'>;
 
 /** The parts of a level that can be null or have free-form keys, so `fit` can't check them. */
 function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, path: string): void {
-  const { numbers, invaders, friends = [], research = [], relics = [] } = LEVELS[levelId];
+  const { numbers, invaders, friends = [], research = [], relics = [], hands } = LEVELS[levelId];
   const { run, progress } = state;
   const numberOrNull = (value: unknown, name: string): number | null => {
     if (value === null || value === undefined) return null;
@@ -198,7 +201,10 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   const wholeInRange = (value: number, max: number, name: string, min = 0): void => {
     if (!Number.isInteger(value) || value < min || value > max) throw new Error(`${path}.${name} is out of range`);
   };
-  wholeInRange(run.conquered, numbers.territoryHealth.length, 'run.conquered');
+  if (!hands) progress.endless = false;
+  wholeInRange(run.conquered, progress.endless ? 1e4 : numbers.territoryHealth.length, 'run.conquered');
+  progress.lessons.forEach((count, i) => wholeInRange(count, 1e6, `progress.lessons[${i}]`));
+  if (!HANDS.includes(run.hand)) run.hand = 'rock';
   wholeInRange(run.bonkUpgrades, numbers.bonkUpgradeCosts.length, 'run.bonkUpgrades');
   wholeInRange(run.armyUpgrades, numbers.armyUpgradeCosts.length, 'run.armyUpgrades');
   progress.postcards.forEach((stars, i) => wholeInRange(stars, 3, `progress.postcards[${i}]`, -1));

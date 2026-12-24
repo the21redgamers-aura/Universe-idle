@@ -1,5 +1,6 @@
 /** Saved games to look at, and how to put one into a browser. */
 import { codeFor, moment } from './states.ts';
+import { arriveAtTarget, ruleNotebook } from '../src/engine/actions.ts';
 import { SaveFolder } from '../src/engine/save.ts';
 import { URL_BUILT } from './browser.mjs';
 
@@ -43,6 +44,9 @@ const GALAXY_LATE = { level: 'galaxy', weapons: [160, 150, 130, 110, 90, 70, 50,
 
 const UNIVERSE = { level: 'universe', weapons: [75, 60, 45, 30, 16, 5], conquered: 5, loot: 5e6, captains: 4, upgrades: 2 };
 const UNIVERSE_LATE = { level: 'universe', weapons: [160, 150, 130, 110, 90, 70, 50, 32, 14, 3], conquered: 9, loot: 4e11, captains: 8, upgrades: 4, prestiges: 4, medals: 300, perks: ['pebbleHandful', 'universalBusiness', 'fourthPocket', 'robotButler'] };
+
+const MULTIVERSE = { level: 'multiverse', weapons: [75, 60, 45, 30, 16, 5], conquered: 5, loot: 5e6, captains: 4, upgrades: 2 };
+const MULTIVERSE_LATE = { level: 'multiverse', weapons: [160, 150, 130, 110, 90, 70, 50, 32, 14, 3], conquered: 9, loot: 4e11, captains: 8, upgrades: 4, prestiges: 4, medals: 300, perks: ['paperStack', 'everyFamily', 'muscleMemory', 'ghostwriter'] };
 
 export { codeFor, moment };
 export const MOMENTS = {
@@ -91,5 +95,18 @@ export const MOMENTS = {
   universeRelics: { state: () => moment(UNIVERSE_LATE), after: openTab('Relics') },
   universeLegends: { state: () => moment(UNIVERSE_LATE), after: openTab('Legends') },
   universeWon: { state: () => { const state = moment({ ...UNIVERSE_LATE, conquered: 12 }); state.progress.notesDone.world = false; return state; } },
+  multiverse: { state: () => moment({ level: 'multiverse' }) },
+  multiverseMiddle: { state: () => moment(MULTIVERSE) },
+  multiverseLate: { state: () => moment(MULTIVERSE_LATE) },
+  multiverseSiege: { state: () => { const state = moment({ ...MULTIVERSE, conquered: 7 }); state.settings.autoSiege = false; return state; }, after: async (page) => { await page.locator('.siege-button').click(); } },
+  multiverseBoss: { state: () => { const state = moment({ ...MULTIVERSE_LATE, conquered: 11 }); state.settings.autoSiege = false; return state; }, after: async (page) => { await page.locator('.siege-button').click(); } },
+  multiverseGuys: { state: () => moment(MULTIVERSE_LATE), after: openTab('Old Guys') },
+  multiverseLegends: { state: () => moment(MULTIVERSE_LATE), after: openTab('Legends') },
+  multiverseWon: { state: () => { const state = moment({ ...MULTIVERSE_LATE, conquered: 12 }); state.progress.notesDone.world = false; return state; } },
+  multiverseDone: { state: () => moment({ ...MULTIVERSE_LATE, conquered: 12 }) },
+  choices: { state: () => moment({ ...MULTIVERSE_LATE, conquered: 12 }), after: async (page) => { await page.getByRole('button', { name: 'Your pencil' }).click(); } },
+  turnPage: { state: () => moment({ ...MULTIVERSE_LATE, conquered: 12 }), after: async (page) => { await page.getByRole('button', { name: 'Your pencil' }).click(); await page.locator('#ending-turn').click(); } },
+  endless: { state: () => { const state = moment({ ...MULTIVERSE_LATE, conquered: 12 }); ruleNotebook(state); state.run.conquered = 16; arriveAtTarget(state); return state; } },
+  purple: { state: () => { const state = moment(MIDDLE); state.pages = 1; state.pen = 'purple'; return state; }, after: async (page) => { await openTab('More')(page); await page.getByRole('button', { name: 'Settings' }).click(); } },
   won: { state: () => { const state = moment({ ...LATE, conquered: 25 }); state.progress.notesDone.world = false; return state; } },
 };

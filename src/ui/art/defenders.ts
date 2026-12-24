@@ -2,6 +2,8 @@
 import { beast, face, hats, HEAD, stickman, type Pose } from './figures.ts';
 import { doodle, type Doodle, type Pen } from './pen.ts';
 import { GALAXY_DEFENDERS } from './galaxy-places.ts';
+import { GUARDS, MULTIVERSE_DEFENDERS } from './multiverse-places.ts';
+import { onHead, type Looks } from './scene.ts';
 import { UNIVERSE_DEFENDERS } from './universe-places.ts';
 import { SPACE_DEFENDERS } from './space.ts';
 
@@ -28,7 +30,7 @@ function penguin(p: Pen, king = false): void {
 
 const DEFENDERS: Record<string, (p: Pen) => void> = {
   ...SPACE_DEFENDERS,
-  ...GALAXY_DEFENDERS, ...UNIVERSE_DEFENDERS,
+  ...GALAXY_DEFENDERS, ...UNIVERSE_DEFENDERS, ...MULTIVERSE_DEFENDERS,
   // ---- Europe
   italy: (p) => {
     // A colander makes a fine helmet.
@@ -148,6 +150,14 @@ export function defenderArt(id: string): Doodle {
   if (!art) cache.set(id, (art = doodle(DEFENDERS[id], 'red')));
   return art;
 }
+/** One of your own old Guys, on the page he guards. */
+export function guardArt(id: string, looks: Looks): Doodle {
+  const key = `${id}/${looks.hair}/${looks.hat}`;
+  let art = cache.get(key);
+  if (!art) cache.set(key, (art = doodle((p) => GUARDS[id](p, () => onHead(p, looks)), 'red')));
+  return art;
+}
+
 export function gregoryArt(): Doodle {
   let art = cache.get('gregory');
   if (!art) cache.set('gregory', (art = doodle((p) => penguin(p, true), 'red')));

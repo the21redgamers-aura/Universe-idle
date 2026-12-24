@@ -83,6 +83,19 @@ export const RULES = {
   /** Waiting longer than this for a wall or a territory counts as stuck, if retiring makes you this much stronger. */
   goals: { stuckSeconds: 420, stuckRetireMult: 1.5 },
 
+  /** Guys from other notebooks, for a small family. Bonks are for 100 seconds. */
+  strangers: { seconds: [900, 5400], bonksPerSecond: [5, 90], medals: [3, 400] },
+
+  endings: {
+    /** Ruling the notebook: pages without an end, each this many times as tough as the one before. */
+    pageStep: 4,
+    /** Turning the page: loot on every level, for each time. */
+    pageLoot: 2,
+    /** How long the last two scenes take. Both can be skipped. */
+    finaleSeconds: 24,
+    creditsSeconds: 75,
+  },
+
   /** The Hint button. */
   hint: {
     /** A siege is worth trying with this many hits a second on the glowing spot. */

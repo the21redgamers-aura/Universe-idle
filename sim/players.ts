@@ -1,15 +1,16 @@
 /** Fake players from section 21. They play the real engine, so this is how we know the game is not boring. */
 import {
-  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, nuke, prestige, setStance, scorePostcard, startSiege, study, train, useMove,
+  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, nuke, prestige, setStance, scorePostcard, startSiege, study, throwHand, train, useMove,
 } from '../src/engine/actions.ts';
 import { RULES } from '../src/data/rules.ts';
 import { LEVELS } from '../src/data/levels/index.ts';
 import type { PerkDef } from '../src/data/types.ts';
 import type { EventSink } from '../src/engine/events.ts';
 import {
-  armySiegeDamage, atCapital, bestRelics, bonkValue, canPrestige, conquestMult, isGoodTimeToRetire, levelIsDone,
+  armySiegeDamage, atCapital, bestRelics, bonkValue, canPrestige, conquestMult, enemyHand, isGoodTimeToRetire, levelIsDone,
   lootPerSec, might, moveReady, nextMilestone, offers, runWithOffer, siegeSeconds, trainingToBuy, unitGains, weaponCost, weaponCostMult, weaponUnlocked,
 } from '../src/engine/formulas.ts';
+import { beaterOf } from '../src/engine/guards.ts';
 import { rngFor } from '../src/engine/rng.ts';
 import { levelOf, newGame, type GameState } from '../src/engine/state.ts';
 import { tick } from '../src/engine/tick.ts';
@@ -77,7 +78,7 @@ export interface SimResult {
 /** Perks the reference model leaves out: they only help real people. */
 const inModel = ({ effect }: PerkDef): boolean => !effect.offlineHours && !effect.extraDropSeconds;
 /** Achievements a player has from a level by the time they leave it. */
-const ACHIEVEMENTS_BY_THEN: Record<string, number> = { earth: 35, solar: 12, galaxy: 12, universe: 12 };
+const ACHIEVEMENTS_BY_THEN: Record<string, number> = { earth: 35, solar: 12, galaxy: 12, universe: 12, multiverse: 12 };
 const ORDER = Object.keys(LEVELS);
 /** Opening it, playing it, reading the result. */
 const SECONDS_PER_POSTCARD = 30;
@@ -202,6 +203,8 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
       // Loot first, then damage, then bonks.
       if (state.progress.unlocked.research) for (const branch of [1, 2, 0]) while (study(state, branch, emit));
       if (state.progress.unlocked.relics && !run.siege) state.progress.carried = bestRelics(state);
+      const theirs = enemyHand(state);
+      if (theirs) throwHand(state, beaterOf(theirs));
       if (atCapital(state) && !run.siege) {
         const byHand = player.siegeBonks * bonkValue(state) * siegeSeconds(state) * conquestMult(state);
         if (armySiegeDamage(state) + byHand >= run.wall) startSiege(state, emit);

@@ -1,5 +1,5 @@
 /** Turns game state into sentences with real numbers. No DOM, so it can be tested in Node. */
-import type { AchievementDef, Bonus, PerkDef, TrainingDef } from '../data/types.ts';
+import type { AchievementDef, Bonus, Hand, PerkDef, TrainingDef } from '../data/types.ts';
 import { hasAchievement, isSpoiler } from '../engine/achievements.ts';
 import { RULES } from '../data/rules.ts';
 import {
@@ -73,6 +73,7 @@ export function perkShort(state: GameState, { effect }: PerkDef): string {
   if (effect.quartermaster) return 'buys upgrades for you';
   if (effect.dropRateMult) return `drops ${formatPercent(effect.dropRateMult - 1)} more often`;
   if (effect.extraDropSeconds) return `drops stay +${effect.extraDropSeconds}s`;
+  if (effect.autoHand) return 'always throws the right hand';
   if (effect.autoDefend) return 'blocks landings for you';
   if (effect.extraIdeas) return `+${count(state, effect.extraIdeas, 'Idea')} each run`;
   return `works ${effect.offlineHours}h while you're away`;
@@ -269,4 +270,14 @@ export function trainingLine(skill: TrainingDef, count: number): string {
   const mult = bonkMult ?? lootMult ?? weaponCostMult ?? spotMult ?? dropRateMult ?? 1;
   const at = (levels: number): string => `${mult < 1 ? '-' : '+'}${formatPercent(Math.abs(mult ** levels - 1))}`;
   return `${capitalized(skill.what)}: ${count > 0 ? `${at(count)} now, ` : ''}${at(count + 1)} after the next level.`;
+}
+
+export const HAND_NAMES: Record<Hand, string> = { rock: 'Rock', paper: 'Paper', scissors: 'Scissors' };
+export const HAND_ICONS = { rock: 'handRock', paper: 'handPaper', scissors: 'handScissors' } as const;
+/** 1.5x, 0.7x, 1.53x. */
+export const times = (mult: number): string => `${Number(mult.toFixed(2))}x`;
+
+/** "4 of 12", or just "14" once there is no end. */
+export function ofAll(state: GameState, many: number): string {
+  return state.progress.endless ? String(many) : `${many} of ${conquestOrder(state).length}`;
 }

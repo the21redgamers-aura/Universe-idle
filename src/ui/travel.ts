@@ -22,7 +22,7 @@ export function openTravelDialog(ui: Ui, go: (levelId: string) => void, watchAga
       closeDialog();
       if (!here) go(id);
     }, picture, el('b', '', levelOf(there).name),
-    el('span', '', there.run.conquered >= total ? 'All yours' : `${there.run.conquered} of ${places(there, total)}`),
+    el('span', '', there.progress.endless ? `${places(there, there.run.conquered)}, and no end` : there.run.conquered >= total ? 'All yours' : `${there.run.conquered} of ${places(there, total)}`),
     el('span', '', here ? 'You are here' : 'Click to visit'));
     card.setAttribute('aria-current', String(here));
     return card;

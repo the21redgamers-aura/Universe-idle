@@ -1,5 +1,6 @@
 /** Every formula from section 4. Pure functions: nothing in here changes the state. */
-import type { Bonus, FriendDef, RelicDef, RelicEffect, SpecialDef, SpecialKind, StanceDef, StartDef, TerritoryDef, TopicDef } from '../data/types.ts';
+import { beaterOf, handsAreOn, throwMult, throwsAt } from './guards.ts';
+import type { Bonus, FriendDef, Hand, LevelDef, RelicDef, RelicEffect, SpecialDef, SpecialKind, StanceDef, StartDef, TerritoryDef, TopicDef } from '../data/types.ts';
 import { RULES } from '../data/rules.ts';
 import { TRAINING } from '../data/training.ts';
 import { geometricAffordable, geometricCost, pow } from './num.ts';
@@ -15,6 +16,7 @@ export interface PerkTotals extends Required<Bonus> {
   extraDropSeconds: number;
   offlineHours: number;
   autoDefend: boolean;
+  autoHand: boolean;
   extraIdeas: number;
   extraPockets: number;
   /** What the relics in Guy's pockets do to the weapons. */
@@ -64,6 +66,7 @@ function addUpPerks(state: GameState): PerkTotals {
     extraDropSeconds: 0,
     offlineHours: RULES.offline.baseHours,
     autoDefend: false,
+    autoHand: false,
     extraIdeas: 0,
     extraPockets: 0,
     relic: {},
@@ -82,6 +85,7 @@ function addUpPerks(state: GameState): PerkTotals {
     totals.offlineHours = Math.max(totals.offlineHours, effect.offlineHours ?? 0);
     totals.loyalCaptains ||= effect.loyalCaptains ?? false;
     totals.autoDefend ||= effect.autoDefend ?? false;
+    totals.autoHand ||= effect.autoHand ?? false;
     totals.quartermaster ||= effect.quartermaster ?? false;
     effect.startOwned?.forEach((count, i) => {
       totals.startOwned[i] = Math.max(totals.startOwned[i] ?? 0, count);
@@ -178,21 +182,25 @@ const orderCache = new Map<string, Territory[]>();
 export function conquestOrder(state: GameState): Territory[] {
   const level = levelOf(state);
   const start = startOf(state);
-  const key = `${level.id}/${start.id}`;
+  // Ruling the notebook means there is always another dozen pages.
+  const count = level.numbers.territoryHealth.length;
+  const rounds = state.progress.endless ? Math.floor(state.run.conquered / count) + 1 : 1;
+  const key = `${level.id}/${start.id}/${rounds}`;
   let order = orderCache.get(key);
   if (!order) {
-    const { territoryHealth, capitals } = level.numbers;
-    order = start.continentOrder
+    const { territoryHealth } = level.numbers;
+    const once = start.continentOrder
       .flatMap((id) => {
         const continent = level.continents.find((c) => c.id === id)!;
         return continent.territories.map((t) => ({ ...t, continentId: id, continentName: continent.name }));
-      })
-      .map((t, position) => ({
-        ...t,
-        position,
-        capital: capitals.includes(position),
-        health: territoryHealth[position],
-      }));
+      });
+    order = Array.from({ length: rounds * count }, (_, position) => ({
+      ...once[position % count],
+      ...(position >= count && { name: `Page ${position + 1}`, captureLine: level.endlessLines![position % level.endlessLines!.length] }),
+      position,
+      capital: isCapital(level, position),
+      health: position < count ? territoryHealth[position] : territoryHealth[count - 1] * pow(RULES.endings.pageStep, position - count + 1),
+    }));
     orderCache.set(key, order);
   }
   return order;
@@ -204,20 +212,24 @@ export function currentTarget(state: GameState): Territory | null {
 }
 
 export function levelIsDone(state: GameState): boolean {
-  return state.run.conquered >= levelOf(state).numbers.territoryHealth.length;
+  return !state.progress.endless && state.run.conquered >= levelOf(state).numbers.territoryHealth.length;
 }
 
 export function atCapital(state: GameState): boolean {
-  return levelOf(state).numbers.capitals.includes(state.run.conquered);
+  return !levelIsDone(state) && isCapital(levelOf(state), state.run.conquered);
+}
+
+function isCapital({ numbers }: LevelDef, position: number): boolean {
+  return numbers.capitals.includes(position % numbers.territoryHealth.length);
 }
 
 export function fullWall(state: GameState, position = state.run.conquered): number {
-  const { territoryHealth, wallTimesHealth } = levelOf(state).numbers;
-  return territoryHealth[position] * wallTimesHealth;
+  return conquestOrder(state)[position].health * levelOf(state).numbers.wallTimesHealth;
 }
 
 export function capitalsTaken(state: GameState, conquered = state.run.conquered): number {
-  return levelOf(state).numbers.capitals.filter((position) => position < conquered).length;
+  const { capitals, territoryHealth: { length } } = levelOf(state).numbers;
+  return Math.floor(conquered / length) * capitals.length + capitals.filter((position) => position < conquered % length).length;
 }
 
 export function territoryMult(state: GameState): number {
@@ -355,9 +367,13 @@ export function globalMult(state: GameState, run: RunState = state.run): number 
     (stanceOf(state)?.lootMult ?? 1) *
     moraleMult(state) *
     postcardMult(state) *
-    kindsMult(state, run)
+    kindsMult(state, run) *
+    pagesMult(state)
   );
 }
+
+/** Turning the page made every level easier, for good. */
+export const pagesMult = (state: GameState): number => pow(RULES.endings.pageLoot, state.pages);
 
 /** A relic that likes variety: a bonus for each kind of weapon you own. */
 function kindsMult(state: GameState, run: RunState): number {
@@ -480,7 +496,35 @@ export function nukeReady(state: GameState): boolean {
 
 /** Damage done to the current territory or wall by each bit of loot earned. */
 export function conquestMult(state: GameState): number {
-  return startOf(state).conquestMult * perkTotals(state).conquestMult * wallMult(state) * (stanceOf(state)?.conquestMult ?? 1);
+  return startOf(state).conquestMult * perkTotals(state).conquestMult * wallMult(state) * handMult(state) * (stanceOf(state)?.conquestMult ?? 1);
+}
+
+// ---------------------------------------------------------------- rock, paper, scissors
+
+/** What Guy throws: your pick, or the perk's. */
+export function handOf(state: GameState): Hand {
+  const theirs = enemyHand(state);
+  return theirs && perkTotals(state).autoHand && state.settings.autoHand ? beaterOf(theirs) : state.run.hand;
+}
+
+/** What the guard throws right now, or null where nobody plays. They change it twice in every fight. */
+export function enemyHand(state: GameState): Hand | null {
+  const target = handsAreOn(state) ? currentTarget(state) : null;
+  if (!target) return null;
+  const { siege, territoryDamage } = state.run;
+  const throws = throwsAt(state, target.position);
+  const done = target.capital ? (siege ? 1 - siege.left / siege.total : 0) : territoryDamage / target.health;
+  return throws[Math.min(throws.length - 1, Math.floor(done * throws.length + 1e-9))];
+}
+
+/** Damage for the hand Guy throws. Before a siege it is what the whole siege would give without touching anything. */
+export function handMult(state: GameState): number {
+  const theirs = enemyHand(state);
+  if (!theirs) return 1;
+  if (!atCapital(state) || state.run.siege) return throwMult(state, handOf(state), theirs);
+  const auto = perkTotals(state).autoHand && state.settings.autoHand;
+  const throws = throwsAt(state, state.run.conquered);
+  return throws.reduce((sum, one) => sum + throwMult(state, auto ? beaterOf(one) : state.run.hand, one), 0) / throws.length;
 }
 
 export function siegeSeconds(state: GameState): number {

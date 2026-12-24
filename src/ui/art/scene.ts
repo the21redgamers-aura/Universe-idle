@@ -41,12 +41,15 @@ export function looksOf(generation: number, seed: number): Looks {
   return { hair: Math.abs(seed) % HAIR.length, hat: Math.abs(Math.floor(seed / 97)) % HATS.length };
 }
 
-function theRock(p: Pen): void {
+export function theRock(p: Pen): void {
   p.shape([-14, 4, -11, -9, -1, -14, 10, -10, 15, 1, 8, 11, -7, 12]);
   p.line([-1, -14, 1, -5, 15, 1], { width: 2 }).line([1, -5, -6, 5, -7, 12], { width: 2 });
 }
 
 const guys = new Map<string, Doodle>();
+/** Hair and hat, on a head around 0,0. */
+export const onHead = (p: Pen, looks: Looks): void => { HAIR[looks.hair](p); HATS[looks.hat](p); };
+
 export function guyArt(looks: Looks, pose: GuyPose, inSpace = false): Doodle {
   const key = `${looks.hair}/${looks.hat}/${pose}/${inSpace}`;
   let art = guys.get(key);
