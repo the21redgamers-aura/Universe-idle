@@ -999,7 +999,7 @@ const CHECKS = {
     await page.keyboard.press('b');
     const after = parseInt(await page.locator('.weapon', { hasText: name }).first().locator('.owned').innerText(), 10);
     is(after >= before + 1, `${name}: ${before} and then ${after}`);
-    const ready = () => page.locator('.offer.ready').count();
+    const ready = () => page.locator('.offer.ready:not(.goal-chip)').count();
     is(await ready() > 2, 'nothing to buy');
     await page.keyboard.press('u');
     await page.waitForTimeout(400);
