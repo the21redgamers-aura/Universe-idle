@@ -19,6 +19,8 @@ function everything(level = 'earth'): GameState {
     state.run.stance = 'loot';
     state.run.landingLeft = 20;
     state.run.landingOn = 1;
+    state.run.scoutLeft = 5;
+    state.run.saucers = [3];
     state.run.lost = 0;
   }
   state.progress.notesDone = {};

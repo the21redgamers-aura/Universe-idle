@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/data/levels/index.ts';
 import { SOLAR } from '../src/data/levels/solar.ts';
 import { RULES } from '../src/data/rules.ts';
-import { buyPerk, prestige, setStance, warnOfLanding } from '../src/engine/actions.ts';
+import { buyPerk, hitSaucer, prestige, sendScout, setStance, warnOfLanding } from '../src/engine/actions.ts';
 import { conquestMult, landingTarget, might, stanceOf, territoryMult } from '../src/engine/formulas.ts';
 import { rngFor } from '../src/engine/rng.ts';
 import { fromCode, toCode } from '../src/engine/save.ts';
@@ -108,6 +108,44 @@ describe('Blorbs', () => {
     expect(s.stats.landingsBlocked).toBe(1);
     const blocked = events.find((e) => e.type === 'landingBlocked') as { loot: number };
     expect(blocked.loot / expected).toBeCloseTo(1, 1);
+  });
+
+  it('turn around when every saucer was bonked, on Attack too', () => {
+    const s = afterVenus();
+    warnOfLanding(s);
+    const { events, emit } = recorder();
+    expect(s.run.saucers).toEqual(Array(invaders!.saucers).fill(invaders!.saucerBonks));
+    expect(fromCode(toCode(s)).run.saucers).toEqual(s.run.saucers);
+    for (let i = 0; i < invaders!.saucers; i++) for (let k = 0; k < invaders!.saucerBonks; k++) expect(hitSaucer(s, i, emit)).toBe(true);
+    expect(hitSaucer(s, 0, emit)).toBe(false);
+    expect(events.map((e) => e.type)).toEqual(['saucerDown', 'saucerDown', 'saucerDown', 'landingBlocked']);
+    run(s, invaders!.warnSeconds + 1);
+    expect(s.run.lost).toBe(-1);
+    expect(s.stats.landingsBlocked).toBe(1);
+  });
+
+  it('send one to look around before the first capital, and it never takes anything', () => {
+    const s = afterVenus((x) => { x.run.conquered = 1; x.run.scoutIn = 0.1; x.run.owned.fill(0); });
+    const { events, emit } = recorder();
+    run(s, 0.3, { emit });
+    expect(events.map((e) => e.type)).toContain('scoutCame');
+    run(s, invaders!.scouts.staySeconds, { emit });
+    expect(events.map((e) => e.type)).toContain('scoutLeft');
+    expect(s.run.lost).toBe(-1);
+    s.run.owned[2] = 20;
+    sendScout(s);
+    const before = s.run.loot;
+    for (let i = 0; i < invaders!.scouts.bonks; i++) hitSaucer(s, 0);
+    expect(s.run.loot - before).toBeCloseTo(might(s) * invaders!.scouts.giftIncomeSeconds, 6);
+    expect(s.run.saucers).toEqual([]);
+    expect(s.stats.landingsBlocked).toBe(0);
+  });
+
+  it('a save from before saucers gets them while somebody is on the way', () => {
+    const s = afterVenus();
+    warnOfLanding(s);
+    s.run.saucers = [];
+    expect(fromCode(toCode(s)).run.saucers).toHaveLength(invaders!.saucers);
   });
 
   it('meet Auto-Defend, which switches and switches back, unless the player chose', () => {

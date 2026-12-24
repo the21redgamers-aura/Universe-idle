@@ -1,6 +1,6 @@
 /** Makes saved games at interesting moments by playing them with the real engine, for the browser checks. */
 import { PLAYERS } from '../sim/players.ts';
-import { applyStartPerks, arriveAtTarget, land, spawnDrop, warnOfLanding } from '../src/engine/actions.ts';
+import { applyStartPerks, arriveAtTarget, land, sendScout, spawnDrop, warnOfLanding } from '../src/engine/actions.ts';
 import { rngFor } from '../src/engine/rng.ts';
 import { toCode } from '../src/engine/save.ts';
 import { levelOf, newGame, UNLOCKS, type GameState } from '../src/engine/state.ts';
@@ -25,6 +25,7 @@ export interface Moment {
   level?: string;
   /** Seconds until the visitors land, or the place they already took. */
   landingLeft?: number;
+  scout?: boolean;
   lost?: boolean;
 }
 
@@ -65,6 +66,7 @@ export function moment(m: Moment): GameState {
   arriveAtTarget(state);
   applyStartPerks(state);
   tick(state, 0.01, rngFor(state));
+  if (m.scout) sendScout(state);
   if (m.landingLeft) {
     warnOfLanding(state);
     run.landingLeft = m.landingLeft;

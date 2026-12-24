@@ -53,7 +53,7 @@ export function bestHint(state: GameState): Hint {
   if (!progress.unlocked.shop) return { text: 'Bonk! Every hit earns loot, and with 10 loot the shop opens.', point: ['#bonk'] };
   if (newLevelWaiting(state)) return { text: 'Everything here is yours. The Telescope shows what comes next, and it is free.', point: ['.telescope-button'] };
   if (run.drop) return { text: 'Quick, a supply drop is floating by! Click it, or press C.', point: [] };
-  if (run.landingLeft > 0 && !stanceOf(state)?.blocks) return { text: `${level.invaders!.name} are about to land. Switch to Defend, and they pay you instead.`, point: ['.stances'] };
+  if (run.landingLeft > 0 && !stanceOf(state)?.blocks) return { text: `${level.invaders!.name} are about to land. Bonk their saucers, or switch to Defend, and they pay you instead.`, point: ['.stances'] };
   const theirs = enemyHand(state);
   if (theirs && handOf(state) !== beaterOf(theirs)) {
     const best = beaterOf(theirs);

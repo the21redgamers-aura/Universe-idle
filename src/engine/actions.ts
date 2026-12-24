@@ -4,7 +4,7 @@ import { doFeat } from './achievements.ts';
 import { RULES } from '../data/rules.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import {
-  atCapital, bonkValue, buyCount, canPrestige, chanceHelps, conquestOrder, conquestMult, crateMult, currentTarget, feverMult, fullWall, ideasLeft, landingGift, landingTarget,
+  atCapital, bonkValue, buyCount, canPrestige, chanceHelps, conquestOrder, conquestMult, crateMult, currentTarget, feverMult, fullWall, ideasLeft, landingGift, landingTarget, scoutGift,
   lootPerSec, medalsFor, medalsToSpend, might, moveReady, nextTopic, nukeReady, offers, perkTotals, pockets, retakeHealth, siegeSeconds, special, stanceOf, trainingCost, unitGains, weaponCost, weaponCostMult,
   weakSpotDamage, weaponUnlocked, type BuyMode, type Offer,
 } from './formulas.ts';
@@ -142,7 +142,9 @@ export function warnOfLanding(state: GameState, emit: EventSink = ignoreEvents):
   const { run } = state;
   run.landingIn = -1;
   run.landingOn = landingTarget(state);
-  run.landingLeft = levelOf(state).invaders!.warnSeconds;
+  const { warnSeconds, saucers, saucerBonks } = levelOf(state).invaders!;
+  run.landingLeft = warnSeconds;
+  run.saucers = Array<number>(saucers).fill(saucerBonks);
   emit({ type: 'landingWarning', position: run.landingOn });
   if (perkTotals(state).autoDefend && run.stance !== 'defend') {
     run.stanceBefore = run.stance;
@@ -151,24 +153,65 @@ export function warnOfLanding(state: GameState, emit: EventSink = ignoreEvents):
 }
 
 export function land(state: GameState, emit: EventSink = ignoreEvents): void {
-  const { run, stats } = state;
-  const position = run.landingOn;
+  if (stanceOf(state)?.blocks) return sendHome(state, false, emit);
+  const { run } = state;
+  run.lost = run.landingOn;
+  run.retakeDamage = 0;
+  emit({ type: 'worldLost', position: run.landingOn });
+  landingOver(state);
+}
+
+function sendHome(state: GameState, bonked: boolean, emit: EventSink): void {
+  const loot = landingGift(state);
+  gainLoot(state, loot);
+  state.stats.landingsBlocked += 1;
+  emit({ type: 'landingBlocked', position: state.run.landingOn, loot, bonked });
+  landingOver(state);
+}
+
+function landingOver({ run }: GameState): void {
   run.landingLeft = 0;
   run.landingOn = -1;
-  if (stanceOf(state)?.blocks) {
-    const loot = landingGift(state);
-    gainLoot(state, loot);
-    stats.landingsBlocked += 1;
-    emit({ type: 'landingBlocked', position, loot });
-  } else {
-    run.lost = position;
-    run.retakeDamage = 0;
-    emit({ type: 'worldLost', position });
-  }
+  run.saucers = [];
   if (run.stanceBefore) {
     run.stance = run.stanceBefore;
     run.stanceBefore = '';
   }
+}
+
+/** One of them flies over to look around. Harmless, and carries snacks. */
+export function sendScout(state: GameState, emit: EventSink = ignoreEvents): void {
+  const { scouts } = levelOf(state).invaders!;
+  state.run.scoutIn = -1;
+  state.run.scoutLeft = scouts.staySeconds;
+  state.run.saucers = [scouts.bonks];
+  emit({ type: 'scoutCame' });
+}
+
+export function scoutLeaves(state: GameState, emit: EventSink = ignoreEvents): void {
+  state.run.scoutLeft = 0;
+  state.run.saucers = [];
+  emit({ type: 'scoutLeft' });
+}
+
+/** Bonk a saucer. With all of them down nobody lands, in any stance. */
+export function hitSaucer(state: GameState, i: number, emit: EventSink = ignoreEvents): boolean {
+  const { run } = state;
+  if (!(run.saucers[i] > 0)) return false;
+  run.saucers[i] -= 1;
+  if (run.saucers[i] > 0) return true;
+  const scout = run.scoutLeft > 0;
+  const left = run.saucers.filter((bonks) => bonks > 0).length;
+  emit({ type: 'saucerDown', left, scout });
+  if (left > 0) return true;
+  if (scout) {
+    const loot = scoutGift(state);
+    gainLoot(state, loot);
+    run.scoutLeft = 0;
+    run.saucers = [];
+    emit({ type: 'scoutSentHome', loot });
+  } else sendHome(state, true, emit);
+  return true;
 }
 
 // ---------------------------------------------------------------- buying

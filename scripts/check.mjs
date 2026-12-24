@@ -572,6 +572,17 @@ const CHECKS = {
     const state = await hideThen(page);
     is(state.stats.landingsBlocked === 1 && state.run.lost === -1, 'the landing was not blocked');
   }],
+  'saucers: bonk all three and nobody lands': [WIDE, { ...SPACE, landingLeft: 50 }, async (page) => {
+    const field = await page.locator('canvas.battlefield').boundingBox();
+    // Sweep over the sky, like somebody hammering at everything that flies.
+    for (let round = 0; round < 60 && (await page.locator('.landing').isVisible()); round++) {
+      for (const [x, y] of [[0.57, 0.37], [0.73, 0.42], [0.89, 0.37]]) await page.mouse.click(field.x + field.width * x, field.y + field.height * y);
+      await wait(80);
+    }
+    const state = await hideThen(page);
+    is(state.stats.landingsBlocked === 1 && state.run.lost === -1 && state.run.stance === 'attack', 'they did not go home');
+    is((await page.locator('.messages').innerText()).includes('dents'), 'nobody says so');
+  }],
   'a lost world comes back by itself': [WIDE, { ...SPACE, lost: true }, async (page) => {
     is((await page.locator('.land.lost').count()) === 1, 'the map does not show the lost world');
     is((await page.locator('.target-name, .target b').first().innerText()).includes('Blorbs on Mars'), 'the enemy box does not say who is there');

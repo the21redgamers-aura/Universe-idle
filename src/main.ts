@@ -1,7 +1,7 @@
 /** Puts the page together: the loop, input, tabs and messages. */
 import './ui/style.css';
 import { RULES } from './data/rules.ts';
-import { bonk, claimDrop, hitChance, ruleNotebook } from './engine/actions.ts';
+import { bonk, claimDrop, hitChance, hitSaucer, ruleNotebook } from './engine/actions.ts';
 import { PENS } from './data/pens.ts';
 import type { Ending } from './data/types.ts';
 import { LEVELS } from './data/levels/index.ts';
@@ -63,6 +63,12 @@ const battlefield = new Battlefield(el('canvas', 'battlefield'), {
     return bonk(game.state, weakSpot, game.emit);
   },
   claimDrop: () => claim(),
+  hitSaucer(i) {
+    if (!limiter.allow(performance.now())) return false;
+    sound.play('bonk');
+    bonk(game.state, false, game.emit);
+    return hitSaucer(game.state, i, game.emit);
+  },
 });
 
 const ui: Ui = {
@@ -407,7 +413,19 @@ game.onEvent((event) => {
       break;
     case 'landingBlocked':
       sound.play('claim');
-      ui.say(`The ${levelOf(state).invaders!.name} found the door shut. They left a gift: +${number(state, event.loot)} loot.`);
+      ui.say(`The ${levelOf(state).invaders!.name} ${event.bonked ? 'went home with dents' : 'found the door shut'}. They left a gift: +${number(state, event.loot)} loot.`);
+      break;
+    case 'scoutSentHome':
+      sound.play('claim');
+      ui.say(`It dropped its lunch and flew off. +${number(state, event.loot)} loot.`);
+      break;
+    case 'saucerDown':
+      sound.play('weak');
+      break;
+    case 'scoutCame':
+      sound.play('goose');
+      break;
+    case 'scoutLeft':
       break;
     case 'worldLost':
       sound.play('lose');

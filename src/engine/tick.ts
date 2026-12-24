@@ -1,5 +1,5 @@
 import { RULES } from '../data/rules.ts';
-import { autoBuy, claimDrop, dealDamage, dropWait, findPostcards, findRelics, gainLoot, land, meetFriends, spawnDrop, startSiege, warnOfLanding } from './actions.ts';
+import { autoBuy, claimDrop, dealDamage, dropWait, findPostcards, findRelics, gainLoot, land, meetFriends, scoutLeaves, sendScout, spawnDrop, startSiege, warnOfLanding } from './actions.ts';
 import { checkAchievements, doFeat } from './achievements.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import { armySiegeShare, atCapital, canPrestige, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, special } from './formulas.ts';
@@ -135,7 +135,18 @@ function tickChance(state: GameState, dt: number): void {
 function tickInvaders(state: GameState, dt: number, rng: Rng, emit: EventSink): void {
   const { invaders, numbers } = levelOf(state);
   const { run } = state;
-  if (!invaders || run.lost >= 0 || run.conquered <= numbers.capitals[0] || levelIsDone(state)) return;
+  if (!invaders) return;
+  if (run.scoutLeft > 0) {
+    run.scoutLeft -= dt;
+    if (run.scoutLeft <= 1e-9) scoutLeaves(state, emit);
+    return;
+  }
+  if (run.conquered > 0 && run.conquered <= numbers.capitals[0]) {
+    if (run.scoutIn < 0) run.scoutIn = between(rng, ...invaders.scouts.everySeconds);
+    run.scoutIn -= dt;
+    if (run.scoutIn <= 0) sendScout(state, emit);
+  }
+  if (run.lost >= 0 || run.conquered <= numbers.capitals[0] || levelIsDone(state)) return;
   if (run.landingLeft > 0) {
     run.landingLeft -= dt;
     if (run.landingLeft <= 1e-9) land(state, emit);

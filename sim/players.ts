@@ -1,6 +1,6 @@
 /** Fake players from section 21. They play the real engine, so this is how we know the game is not boring. */
 import {
-  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, nuke, prestige, setStance, scorePostcard, startSiege, study, throwHand, train, useMove,
+  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, hitSaucer, nuke, prestige, setStance, scorePostcard, startSiege, study, throwHand, train, useMove,
 } from '../src/engine/actions.ts';
 import { RULES } from '../src/data/rules.ts';
 import { LEVELS } from '../src/data/levels/index.ts';
@@ -151,6 +151,7 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
   let playingUntil = 0;
   let willCatch: boolean | null = null;
   let willHit: boolean | null = null;
+  let willShoot: boolean | null = null;
   let willDefend: boolean | null = null;
   let firstOwned: (number | null)[] = [];
 
@@ -227,6 +228,11 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
       willHit ??= luck.next() < player.hitsChances;
       if (willHit) hitChance(state, emit);
     } else willHit = null;
+    // A saucer flies past, and the ones who aim at open spots aim at that too. A few bonks a second.
+    if (run.scoutLeft > 0) {
+      willShoot ??= luck.next() < player.hitsChances;
+      if (willShoot && now % 0.3 < STEP) hitSaucer(state, 0, emit);
+    } else willShoot = null;
 
     // Looks at each button about every ten seconds.
     if (player.usesMoves > 0 && now % 10 < STEP) {

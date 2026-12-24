@@ -69,10 +69,23 @@ interface Squad {
   leftAt: number;
 }
 
+interface Saucer {
+  i: number;
+  x: number;
+  y: number;
+  scale: number;
+  radius: number;
+  /** How much it can still take, from 1 to 0. */
+  share: number;
+  turn: number;
+}
+
 export interface BattlefieldHooks {
   /** Returns the loot, or null if it did not count. */
   bonk(weakSpot: boolean): number | null;
   claimDrop(): void;
+  /** False if it did not count. */
+  hitSaucer(i: number): boolean;
 }
 
 export interface MotionSettings {
@@ -119,6 +132,7 @@ export class Battlefield {
   private nextShot = 0;
   private stampede = -1e9;
   private gooseKick = -1e9;
+  private saucerHit = { i: 0, at: -1e9 };
 
   private held: { id: number; x: number; y: number } | null = null;
   private nextHold = 0;
@@ -191,8 +205,23 @@ export class Battlefield {
       this.held = null;
       return;
     }
+    const saucer = this.saucers().find((s) => Math.hypot(x - s.x, y - s.y) < s.radius);
+    if (saucer) return this.shoot(saucer);
     const weak = this.weakSpot();
     this.bonk(weak !== null && Math.hypot(x - weak.x, y - weak.y) < weak.radius * 1.15);
+  }
+
+  /** Guy throws his rock at it. It counts as a bonk like any other. */
+  private shoot({ i, x, y, scale }: Saucer): void {
+    if (!this.hooks.hitSaucer(i)) return;
+    const now = performance.now();
+    this.lastBonk = now;
+    this.saucerHit = { i, at: now };
+    this.addStars(x, y, 3);
+    if (this.state.run.saucers[i] > 0) return;
+    this.held = null;
+    this.add({ kind: 'poof', x, y: y + 30 * scale, vx: 0, vy: 30, size: this.height * 0.3, turn: 0, life: 800 });
+    this.addStars(x, y, 7);
   }
 
   /** Bonk from the keyboard or a button too. */
@@ -388,7 +417,7 @@ export class Battlefield {
     if (this.now - this.stampede < 1700) this.drawStampede(frame);
     this.drawGuy(frame);
     if (started) this.drawShots(frame);
-    this.drawLanding(frame);
+    this.drawSaucers(frame);
     this.drawDrop(frame);
     this.drawEffects(frame, dt);
     ctx.restore();
@@ -497,14 +526,39 @@ export class Battlefield {
     }
   }
 
-  /** The visitors take their time. Politely. */
-  private drawLanding(frame: number): void {
-    const { landingLeft } = this.state.run;
-    if (landingLeft <= 0) return;
-    const along = 1 - landingLeft / levelOf(this.state).invaders!.warnSeconds;
-    const sway = this.motion.still ? 0 : Math.sin(this.now / 640);
-    const scale = clamp(this.height * 0.002, 0.45, 0.9) * (0.45 + 0.55 * along);
-    this.sprites.draw(this.ctx, saucerArt(), this.width * (0.94 - 0.3 * along) + sway * 9, this.height * (0.3 + 0.2 * along), scale, frame, { turn: sway * 0.07, flip: true });
+  /** Every saucer in the air: three on their way to land, or one that only came to look. */
+  private saucers(): Saucer[] {
+    if (!this.state || this.state.run.saucers.length === 0) return [];
+    const { run } = this.state;
+    const { warnSeconds, scouts, saucerBonks } = levelOf(this.state).invaders!;
+    const time = this.motion.still ? 0 : this.now / 1000;
+    const size = clamp(this.height * 0.0021, 0.5, 1);
+    const scout = run.scoutLeft > 0;
+    const along = scout ? 1 - run.scoutLeft / scouts.staySeconds : 1 - run.landingLeft / warnSeconds;
+    return run.saucers.flatMap((left, i) => {
+      if (left <= 0) return [];
+      // The left half is for notes, so everybody stays on the right. The scout drops in and leaves again.
+      const x = scout ? 1.12 - 0.5 * Math.sin(along * Math.PI) ** 0.6 + Math.sin(time * 0.9) * 0.07 : 0.57 + i * 0.16 + Math.sin(time * 0.8 + i * 2.1) * 0.03;
+      const y = scout ? 0.4 + Math.sin(time * 1.4) * 0.07 : 0.34 + 0.14 * along + Math.cos(time * 1.1 + i * 1.7) * 0.04 + (i % 2) * 0.05;
+      const scale = scout ? size * 0.95 : size * (0.6 + 0.4 * along);
+      return [{ i, x: x * this.width, y: y * this.height, scale, radius: Math.max(30, 66 * scale), share: left / (scout ? scouts.bonks : saucerBonks), turn: Math.sin(time * 1.6 + i) * 0.08 }];
+    });
+  }
+
+  private drawSaucers(frame: number): void {
+    const { ctx } = this;
+    for (const { i, x, y, scale, share, turn } of this.saucers()) {
+      const since = i === this.saucerHit.i ? this.now - this.saucerHit.at : 1e9;
+      const jolt = since < 160 && !this.motion.still ? Math.sin((since / 160) * Math.PI) : 0;
+      this.sprites.draw(ctx, saucerArt(), x + jolt * 10, y - jolt * 5, scale, frame, { turn: turn + jolt * 0.3, flip: true });
+      if (share >= 1) continue;
+      const wide = 64 * scale;
+      const top = y + 24 * scale;
+      ctx.fillStyle = COLORS.paper;
+      ctx.fillRect(x - wide / 2 - 2, top - 2, wide + 4, 9);
+      ctx.fillStyle = COLORS.red;
+      ctx.fillRect(x - wide / 2, top, wide * share, 5);
+    }
   }
 
   private drawArmy(frame: number): void {

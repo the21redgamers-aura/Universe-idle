@@ -121,6 +121,11 @@ export interface InvaderDef {
   retakeShare: number;
   /** A blocked landing pays this many seconds of income. */
   giftIncomeSeconds: number;
+  /** They come in saucers, and each one goes home after this many bonks. All of them down means no landing. */
+  saucers: number;
+  saucerBonks: number;
+  /** Before the first capital one of them only comes to look around. */
+  scouts: { everySeconds: [number, number]; staySeconds: number; bonks: number; giftIncomeSeconds: number };
   stances: Record<Stance, StanceDef>;
 }
 

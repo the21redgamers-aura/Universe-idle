@@ -15,7 +15,11 @@ export type GameEvent =
   | { type: 'dropClaimed'; prize: DropPrize; goose: boolean; loot: number; seconds: number }
   | { type: 'achieved'; id: string }
   | { type: 'landingWarning'; position: number }
-  | { type: 'landingBlocked'; position: number; loot: number }
+  | { type: 'landingBlocked'; position: number; loot: number; bonked: boolean }
+  | { type: 'scoutCame' }
+  | { type: 'scoutLeft' }
+  | { type: 'saucerDown'; left: number; scout: boolean }
+  | { type: 'scoutSentHome'; loot: number }
   | { type: 'worldLost'; position: number }
   | { type: 'worldRetaken'; position: number }
   | { type: 'friendJoined'; friend: number }

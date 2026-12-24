@@ -266,6 +266,11 @@ export function landingGift(state: GameState): number {
   return might(state) * (levelOf(state).invaders?.giftIncomeSeconds ?? 0);
 }
 
+/** What the one who only came to look leaves behind. */
+export function scoutGift(state: GameState): number {
+  return might(state) * (levelOf(state).invaders?.scouts.giftIncomeSeconds ?? 0);
+}
+
 // ---------------------------------------------------------------- costs
 
 export function weaponCostMult(state: GameState): number {

@@ -271,6 +271,16 @@ export const LESSONS: Lesson[] = [
     more: () => 'Each place has its own army, loot, medals and perks. The one you leave works on, just like when the game is closed, and reports to you when you return.',
   },
   {
+    id: 'scout', title: 'Somebody is watching',
+    exists: (s) => levelOf(s).invaders !== undefined,
+    ready: (s) => s.run.scoutLeft > 0 || s.stats.landingsBlocked > 0, urgent: true, used: (s) => s.run.scoutLeft <= 0,
+    note: () => 'A saucer! It only came to look, but it has snacks on board. Bonk it a few times before it leaves.',
+    more: (s) => {
+      const { scouts } = levelOf(s).invaders!;
+      return `Before your first wall falls, a saucer flies past now and then. ${scouts.bonks} bonks send it home, and it drops ${scouts.giftIncomeSeconds} seconds of loot. If you miss it, nothing happens.`;
+    },
+  },
+  {
     id: 'stance', title: 'Attack, Defend or Loot',
     exists: (s) => levelOf(s).invaders !== undefined,
     ready: (s) => has(s, 'stance'), point: ['.stances'], used: (s) => s.run.stance !== 'attack',
@@ -285,17 +295,17 @@ export const LESSONS: Lesson[] = [
     exists: (s) => levelOf(s).invaders !== undefined,
     ready: (s) => s.run.landingLeft > 0 || s.stats.landingsBlocked > 0, urgent: true, stays: true, point: ['.stances'],
     used: (s) => s.run.landingLeft <= 0 || Boolean(stanceOf(s)?.blocks),
-    note: (s) => `${levelOf(s).invaders!.name} want to land on ${conquestOrder(s)[Math.max(0, s.run.landingOn)].name}! Switch to Defend before the timer runs out.`,
+    note: (s) => `${levelOf(s).invaders!.name} want to land on ${conquestOrder(s)[Math.max(0, s.run.landingOn)].name}! Bonk all their saucers, or switch to Defend before the timer runs out.`,
     more: (s) => {
       const { name, everySeconds, warnSeconds } = levelOf(s).invaders!;
-      return `${name} show up every ${everySeconds.map((t) => t / 60).join(' to ')} minutes, with ${warnSeconds} seconds of warning. If you are on Defend when they land, they leave a gift, right now ${format(landingGift(s), s.settings.numberStyle)} loot. They never come while you are away.`;
+      return `${name} show up every ${everySeconds.map((t) => t / 60).join(' to ')} minutes, with ${warnSeconds} seconds of warning. Bonk every saucer ${levelOf(s).invaders!.saucerBonks} times, or be on Defend when they land. Either way they leave a gift, right now ${format(landingGift(s), s.settings.numberStyle)} loot. They never come while you are away.`;
     },
   },
   {
     id: 'lostWorld', title: 'Taking a world back',
     exists: (s) => levelOf(s).invaders !== undefined,
     ready: (s) => s.run.lost >= 0 || s.stats.worldsRetaken > 0, urgent: true, used: (s) => s.run.lost < 0,
-    note: () => 'They moved in on one of your worlds. No loot bonus from it until your army takes it back, and everything else waits. Defend keeps them out.',
+    note: () => 'They moved in on one of your worlds. Your army takes it back first. Next time, bonk their saucers or switch to Defend.',
     more: (s) => `A lost world stops giving its loot bonus until you take it back. That takes ${formatPercent(levelOf(s).invaders!.retakeShare)} of the damage it took the first time, and your army does it by itself.`,
   },
   {

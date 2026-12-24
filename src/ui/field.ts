@@ -256,11 +256,14 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
         const coming = run.landingLeft > 0;
         setHidden(landing, !coming);
         if (coming) {
-          setText(landing, `${invaders!.name} land on ${conquestOrder(state)[run.landingOn].name} in ${formatTime(run.landingLeft)}. ${stance.blocks ? 'You are ready.' : 'Switch to Defend!'}`);
+          setText(landing, `${invaders!.name} land on ${conquestOrder(state)[run.landingOn].name} in ${formatTime(run.landingLeft)}. ${stance.blocks ? 'You are ready.' : 'Bonk their saucers, or switch to Defend!'}`);
           setClass(landing, 'ready', Boolean(stance.blocks));
         }
       } else {
-        setHidden(landing, true);
+        // Before that, one of them only comes to have a look.
+        setHidden(landing, run.scoutLeft <= 0);
+        setText(landing, 'Somebody is watching you. Bonk the saucer!');
+        setClass(landing, 'ready', false);
       }
       const theirs = enemyHand(state);
       setHidden(handBox, !handsAreOn(state) || levelIsDone(state));

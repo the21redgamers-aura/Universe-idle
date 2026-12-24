@@ -72,6 +72,7 @@ export const MOMENTS = {
   spaceMiddle: { state: () => moment(SPACE) },
   spaceLate: { state: () => moment(SPACE_LATE) },
   spaceSiege: { state: () => { const state = moment({ ...SPACE_LATE, prestiges: 1, medals: 12, perks: [], weapons: [60, 45, 30, 20, 6], conquered: 7 }); state.settings.autoSiege = false; return state; }, after: async (page) => { await page.locator('.siege-button').click(); } },
+  scout: { state: () => moment({ ...SPACE, conquered: 2, scout: true }) },
   landing: { state: () => moment({ ...SPACE, landingLeft: 24 }) },
   lost: { state: () => moment({ ...SPACE, lost: true }) },
   spaceLegends: { state: () => moment(SPACE_LATE), after: openTab('Legends') },

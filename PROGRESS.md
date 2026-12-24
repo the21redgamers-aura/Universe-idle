@@ -64,6 +64,7 @@
 | 10 weapons, 12 worlds, 3 walls, 14 perks, 3 launch sites, achievements and news for space | passing |
 | Travel both ways, the other level keeps working by itself | passing |
 | Blorbs: landings, Attack / Defend / Loot, lost worlds | passing |
+| Saucers: bonk all three and nobody lands. Before the first wall a single one comes to look, with snacks | passing |
 | Pacing tests and simulator (`npm run sim -- solar`) | passing |
 | Drawings: weapons, captains, Blorbs, walls, icons, black paper | passing |
 | Map of the solar system | passing |
@@ -215,7 +216,7 @@ Phase 5:
 - Defending pays a gift worth 120 seconds of loot (60 felt like nothing to both players), so Defend is never only a loss. Blorbs never land while you are away.
 - The Telescope asks first, and says that Earth stays yours. One player thought the save was gone.
 - Both players tried the first half of space (about 20 minutes, 6 or 7 of 12 worlds): satisfied, fun 8, looks 9 and 10, clarity 7 and 8,
-  pacing 7. Still open: the first 5 minutes play like Earth, Ceres is a big jump, and landings could matter more.
+  pacing 7. Their open points (the start plays like Earth, landings could matter more) became the saucers.
 - A lost world only pauses its loot bonus. It costs 25% of its first damage to take back, and the army does that alone.
 - Space has its own paper. The dark mode setting only changes Earth.
 - `src/ui/art/looks.ts` is the one place that says what a level looks like. A new level needs an entry there, a data file

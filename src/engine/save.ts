@@ -226,6 +226,11 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
     wholeInRange(run[name], run.conquered - 1, `run.${name}`, -1);
     if (!invaders) run[name] = -1;
   }
+  // Saucers belong to someone who is on the way. A save from before saucers gets them now.
+  const flying = !invaders ? 0 : run.landingLeft > 0 ? invaders.saucers : run.scoutLeft > 0 ? 1 : 0;
+  const bonks = run.scoutLeft > 0 ? invaders?.scouts.bonks ?? 0 : invaders?.saucerBonks ?? 0;
+  if (run.saucers.length !== flying) run.saucers = Array<number>(flying).fill(bonks);
+  run.saucers.forEach((left, i) => wholeInRange(left, bonks, `run.saucers[${i}]`));
 }
 
 // ---------------------------------------------------------------- backup codes

@@ -79,6 +79,11 @@ export interface RunState {
   /** Seconds until they land on world `landingOn`. 0 means nobody is on the way. */
   landingLeft: number;
   landingOn: number;
+  /** Bonks each saucer in the air can still take. */
+  saucers: number[];
+  /** Seconds until someone comes to look around (-1: nothing planned), and seconds they stay. */
+  scoutIn: number;
+  scoutLeft: number;
   /** The world they hold, or -1, and the damage done to get it back. */
   lost: number;
   retakeDamage: number;
@@ -256,6 +261,9 @@ export function newRun(level: LevelDef, start: string): RunState {
     landingIn: -1,
     landingLeft: 0,
     landingOn: -1,
+    saucers: [],
+    scoutIn: -1,
+    scoutLeft: 0,
     lost: -1,
     retakeDamage: 0,
     research: [],
