@@ -13,8 +13,8 @@ export type GameEvent =
   | { type: 'highFive'; loot: number }
   | { type: 'megaBonk'; damage: number }
   | { type: 'golden'; weapon: number }
-  | { type: 'bought'; weapon: number; count: number; by: 'player' | 'captain' }
-  | { type: 'upgraded'; id: string; by: 'player' | 'quartermaster' }
+  | { type: 'bought'; weapon: number; count: number; /** Nobody in the family ever had one. */ first: boolean; by: 'player' | 'captain' }
+  | { type: 'upgraded'; id: string; /** A captain nobody in the family ever hired. */ newFace: boolean; by: 'player' | 'quartermaster' }
   | { type: 'dropAppeared'; goose: boolean }
   | { type: 'chanceHit'; share: number; capital: boolean }
   | { type: 'moveUsed'; move: number; power: number }

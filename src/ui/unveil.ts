@@ -1,7 +1,7 @@
-/** Big moments on top of the fight: a new weapon, one that turns golden, and a new ruler. None of them catches a click. */
+/** Big moments on top of the fight: a new weapon, one that turns golden, a new captain, and a new ruler. None of them catches a click. */
 import type { GameState } from '../engine/state.ts';
 import { levelOf } from '../engine/state.ts';
-import { weaponArt } from './art/looks.ts';
+import { captainArt, weaponArt } from './art/looks.ts';
 import type { Doodle } from './art/pen.ts';
 import { el, setClass, setHidden } from './dom.ts';
 import { toPicture } from './sprites.ts';
@@ -9,6 +9,9 @@ import { toPicture } from './sprites.ts';
 const SHOWN_MS = 2300;
 const VERSUS_MS = 2000;
 const RAYS = 14;
+
+export type Unveiling = 'weapon' | 'golden' | 'captain';
+const WORDS: Record<Unveiling, string> = { weapon: 'New weapon!', golden: 'Solid gold!', captain: 'New captain!' };
 
 function rays(): string {
   const wedge = (i: number): string => {
@@ -53,7 +56,7 @@ export function createVersus(): { root: HTMLElement; show(guy: Doodle, ruler: Do
   };
 }
 
-export function createUnveil(): { root: HTMLElement; show(state: GameState, weapon: number, golden?: boolean): void } {
+export function createUnveil(): { root: HTMLElement; show(state: GameState, index: number, kind: Unveiling): void } {
   const picture = el('div', 'unveil-art');
   const name = el('b', 'unveil-name');
   const what = el('span', '');
@@ -63,11 +66,14 @@ export function createUnveil(): { root: HTMLElement; show(state: GameState, weap
   const play = player(root, SHOWN_MS);
   return {
     root,
-    show(state, weapon, golden = false) {
-      picture.innerHTML = toPicture(weaponArt(state.levelId, weapon, 'item'));
-      name.textContent = levelOf(state).weapons[weapon].name;
-      what.textContent = golden ? 'Solid gold!' : 'New weapon!';
-      setClass(root, 'golden', golden);
+    show(state, index, kind) {
+      const { name: weapon, captain } = levelOf(state).weapons[index];
+      const { levelId } = state;
+      picture.innerHTML = toPicture(kind === 'captain' ? captainArt(levelId, index) : weaponArt(levelId, index, 'item'));
+      name.textContent = kind === 'captain' ? captain : weapon;
+      what.textContent = WORDS[kind];
+      setClass(root, 'golden', kind === 'golden');
+      setClass(root, 'person', kind === 'captain');
       play();
     },
   };

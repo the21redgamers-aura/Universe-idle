@@ -1034,7 +1034,8 @@ const CHECKS = {
     s.settings.newsSeen = 99;
     s.run.loot = 1e12;
     s.run.owned[8] = 0;
-    s.progress.collection = s.progress.collection.filter((id) => !id.startsWith('weapon-8-'));
+    s.progress.ownedEver.fill(true);
+    s.progress.ownedEver[8] = false;
     return s;
   }, async (page) => {
     const reveal = page.locator('.unveil');
@@ -1047,6 +1048,29 @@ const CHECKS = {
     await page.locator('#buy-8').click();
     await page.waitForTimeout(300);
     is(await reveal.isHidden(), 'the second one is news too');
+  }],
+  'a captain nobody ever hired gets a big entrance, and an old friend does not': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.settings.tutorial = false;
+    s.settings.newsSeen = 99;
+    s.run.loot = 1e14;
+    s.run.owned[0] = s.run.owned[1] = 60;
+    s.run.captains[0] = s.run.captains[1] = false;
+    s.progress.hiredEver[0] = false;
+    s.progress.hiredEver[1] = true;
+    s.progress.unlocked.captains = true;
+    return s;
+  }, async (page) => {
+    const reveal = page.locator('.unveil');
+    await page.locator('[id="offer-captain-1"]').click();
+    await page.getByText('joins:', { exact: false }).first().waitFor();
+    is(await reveal.isHidden(), 'an old friend makes a big entrance');
+    // The row slides together first, and does not take a click meanwhile.
+    await page.locator('[id="offer-captain-1"]').waitFor({ state: 'detached' });
+    await page.waitForTimeout(500);
+    await page.locator('[id="offer-captain-0"]').click();
+    await reveal.waitFor();
+    is(/New captain!\s*Gary/.test(await reveal.innerText()), await reveal.innerText());
   }],
   'fifty bonks without a break land a MEGA BONK, and a pause starts the count over': [WIDE, () => {
     const s = MOMENTS.middle.state();

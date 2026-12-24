@@ -1,5 +1,5 @@
 import { specialtyMult } from '../src/engine/specialties.ts';
-import { goals, isNewWeapon } from '../src/engine/formulas.ts';
+import { goals } from '../src/engine/formulas.ts';
 import { describe, expect, it } from 'vitest';
 import {
   autoBuy, bonk, buyAllOffers, buyOffer, buyPerk, buyWeapon, capture, claimDrop, crateLoot, gainLoot, hitChance, nuke, prestige, spawnDrop, startSiege,
@@ -8,6 +8,7 @@ import { armySiegeShare, chanceHelps, conquestMult, lootPerSec, medalsToSpend, m
 import { RULES } from '../src/data/rules.ts';
 import { levelOf } from '../src/engine/state.ts';
 import { catchUp } from '../src/engine/offline.ts';
+import { fromCode, toCode } from '../src/engine/save.ts';
 import { rngFor } from '../src/engine/rng.ts';
 import { newGame, type GameState } from '../src/engine/state.ts';
 import { tick } from '../src/engine/tick.ts';
@@ -643,12 +644,23 @@ describe('what is close to an upgrade', () => {
 describe('the first of a new weapon', () => {
   it('is only the first one, and only once in the family', () => {
     const state = newGame(1);
-    state.run.owned[3] = 1;
-    expect(isNewWeapon(state, 3, 1)).toBe(true);
-    state.run.owned[3] = 2;
-    expect(isNewWeapon(state, 3, 1)).toBe(false);
-    expect(isNewWeapon(state, 3, 2)).toBe(true);
-    state.progress.collection.push('weapon-3-0');
-    expect(isNewWeapon(state, 3, 2)).toBe(false);
+    state.run.owned[0] = 50;
+    const firsts: boolean[] = [];
+    const buy = (count: number) => {
+      state.run.loot = 1e12;
+      buyWeapon(state, 1, count, (event) => { if (event.type === 'bought') firsts.push(event.first); });
+    };
+    buy(3);
+    buy(1);
+    state.run.owned[1] = 0;
+    buy(1);
+    expect(firsts).toEqual([true, false, false]);
+  });
+  it('is guessed for a save from before anybody counted', () => {
+    const state = newGame(1);
+    state.run.owned[1] = 4;
+    state.progress.collection = ['weapon-2-0'];
+    delete (state.progress as Partial<GameState['progress']>).ownedEver;
+    expect(fromCode(toCode(state)).progress.ownedEver.slice(0, 4)).toEqual([true, true, true, false]);
   });
 });

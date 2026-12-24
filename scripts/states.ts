@@ -51,6 +51,7 @@ export function moment(m: Moment): GameState {
   }
   const { run, progress, stats } = state;
   (m.weapons ?? []).forEach((count, i) => (run.owned[i] = count));
+  progress.ownedEver = run.owned.map((count) => count > 0);
   run.loot = m.loot ?? 0;
   run.earned = Math.max(run.loot, 1) * 3;
   run.time = 900;

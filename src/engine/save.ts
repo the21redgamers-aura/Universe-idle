@@ -292,6 +292,10 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   const last = progress.family.at(-1);
   if (last && !source.progress.trail) progress.trail = cleanMarks([], last.territories, last.seconds);
   progress.trail = progress.trail.filter(isTime);
+  // Older saves only know what there is now, who was hired, and what was upgraded.
+  if (!source.progress.ownedEver) {
+    progress.ownedEver = progress.hiredEver.map((hired, i) => hired || run.owned[i] > 0 || progress.collection.some((id) => id.startsWith(`weapon-${i}-`)));
+  }
   const known = LEVELS[levelId].roads?.choices.map(({ id }) => id) ?? [];
   run.roads = Array.isArray(run.roads) ? run.roads.filter((id) => known.includes(id)).slice(0, 2) : [];
   if (!run.roads.includes(run.road)) run.road = '';

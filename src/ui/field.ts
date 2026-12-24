@@ -1,5 +1,5 @@
 /** Everything that lies on top of the battlefield canvas: the target, the siege, notes and messages. */
-import { createUnveil, createVersus } from './unveil.ts';
+import { createUnveil, createVersus, type Unveiling } from './unveil.ts';
 import { toPicture } from './sprites.ts';
 import { garageHasWork, garageLines } from './machine-words.ts';
 import { SHOWDOWN } from '../data/showdown.ts';
@@ -47,8 +47,8 @@ const STANCES: Stance[] = ['attack', 'defend', 'loot'];
 export interface Field extends Part {
   say(text: string, kind?: 'good' | 'bad'): void;
   clearMessages(): void;
-  /** The first of a new weapon, or one that turned golden, in big. */
-  unveil(weapon: number, golden?: boolean): void;
+  /** The first of a new weapon, one that turned golden, or its captain, in big. */
+  unveil(weapon: number, kind: Unveiling): void;
   /** Introduces whoever guards a capital the family never took. Once for each of them. */
   introduce(): void;
   /** Stops the needle of a Move, if one is swinging. */
@@ -342,7 +342,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       met.add(`${state.levelId}-${place.id}`);
       versus.show(...battlefield.rivals(place), place.name, place.wall ?? '');
     },
-    unveil: (weapon, golden) => unveil.show(ui.game.state, weapon, golden),
+    unveil: (weapon, kind) => unveil.show(ui.game.state, weapon, kind),
     raid,
     pressMove: (index) => moves.press(index),
     say(text, kind = 'good') {

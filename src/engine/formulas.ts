@@ -351,11 +351,6 @@ export function buyCount(state: GameState, i: number, mode: BuyMode): number {
   return mode;
 }
 
-/** Is this purchase the very first one of that weapon in the family? The Collection remembers the others. */
-export function isNewWeapon({ run, progress }: GameState, weapon: number, count: number): boolean {
-  return run.owned[weapon] === count && !progress.hiredEver[weapon] && !progress.collection.some((id) => id.startsWith(`weapon-${weapon}-`));
-}
-
 export interface Goal {
   index: number;
   /** How many to recruit, and what they cost together. */

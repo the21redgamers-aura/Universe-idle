@@ -358,7 +358,9 @@ export function buyWeapon(
   if (cost > state.run.loot) return false;
   state.run.loot -= cost;
   state.run.owned[i] += count;
-  emit({ type: 'bought', weapon: i, count, by });
+  const first = !state.progress.ownedEver[i];
+  state.progress.ownedEver[i] = true;
+  emit({ type: 'bought', weapon: i, count, first, by });
   turnGolden(state, emit);
   return true;
 }
@@ -373,6 +375,7 @@ export function buyOffer(
   const { run, progress } = state;
   if (offer.cost > run.loot || !offers(state).some((o) => o.id === offer.id)) return false;
   run.loot -= offer.cost;
+  const newFace = offer.kind === 'captain' && !progress.hiredEver[offer.index];
   if (offer.kind === 'weapon') run.upgrades[offer.index] += 1;
   else if (offer.kind === 'teamUp') run.teamUps[offer.index] = true;
   else if (offer.kind === 'bonk') run.bonkUpgrades += 1;
@@ -382,7 +385,7 @@ export function buyOffer(
     progress.hiredEver[offer.index] = true;
   }
   if (offer.kind !== 'captain' && !progress.collection.includes(offer.id)) progress.collection.push(offer.id);
-  emit({ type: 'upgraded', id: offer.id, by });
+  emit({ type: 'upgraded', id: offer.id, newFace, by });
   return true;
 }
 
@@ -435,7 +438,7 @@ function captainsBuy(state: GameState, emit: EventSink): void {
     costs[best] = prices[best] = weaponCost(state, best, 1, mult);
   }
   bought.forEach((count, i) => {
-    if (count > 0) emit({ type: 'bought', weapon: i, count, by: 'captain' });
+    if (count > 0) emit({ type: 'bought', weapon: i, count, first: false, by: 'captain' });
   });
 }
 

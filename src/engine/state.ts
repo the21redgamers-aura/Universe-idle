@@ -174,6 +174,8 @@ export interface Progress {
   /** Seconds until each postcard pays again. */
   postcardRest: number[];
   hiredEver: boolean[];
+  /** Weapons somebody in the family had at least one of. */
+  ownedEver: boolean[];
   prestiges: number;
   /** Pieces of the giant machine of this level. */
   build: number;
@@ -460,6 +462,7 @@ export function newProgress(level: LevelDef, guySeed: number): Progress {
     endless: false,
     paused: null,
     hiredEver: Array(level.weapons.length).fill(false),
+    ownedEver: level.weapons.map((_, i) => (level.numbers.startingOwned[i] ?? 0) > 0),
     prestiges: 0,
     build: 0,
     recordTerritories: 0,
