@@ -11,10 +11,13 @@ import { Battlefield } from './ui/battlefield.ts';
 import { hideCard, mountCards, refreshCard } from './ui/cards.ts';
 import { createCoach } from './ui/coach.ts';
 import { closeDialog, dialogOpen, mountDialogs, openDialog } from './ui/dialog.ts';
-import { button, el, setClass, setHidden, setText } from './ui/dom.ts';
+import { button, el, setClass, setHidden } from './ui/dom.ts';
 import { createField } from './ui/field.ts';
 import { createLegends, openRetireDialog } from './ui/legends.ts';
 import { Limiter } from './ui/limiter.ts';
+import { looksOf } from './ui/art/scene.ts';
+import { playFarewell, sceneOpen } from './ui/retirement.ts';
+import { createTicker } from './ui/ticker.ts';
 import { createMap } from './ui/map.ts';
 import { createMore, openBackupDialog, openRestoreDialog } from './ui/more.ts';
 import { openReport } from './ui/report.ts';
@@ -22,11 +25,10 @@ import { createShop } from './ui/shop.ts';
 import { Sound } from './ui/sound.ts';
 import { createTopbar } from './ui/topbar.ts';
 import type { TabId, Ui } from './ui/ui.ts';
-import { number, siegeLostLine } from './ui/words.ts';
+import { number, siegeLostLine, parseOffer } from './ui/words.ts';
 
 const REFRESH_MS = 100;
 /** How long the page is covered while one Guy hands the rock to the next. */
-const RETIRE_MS = 1000;
 
 const game = new Game();
 const sound = new Sound();
@@ -73,6 +75,7 @@ const shop = createShop(ui);
 const map = createMap(ui);
 const legends = createLegends(ui);
 const more = createMore(ui, applySettings);
+const ticker = createTicker(ui);
 
 const TABS: { id: TabId; label: string; ready: (state: GameState) => boolean }[] = [
   { id: 'army', label: 'Army', ready: (s) => Boolean(s.progress.unlocked.shop) },
@@ -92,10 +95,8 @@ const reminder = el('div', 'reminder',
     refresh();
   }, 'No'));
 
-const page = el('div', 'page', banner, topbar.root, field.root, tabs, reminder, shop.root, map.root, legends.root, more.root);
-const sunset = el('div', 'sunset');
-sunset.hidden = true;
-app.append(page, sunset);
+const page = el('div', 'page', banner, topbar.root, field.root, tabs, reminder, shop.root, map.root, legends.root, more.root, ticker.root);
+app.append(page);
 mountCards(app);
 mountDialogs(app);
 
@@ -183,12 +184,13 @@ function refresh(): void {
   if (unlocked.map) map.update();
   if (tab === 'legends') legends.update();
   if (tab === 'more') more.update();
+  ticker.update();
   // Last, so the marker knows where everything ended up.
   coach.update();
   field.update();
   refreshCard();
   updateNotices();
-  if (!dialogOpen() && !game.handedOver && sunset.hidden) {
+  if (!dialogOpen() && !game.handedOver && !sceneOpen()) {
     if (game.awayReport) {
       const report = game.awayReport;
       game.awayReport = null;
@@ -223,9 +225,12 @@ game.onEvent((event) => {
     case 'bought':
       if (event.by === 'player') sound.play('buy');
       break;
-    case 'upgraded':
+    case 'upgraded': {
       if (event.by === 'player') sound.play('upgrade');
+      const { kind, index } = parseOffer(event.id);
+      if (kind === 'captain') ui.say(`${levelOf(state).weapons[index].captain} joins: "${levelOf(state).captainLines[index][0]}"`);
       break;
+    }
     case 'captured': {
       const territory = conquestOrder(state)[event.position];
       sound.play(event.how === 'nuke' ? 'poof' : event.capital ? 'fanfare' : 'paper');
@@ -268,12 +273,17 @@ function claim(): void {
 
 function retire(start: string): void {
   const generation = game.state.progress.prestiges + 1;
+  const parent = looksOf(generation, game.state.progress.guySeed);
   const medals = game.retire(start);
   if (medals === 0) return;
   sound.play('fanfare');
-  setText(sunset, `${guyName(generation)} walks into the sunset with ${number(game.state, medals)} medals. ${guyName(generation + 1)} picks up a rock.`);
-  sunset.hidden = false;
-  setTimeout(() => (sunset.hidden = true), RETIRE_MS);
+  playFarewell(app, {
+    seconds: generation === 1 ? RULES.farewell.firstSeconds : RULES.farewell.laterSeconds,
+    still: battlefield.motion.still,
+    parent, kid: looksOf(generation + 1, game.state.progress.guySeed),
+    goodbye: `${guyName(generation)} walks into the sunset with ${number(game.state, medals)} medals.`,
+    hello: `${guyName(generation + 1)} picks up a rock.`,
+  }, refresh);
   battlefield.reset();
   field.clearMessages();
   const { perks } = game.state.progress;

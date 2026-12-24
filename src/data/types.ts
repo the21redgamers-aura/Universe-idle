@@ -103,6 +103,24 @@ export interface PerkDef {
   replacedBy?: string;
 }
 
+/** A headline for the news ticker. Every condition it has must be true. */
+export interface NewsDef {
+  text: string;
+  /** Weapon number, and how many of it the player owns at least. */
+  weapon?: [number, number];
+  /** A territory taken in this run. */
+  taken?: string;
+  /** From this many territories on, and up to this many. */
+  from?: number;
+  upTo?: number;
+  bonks?: number;
+  prestiges?: number;
+  siegesLost?: number;
+  geese?: number;
+  /** Shows up far less often. */
+  rare?: boolean;
+}
+
 export interface LevelDef {
   id: string;
   name: string;
@@ -114,4 +132,7 @@ export interface LevelDef {
   continents: ContinentDef[];
   starts: StartDef[];
   perks: PerkDef[];
+  news: NewsDef[];
+  /** Three short lines for each captain, in weapon order. */
+  captainLines: [string, string, string][];
 }

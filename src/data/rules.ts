@@ -27,6 +27,19 @@ export const RULES = {
     firstGuidedWaitSeconds: 25,
   },
 
+  /** How long the retirement scene takes, the first time and later. */
+  farewell: { firstSeconds: 6, laterSeconds: 1 },
+
+  /** The news ticker. */
+  news: {
+    everySeconds: 12,
+    noRepeat: 10,
+    /** How often a captain gets the word, and how often one of the odd ones runs. */
+    captainShare: 0.25,
+    rareShare: 0.03,
+    /** How often the news is about something you own, took or did, when there is such news. */
+    yoursShare: 0.75,
+  },
   drops: {
     firstDelaySeconds: 90,
     staySeconds: 15,

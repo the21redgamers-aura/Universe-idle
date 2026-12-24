@@ -55,7 +55,7 @@
   --veil: #0d1511a6;
 }
 /* Yellow stays yellow on the chalkboard, so whatever lies on it goes back to the dark inks. */
-.dark :is(.tag, .big.main, .big.ready, .offer.ready, .buy[aria-disabled='false'], .good-time, .perk.ready, .card-action:not([aria-disabled='true']), .start[aria-checked='true'], .sunset) {
+.dark :is(.tag, .big.main, .big.ready, .offer.ready, .buy[aria-disabled='false'], .good-time, .perk.ready, .card-action:not([aria-disabled='true']), .start[aria-checked='true']) {
   --blue: #1f3fae; --red: #c01e25; --gray: #4a4b4f; --green: #14693a; --paper: #fdfdfb; --faint: #a99c4e; --blue-light: #4f67b8; --red-light: #c94d52; --pink: #f6b8bd;
   --off-ink: #5a5640; color: #333;
 }
@@ -326,8 +326,6 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .start-art { height: 48px; width: 64px; }
 .start-art svg { width: 100%; height: 100%; }
 
-.sunset { position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; padding: 30px; background: radial-gradient(circle at 50% 100%, var(--yellow) 0 22%, #ffd9a0 22.4% 40%, var(--paper) 41%); text-align: center; font-size: 27px; color: var(--blue); animation: sunset 1s ease-in-out; }
-@keyframes sunset { 0% { opacity: 0; } 18%, 80% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ---------------------------------------------------------------- wide screens */
 
@@ -377,11 +375,6 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
   .modes { gap: 5px; }
   .modes .mode { padding: 4px 9px; }
 }
-@media (max-width: 859px) {
-  /* Two short lines instead of one long one. */
-  .news { height: 44px; padding: 0 2px; }
-  .news-text { font-size: 16px; animation-name: pop-in; animation-duration: 0.4s; }
-}
 @media (pointer: coarse) {
   .mode, .switch, .offers-more { min-height: 44px; min-width: 44px; }
   .note-close { min-height: 44px; margin: -10px -8px -14px 4px; padding: 10px 10px 0; }
@@ -402,6 +395,11 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .news-face svg { width: 100%; height: 100%; }
 .news-text { min-width: 0; line-height: 1.1; animation: headline 0.9s cubic-bezier(0.2, 0.8, 0.3, 1); }
 @keyframes headline { from { transform: translateX(60vw); } }
+@media (max-width: 859px) {
+  /* Two short lines instead of one long one. */
+  .news { height: 44px; padding: 0 2px; }
+  .news-text { font-size: 16px; animation-name: pop-in; animation-duration: 0.4s; }
+}
 
 /* ---------------------------------------------------------------- the tutorial marker */
 

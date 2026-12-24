@@ -86,3 +86,49 @@ export function wallArt(id: string): Doodle {
   if (!art) cache.set(id, (art = doodle(WALLS[id], 'red')));
   return art;
 }
+
+/** One gag per wall: these pile up on it while it breaks. Each is about 30 wide, around 0,0. */
+const GAGS: Record<string, (p: Pen) => void> = {
+  // Someone is eating the wall.
+  france: (p) => {
+    p.blob([-17, -3, -14, -13, -6, -11, 0, -17, 7, -11, 15, -12, 17, -1, 12, 7, 15, 13, 5, 12, -1, 17, -7, 11, -15, 12, -12, 4], { fill: 'paper' });
+    p.dot(-22, 15, 2).dot(21, 18, 2.4).dot(3, 25, 1.8);
+  },
+  // It is a table after all: forks.
+  southAfrica: (p) => {
+    p.line([0, 20, 0, -4], { width: 4, ink: 'gray' }).curve([-8, -20, -8, -6, 0, -3, 8, -6, 8, -20], { width: 3, ink: 'gray' }).line([0, -20, 0, -4], { width: 3, ink: 'gray' });
+  },
+  // Pandas live behind the bricks.
+  china: (p) => {
+    p.blob([-18, 0, -13, -13, 0, -16, 14, -12, 18, 1, 11, 13, -2, 15, -14, 11], { fill: 'main' });
+    p.circle(-8, -9, 4, { fill: 'gray', ink: 'gray' }).circle(8, -9, 4, { fill: 'gray', ink: 'gray' }).circle(0, 0, 10, { fill: 'paper', ink: 'gray', width: 2 });
+    p.oval(-4, -1, 2.6, 3.2, { fill: 'gray', ink: 'gray' }).oval(4, -1, 2.6, 3.2, { fill: 'gray', ink: 'gray' }).dot(0, 4, 1.6);
+  },
+  // Fries, everywhere.
+  unitedStates: (p) => {
+    p.shape([-12, 14, -14, -4, 14, -4, 12, 14], { fill: 'main' });
+    for (const [x, h, t] of [[-10, 14, -3], [-4, 20, -1], [2, 16, 1], [8, 19, 3]]) p.shape([x - 2.5, -4, x - 2.5 + t, -4 - h, x + 2.5 + t, -4 - h, x + 2.5, -4], { fill: 'yellow', width: 2 });
+  },
+  // The grill gets hotter.
+  argentina: (p) => {
+    p.blob([-13, 15, -16, 0, -8, 4, -7, -12, 0, -4, 4, -20, 9, 0, 15, -4, 13, 15], { fill: 'yellow' }).curve([-5, 14, -5, 5, 1, 0, 5, 7, 5, 14], { width: 2 });
+  },
+  // Band-aids for a wall that bites.
+  australia: (p) => {
+    p.at(0, 0, () => {
+      p.blob([-20, 0, -18, -7, 0, -7, 18, -7, 20, 0, 18, 7, 0, 7, -18, 7], { fill: 'pink', ink: 'gray', width: 2.2 }).rect(-7, -7, 14, 14, { ink: 'gray', width: 1.8 });
+      for (const x of [-13, 13]) p.dot(x, -2.5, 1.2).dot(x, 2.5, 1.2);
+    }, 28);
+  },
+  // Gregory kept his fish in there.
+  penguinEmpire: (p) => {
+    p.blob([-16, 0, -8, -9, 6, -9, 14, 0, 6, 8, -8, 8], { fill: 'paper', ink: 'blue' }).shape([13, 0, 23, -8, 23, 8], { fill: 'blue', ink: 'blue' }).dot(-9, -2, 1.8, 'blue').curve([-2, -7, 2, 0, -2, 6], { ink: 'blue', width: 1.8 });
+  },
+};
+
+const gags = new Map<string, Doodle>();
+export function gagArt(id: string): Doodle {
+  let art = gags.get(id);
+  if (!art) gags.set(id, (art = doodle(GAGS[id], 'red')));
+  return art;
+}

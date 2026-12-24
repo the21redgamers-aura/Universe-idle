@@ -48,6 +48,8 @@
 | Tutorial: a lesson for every new thing, with a marker, and a How to play page | passing |
 | Dark mode (chalkboard) | passing |
 | Fixes from an independent review of Phases 1 and 2 | passing |
+| News ticker (100+ headlines) and 60 captain lines | passing |
+| Retirement scene, family wall, one gag per capital wall | passing |
 
 ## Decisions
 - **Captains cooperate (change from the plan).** The plan says each captain buys its weapon whenever one costs 25% or
@@ -74,8 +76,6 @@
 
 
 Phase 2:
-- Kept for Phase 3, as the build order says: news ticker, captain lines, wall gags, the 6 second prestige scene (now a
-  plain 1 second one), the family wall page (its data is already saved), dark mode, extra polish on the weapon drawings.
 - There is no music and so no music slider. Music comes last in the plan, and a slider that does nothing is a stub.
 - Taking the last territory opens a "The world is yours" dialog. The Telescope is Phase 5 and is not hinted at.
 - A Stick needs one recruited Rock first. Guy's own rock does not count, so the first shop shows one card, as section 14
@@ -98,6 +98,11 @@ Phase 3:
 - New rows above the weapons wait until the player stops clicking Recruit, so the button never jumps away mid-click.
 - Dialogs that open by themselves ignore clicks and keys for the first 0.9 seconds.
 
+- The news picker has its own random numbers, so reading the news can never change a run. It shows up with loot per second.
+- A captain's name and quote share one line of text, so both fit on a small phone.
+- The retirement scene takes 6 seconds the first time and 1 second later. Any press skips it. With reduced motion it is
+  one still picture.
+
 ## How it is checked in a browser
 Set `CHROME_PATH`, run `npm run build`, then:
 - `node scripts/check.mjs` uses the built game: keyboard, touch, holding, sieges, drops, saves, codes, erase, two tabs,
@@ -114,4 +119,4 @@ Set `CHROME_PATH`, run `npm run build`, then:
 - Sounds were checked for errors but nobody has listened to them yet.
 
 ## Next step
-The rest of Phase 3: news ticker and captain lines, retirement scene, family wall, wall gags. Then Phase 4 if wanted.
+Fix what the test players report, then Phase 4 (achievements first) if wanted.

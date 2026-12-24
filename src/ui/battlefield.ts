@@ -10,7 +10,7 @@ import {
   burstArt, crateArt, flagArt, gooseArt, guyArt, looksOf, poofArt, projectileArt, robotWithRockArt, spoonGuyArt,
   starArt, type GuyPose, type Looks,
 } from './art/scene.ts';
-import { wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
+import { gagArt, wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
 import { WEAPON_ART, weaponArt } from './art/weapons.ts';
 import { figureCounts, formation, ROW_STEP, type Formation, type Slot } from './formation.ts';
 import { Sprites } from './sprites.ts';
@@ -74,6 +74,9 @@ export interface MotionSettings {
 const clamp = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, value));
 const easeOut = (t: number): number => 1 - (1 - clamp(t, 0, 1)) ** 3;
 const random = (low: number, high: number): number => low + Math.random() * (high - low);
+
+/** Where the gags land on a wall, in parts of its width and height. */
+const GAG_SPOTS: [number, number][] = [[-0.38, 0.3], [0.34, 0.52], [-0.2, 0.68], [0.36, 0.16], [-0.4, 0.5], [0.08, 0.34], [0.2, 0.74]];
 
 export class Battlefield {
   readonly canvas: HTMLCanvasElement;
@@ -534,6 +537,7 @@ export class Battlefield {
     this.sprites.draw(ctx, wallArt(territory.id), x + jolt, wallY, scale, frame);
     ctx.restore();
     this.drawCracks(x + jolt, scale, share, territory.position);
+    this.drawGags(territory.id, x + jolt, scale, share, frame);
 
     if (!run.siege) {
       // Siege Camp: stickmen with spoons.
@@ -567,7 +571,7 @@ export class Battlefield {
 
   private drawCracks(x: number, scale: number, share: number, seed: number): void {
     const { ctx } = this;
-    const count = Math.floor(share * 9);
+    const count = Math.floor(share * 5);
     ctx.strokeStyle = COLORS.gray;
     ctx.lineWidth = 2.4;
     ctx.lineJoin = 'round';
@@ -583,6 +587,15 @@ export class Battlefield {
         ctx.lineTo(atX, atY);
       }
       ctx.stroke();
+    }
+  }
+
+  /** Bites, band-aids, pandas: the more broken the wall, the sillier it looks. */
+  private drawGags(id: string, x: number, scale: number, share: number, frame: number): void {
+    const count = Math.floor(share * GAG_SPOTS.length);
+    for (let i = 0; i < count; i++) {
+      const [across, up] = GAG_SPOTS[i];
+      this.sprites.draw(this.ctx, gagArt(id), x + across * WALL_WIDTH * scale, this.height * GROUND - up * WALL_HEIGHT * scale, scale * 0.95, (frame + i) % WOBBLE_FRAMES, { flip: across > 0, turn: across * 0.5 });
     }
   }
 

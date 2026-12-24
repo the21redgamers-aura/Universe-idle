@@ -135,8 +135,8 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'captainWorks', title: 'Captains at work',
-    ready: (s) => s.run.captains.some(Boolean), point: ['.captain:not([hidden])', '.switches', '.tab-army'],
-    note: () => 'Your captain now shops for you. Press the portrait to give them a break.',
+    ready: (s) => s.run.captains.some(Boolean), point: ['.switches', '.captain:not([hidden])', '.tab-army'],
+    note: () => 'Your captain now shops for you, even while you are away. This button gives them a break.',
     more: () => `Captains only spend ${share} of your loot at a time, so there is always something left for you to spend. Turn one off with the portrait, or all of them with the Captains button.`,
   },
   {

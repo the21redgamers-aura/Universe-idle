@@ -228,6 +228,34 @@ const CHECKS = {
     await wait(2200);
     is(await page.locator('.offers-box').isVisible(), 'the upgrades never came');
   }],
+  'the first retirement plays a scene that can be skipped, and hangs a portrait': [WIDE, { weapons: [120, 110, 100, 90, 70, 50], conquered: 8, loot: 1e9 }, async (page) => {
+    await tab(page, 'Legends');
+    await page.locator('#retire').click();
+    await page.getByRole('button', { name: 'Retire', exact: true }).click();
+    await wait(1500);
+    is(/walks into the sunset/.test(await page.locator('.scene-text').innerText()), 'no scene');
+    await wait(3300);
+    is(/Guy II picks up a rock/.test(await page.locator('.scene-text').innerText()), 'the kid never came');
+    await page.keyboard.press('Space');
+    await wait(150);
+    is((await page.locator('.scene').count()) === 0, 'Space does not skip the scene');
+    await tab(page, 'Legends');
+    const wall = await page.locator('.family').innerText();
+    is(/Guy II\s+Working on it/.test(wall) && /Guy\s+Took 8/.test(wall), `the family wall says: ${wall}`);
+    is((await hideThen(page)).stats.bonks === 321, 'skipping the scene bonked');
+  }],
+  'the news changes with a click and never moves the page': [WIDE, MIDDLE, async (page) => {
+    const news = page.locator('.news');
+    const seen = new Set();
+    for (let i = 0; i < 15; i++) {
+      seen.add(await page.locator('.news-text').innerText());
+      const box = await news.boundingBox();
+      is(box.y + box.height <= 769, 'the news is below the page');
+      await news.click();
+      await wait(40);
+    }
+    is(seen.size > 10, `only ${seen.size} different headlines in 15`);
+  }],
   'War Report after a break': [WIDE, () => { const s = moment(MIDDLE); s.savedAt -= 2 * 3600 * 1000; return s; }, async (page) => {
     const text = await page.locator('.dialog').innerText();
     is(/War Report/.test(text) && /away for 2h 00m/.test(text) && /Loot earned/.test(text), `odd report: ${text}`);

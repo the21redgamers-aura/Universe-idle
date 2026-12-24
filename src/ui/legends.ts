@@ -3,9 +3,10 @@ import { RULES } from '../data/rules.ts';
 import { buyPerk, canBuyPerk } from '../engine/actions.ts';
 import { canPrestige, isGoodTimeToRetire, medalMult, medalsFor, medalsToSpend } from '../engine/formulas.ts';
 import { formatPercent, formatTime, guyName } from '../engine/num.ts';
-import { levelOf, type GameState } from '../engine/state.ts';
+import { levelOf, type Ancestor, type GameState } from '../engine/state.ts';
 import { hasIcon, icon } from './art/icons.ts';
 import { toSvg } from './art/pen.ts';
+import { looksOf, portraitArt } from './art/scene.ts';
 import { withCard } from './cards.ts';
 import { openDialog } from './dialog.ts';
 import { button, el, setClass, setHidden, setOff, setText } from './dom.ts';
@@ -15,6 +16,20 @@ import { number } from './words.ts';
 /** "2.3x", or "4%" when the step is too small to see as a multiplier. */
 function stronger(state: GameState, ratio: number): string {
   return ratio < 1.1 ? formatPercent(ratio - 1) : `${number(state, ratio)}x`;
+}
+
+/** The newest ones hang on the wall, next to the Guy at work. */
+const PORTRAITS = 23;
+
+/** One stat for each portrait. Which one depends on the generation, so the wall stays varied. */
+function familyFact(state: GameState, a: Ancestor): string {
+  const facts = [
+    `Bonked ${number(state, a.bonks)} times.`,
+    `Took ${a.territories} territories.`,
+    `Won ${number(state, a.medals)} medals.`,
+    `Retired after ${formatTime(a.seconds)}.`,
+  ];
+  return facts[a.generation % facts.length];
 }
 
 export function createLegends(ui: Ui): Part {
@@ -72,7 +87,27 @@ export function createLegends(ui: Ui): Part {
   });
   const perksBox = el('div', 'perks-box', el('h2', '', 'Family perks'), purse, board);
 
-  const root = el('section', 'panel legends', el('div', 'retire-box', retire, star, retireText, retireHint), perksBox);
+  const wall = el('ol', 'family');
+  const wallBox = el('div', 'family-box', el('h2', '', 'Family wall'), wall);
+  let wallShows = '';
+  const drawWall = (state: GameState): void => {
+    const { family, prestiges, guySeed } = state.progress;
+    const key = `${prestiges}/${guySeed}/${state.settings.numberStyle}`;
+    if (key === wallShows) return;
+    wallShows = key;
+    const portrait = (generation: number, seed: number, fact: string): HTMLElement => {
+      const frame = el('span', 'frame');
+      frame.innerHTML = toSvg(portraitArt(looksOf(generation, seed), seed));
+      const item = el('li', 'portrait', frame, el('b', '', guyName(generation)), el('span', '', fact));
+      item.style.setProperty('--tilt', `${((generation * 5) % 7) - 3}deg`);
+      return item;
+    };
+    wall.replaceChildren(
+      portrait(prestiges + 1, guySeed, 'Working on it.'),
+      ...family.slice(-PORTRAITS).reverse().map((a) => portrait(a.generation, a.seed, familyFact(state, a))));
+  };
+
+  const root = el('section', 'panel legends', el('div', 'retire-box', retire, star, retireText, retireHint), perksBox, wallBox);
   root.setAttribute('aria-label', 'Legends');
 
   /** String from pin to pin. Between rows it runs around the outside and along the gap, so it never crosses the text. */
@@ -114,6 +149,8 @@ export function createLegends(ui: Ui): Part {
         ? `This run: ${run.conquered} taken. Family record: ${progress.recordTerritories}.`
         : 'Medals grow with all the loot you earn in one run.');
       setHidden(perksBox, progress.prestiges === 0);
+      setHidden(wallBox, progress.prestiges === 0);
+      if (progress.prestiges > 0) drawWall(state);
       setText(purse, `Medals earned: ${number(state, progress.medalsEarned)}. To spend: ${number(state, medalsToSpend(state))}.`);
       for (const { perk, element, state: label } of pins) {
         const has = progress.perks.includes(perk.id);

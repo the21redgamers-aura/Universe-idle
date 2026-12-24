@@ -1,13 +1,19 @@
 /** Guy himself, and the small things that fly around the battlefield. */
-import { hats, HEAD, stickman, type Pose } from './figures.ts';
+import { face, hats, HEAD, stickman, type Face, type Pose } from './figures.ts';
 import { doodle, type Doodle, type Pen } from './pen.ts';
 import { robot, weaponArt } from './weapons.ts';
 
-export type GuyPose = 'idle' | 'hit' | 'windup';
+export type GuyPose = 'idle' | 'hit' | 'windup' | 'walk' | 'stride' | 'idleEmpty' | 'bend' | 'lift';
 
-const POSES: Record<GuyPose, { pose: Pose; rock: [number, number] }> = {
+const POSES: Record<GuyPose, { pose: Pose; rock?: [number, number] }> = {
   idle: { pose: { front: [22, -56], back: [-15, -42], feet: [-12, 12], face: 'calm' }, rock: [25, -63] },
   windup: { pose: { front: [-12, -112], back: [16, -58], feet: [-16, 12], lean: -5, face: 'happy' }, rock: [-13, -121] },
+  // Without a rock, for the retirement scene.
+  walk: { pose: { front: [20, -50], back: [-20, -48], feet: [-20, 18], lean: 5, face: 'happy' } },
+  stride: { pose: { front: [10, -42], back: [-10, -42], feet: [-5, 6], lean: 4, face: 'happy' } },
+  idleEmpty: { pose: { front: [18, -44], back: [-15, -42], feet: [-12, 12], face: 'calm' } },
+  bend: { pose: { front: [36, -14], back: [22, -20], feet: [-16, 10], lean: 22, face: 'calm' } },
+  lift: { pose: { front: [14, -122], back: [-8, -120], feet: [-14, 14], lean: 2, face: 'happy' }, rock: [4, -132] },
   hit: { pose: { front: [40, -38], back: [-24, -62], feet: [-20, 16], lean: 13, face: 'angry' }, rock: [48, -34] },
 };
 
@@ -35,6 +41,11 @@ export function looksOf(generation: number, seed: number): Looks {
   return { hair: Math.abs(seed) % HAIR.length, hat: Math.abs(Math.floor(seed / 97)) % HATS.length };
 }
 
+function theRock(p: Pen): void {
+  p.shape([-14, 4, -11, -9, -1, -14, 10, -10, 15, 1, 8, 11, -7, 12]);
+  p.line([-1, -14, 1, -5, 15, 1], { width: 2 }).line([1, -5, -6, 5, -7, 12], { width: 2 });
+}
+
 const guys = new Map<string, Doodle>();
 export function guyArt(looks: Looks, pose: GuyPose): Doodle {
   const key = `${looks.hair}/${looks.hat}/${pose}`;
@@ -45,10 +56,7 @@ export function guyArt(looks: Looks, pose: GuyPose): Doodle {
       stickman(p, body, {
         hat: () => p.at(HEAD.x + (body.lean ?? 3), HEAD.y, () => { HAIR[looks.hair](p); HATS[looks.hat](p); }),
       });
-      p.at(rock[0], rock[1], () => {
-        p.shape([-14, 4, -11, -9, -1, -14, 10, -10, 15, 1, 8, 11, -7, 12]);
-        p.line([-1, -14, 1, -5, 15, 1], { width: 2 }).line([1, -5, -6, 5, -7, 12], { width: 2 });
-      }, 0, 0.9);
+      if (rock) p.at(rock[0], rock[1], () => theRock(p), 0, 0.9);
     });
     guys.set(key, art);
   }
@@ -58,6 +66,20 @@ export function guyArt(looks: Looks, pose: GuyPose): Doodle {
 function once(make: () => Doodle): () => Doodle {
   let art: Doodle | undefined;
   return () => (art ??= make());
+}
+
+export const rockArt = once(() => doodle(theRock));
+
+/** Head and shoulders, for the family wall. */
+export function portraitArt(looks: Looks, seed: number): Doodle {
+  const moods: Face[] = ['calm', 'happy', 'angry', 'sleepy', 'worried'];
+  return doodle((p) => {
+    p.curve([-27, 40, -24, 24, -8, 19, 0, 17, 8, 19, 24, 24, 27, 40]);
+    p.circle(0, 0, HEAD.r);
+    face(p, moods[Math.abs(Math.floor(seed / 13)) % moods.length], 1, 1);
+    HAIR[looks.hair](p);
+    HATS[looks.hat](p);
+  });
 }
 
 const crate = (p: Pen): void => {
