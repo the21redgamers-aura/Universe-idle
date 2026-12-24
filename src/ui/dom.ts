@@ -16,12 +16,6 @@ export function button(className: string, onClick: () => void, ...children: (Nod
   return element;
 }
 
-export function fromHtml(html: string): HTMLElement {
-  const holder = document.createElement('div');
-  holder.innerHTML = html;
-  return holder.firstElementChild as HTMLElement;
-}
-
 export function setText(element: Element, text: string): void {
   if (element.textContent !== text) element.textContent = text;
 }

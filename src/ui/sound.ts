@@ -6,6 +6,8 @@ export type SoundName =
 /** Shortest time between two of the same sound, so nothing turns into a buzz. */
 const GAP_MS: Partial<Record<SoundName, number>> = { bonk: 45, weak: 45, buy: 60, paper: 200, fanfare: 600 };
 
+const LOUDEST = 1.4;
+
 export class Sound {
   private context: AudioContext | null = null;
   private out: GainNode | null = null;
@@ -26,7 +28,7 @@ export class Sound {
   set(on: boolean, volume: number): void {
     this.on = on;
     this.volume = volume;
-    if (this.out) this.out.gain.value = on ? volume * 0.6 : 0;
+    if (this.out) this.out.gain.value = on ? volume * LOUDEST : 0;
   }
 
   private start(): void {
@@ -115,11 +117,11 @@ export class Sound {
           .forEach(([pitch, at, length]) => this.kazoo(pitch, at, length));
         break;
       case 'goose':
-        this.tone('sawtooth', 330 * shift, 220 * shift, 0, 0.16, 0.22);
-        this.tone('square', 350 * shift, 240 * shift, 0.02, 0.13, 0.12);
+        this.tone('sawtooth', 330 * shift, 220 * shift, 0, 0.16, 0.45);
+        this.tone('square', 350 * shift, 240 * shift, 0.02, 0.13, 0.25);
         break;
       case 'drop':
-        this.tone('sine', 880, 440, 0, 0.5, 0.16);
+        this.tone('sine', 880, 440, 0, 0.5, 0.32);
         break;
       case 'claim':
         [659, 784, 988, 1319].forEach((pitch, i) => this.tone('triangle', pitch, pitch, i * 0.06, 0.16, 0.22));

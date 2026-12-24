@@ -45,8 +45,9 @@ function place(): void {
   const at = anchor.getBoundingClientRect();
   const size = card.getBoundingClientRect();
   const gap = 10;
-  // Beside the thing if there is room, otherwise under or over it. Never on top of it.
-  let x = at.left - size.width - gap;
+  // Next to the whole panel if there is room, so it hides none of the other buttons. Otherwise under or over the thing.
+  const panel = anchor.closest('.panel')?.getBoundingClientRect();
+  let x = (panel?.left ?? at.left) - size.width - gap;
   let y = at.top;
   if (x < 6) {
     x = at.left;
