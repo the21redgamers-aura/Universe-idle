@@ -424,6 +424,8 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .offer.ready { background: var(--yellow); border-color: var(--gray); }
 .offer.ready .offer-art { opacity: 1; }
 .offer.gone { visibility: hidden; }
+/* Weapons that are close to an upgrade: nothing for sale yet, so a dashed edge. */
+.goal-chip { border-style: dashed; }
 .offer-art { display: block; height: 52px; }
 .offer-art svg { width: 100%; height: 100%; }
 .offer-badge { position: absolute; right: -2px; top: -3px; padding: 0 5px; background: var(--blue); color: var(--paper); border-radius: 9px 7px 9px 6px; font-size: 15px; line-height: 1.2; }
@@ -566,6 +568,15 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .land.open { cursor: pointer; }
 .land.open .land-shape { stroke: var(--red); stroke-width: 4; stroke-dasharray: 9 7; }
 .land-hit { fill: transparent; }
+/* The last Guy, a round picture next to the place where he was by now. */
+.rival-place { transition: transform 1.2s ease-in-out; }
+.rival-place[hidden] { display: none; }
+.rival { display: block; position: relative; width: 100px; height: 100px; margin: 12px; padding: 6px; background: var(--sheet); border: 5px solid var(--gray); border-radius: 50%; cursor: help; }
+.rival-face svg, .rival-face img { display: block; width: 100%; height: 100%; }
+.rival.ready { background: var(--yellow); border-color: var(--blue); cursor: pointer; animation: rival-hop 1.4s ease-in-out infinite; }
+@keyframes rival-hop { 0%, 55%, 100% { translate: 0 0; } 70% { translate: 0 -9px; } 85% { translate: 0 0; } }
+.still .rival.ready { animation: none; }
+.still .rival-place { transition: none; }
 .land-shape { fill: var(--paper); stroke: var(--gray); stroke-width: 3; stroke-linejoin: round; }
 .land.capital .land-shape { stroke-width: 5; }
 .land-scribble { fill: url(#scribble); display: none; }

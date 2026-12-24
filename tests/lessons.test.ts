@@ -55,6 +55,7 @@ function everything(level = 'earth'): GameState {
   state.progress.prestiges = RULES.prestige.trainingFrom;
   state.progress.perks = levelOf(state).perks.filter((perk) => perk.effect.quartermaster).map((perk) => perk.id);
   state.progress.build = 0;
+  state.progress.trail = [5];
   state.run.siege = { damage: 0, left: 10, total: 30, bonks: 0 };
   state.run.drop = { prize: 'crate', goose: false, clicks: 0, left: 5, age: 1 };
   state.run.captains[0] = true;

@@ -4,6 +4,7 @@
  *  - Every save gets its own new key. Older good ones are only removed after the new one is written.
  *  - The last few good saves are kept, plus one from the last prestige, plus one from before anything risky.
  */
+import { cleanMarks, isTime } from './marks.ts';
 import { CHALLENGES } from '../data/challenges.ts';
 import { checkOrder } from './specialties.ts';
 import { LETTERS, LETTER_TEXTS } from '../data/letters.ts';
@@ -280,6 +281,12 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
     run.rebelsLeft = Math.min(rebellions.lastsSeconds, run.rebelsLeft);
     run.crushLeft = Math.min(rebellions.crushSeconds, run.crushLeft);
   }
+  run.marks = run.marks.filter(isTime);
+  run.fives = Number.isInteger(run.fives) ? Math.max(0, run.fives) : 0;
+  // A family from before the race still has somebody to race.
+  const last = progress.family.at(-1);
+  if (last && !source.progress.trail) progress.trail = cleanMarks([], last.territories, last.seconds);
+  progress.trail = progress.trail.filter(isTime);
   const known = LEVELS[levelId].roads?.choices.map(({ id }) => id) ?? [];
   run.roads = Array.isArray(run.roads) ? run.roads.filter((id) => known.includes(id)).slice(0, 2) : [];
   if (!run.roads.includes(run.road)) run.road = '';

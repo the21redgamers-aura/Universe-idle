@@ -11,6 +11,7 @@ import {
   lootPerSec, might, moveReady, nextMilestone, offers, ruleOf, runWithOffer, siegeSeconds, trainingToBuy, unitGains, weaponCost, weaponCostMult, weaponUnlocked,
 } from '../src/engine/formulas.ts';
 import { answerLetter } from '../src/engine/letters.ts';
+import { highFive } from '../src/engine/race.ts';
 import { buyPiece, fireBuild } from '../src/engine/builds.ts';
 import { buildMachine, buyPart } from '../src/engine/garage.ts';
 import { raidCatch, startRaid } from '../src/engine/raids.ts';
@@ -247,6 +248,7 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
       buildMachine(state);
       if (now % 1 < STEP) buyPiece(state, emit);
       fireBuild(state, emit);
+      highFive(state, emit);
       if (now % 10 < STEP) for (const slot of ['tool', 'engine', 'body'] as const) buyPart(state, state.garage[slot]);
       if (now % 10 < STEP) buyPart(state, state.garage.gadget || 'dish');
       if (now % 30 < STEP) for (const id of state.stickers) {

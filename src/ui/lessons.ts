@@ -18,6 +18,8 @@ import { RAID } from '../data/raids.ts';
 import { raidPossible } from '../engine/raids.ts';
 import { RULES } from '../data/rules.ts';
 import { BUILD } from '../data/builds.ts';
+import { RACE } from '../data/race.ts';
+import { raceOn } from '../engine/race.ts';
 import { buildOf, buildOpen } from '../engine/builds.ts';
 import type { SpecialKind } from '../data/types.ts';
 import { atCapital, canPrestige, captainMult, conquestOrder, enemyHand, handOf, landingGift, moveUnlocked, offers, perkTotals, pockets, stanceOf, teamUpPercent } from '../engine/formulas.ts';
@@ -345,6 +347,12 @@ export const LESSONS: Lesson[] = [
     ready: buildOpen, used: (s) => s.progress.build > 0, point: ['.build-card'],
     note: (s) => `Somebody found old plans: ${buildOf(s)!.name}! Build it piece by piece. It stays yours when Guy retires.`,
     more: (s) => `A giant machine for this level. Each piece costs loot once and makes places and walls take ${formatPercent(BUILD.damage)} more damage, forever. With all ${buildOf(s)!.pieces.length} pieces it gets a button of its own: once in every siege it breaks ${formatPercent(BUILD.wallShare)} of the wall.`,
+  },
+  {
+    id: 'race', title: 'Race the last Guy',
+    ready: raceOn, used: (s) => s.run.fives > 0, point: ['.rival'],
+    note: () => 'Look who is on the map! The last Guy stands where he was at this moment of his own run. Can you beat him?',
+    more: () => `The Guy who retired last stands on the map where he was at this time of his run. Every ${RACE.every} places you are ahead of him, he gives you a high five: press him for ${formatTime(RACE.loot)} of income. He is never in your way, and nothing happens if he is faster.`,
   },
   {
     id: 'showdown', title: 'The Showdown',

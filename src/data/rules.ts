@@ -38,6 +38,8 @@ export const RULES = {
 
   /** The shop marks the best deal once there are this many weapons to choose from. */
   bestDealFrom: 3,
+  /** With no upgrade for sale, the shop shows this many weapons that are close to one. */
+  goalsShown: 6,
 
   teamUpNeedsOwned: 10,
   /** Bonk and army upgrades show up once a run has earned this share of their cost. */

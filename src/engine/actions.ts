@@ -1,4 +1,5 @@
 /** Everything a player (or a captain) can do. Each action returns false or 0 if it was not possible. */
+import { cleanMarks } from './marks.ts';
 import { STICKER } from '../data/stickers.ts';
 import { stuckOn } from './stickers.ts';
 import { GARAGE } from '../data/garage.ts';
@@ -101,6 +102,7 @@ export function capture(state: GameState, how: 'army' | 'siege' | 'nuke', emit: 
   const position = run.conquered;
   const capital = atCapital(state);
   run.conquered += 1;
+  run.marks.push(Math.round(run.time));
   stats.territoriesEver += 1;
   if (capital) progress.firstCapitalDone = true;
   addScrap(state, capital ? GARAGE.scrap.capital : GARAGE.scrap.place);
@@ -671,6 +673,7 @@ export function applyStartPerks(state: GameState): void {
     });
   }
   if (run.conquered < perks.startTerritories) {
+    while (run.marks.length < perks.startTerritories) run.marks.push(Math.round(run.time));
     run.conquered = perks.startTerritories;
     arriveAtTarget(state);
   }
@@ -760,6 +763,7 @@ export function prestige(state: GameState, start: string, rng: Rng): number {
     seconds: run.time,
     bonks: stats.runBonks,
   });
+  progress.trail = cleanMarks(run.marks, run.conquered, run.time);
   progress.medalsEarned += medals;
   progress.prestiges += 1;
   progress.recordTerritories = Math.max(progress.recordTerritories, run.conquered);

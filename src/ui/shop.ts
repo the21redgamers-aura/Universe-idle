@@ -5,8 +5,8 @@ import { BUILD } from '../data/builds.ts';
 import { buildDone, buildOf, buildOpen, buyPiece, pieceCost } from '../engine/builds.ts';
 import { buildArt } from './art/builds.ts';
 import {
-  buyCount, captainMult, globalMult, mightGain, bestDeal, might, nextMilestone, offers, ruleOf, perkTotals, weaponCost, weaponMight, weaponUnlocked,
-  type BuyMode, type Offer,
+  buyCount, captainMult, goals, globalMult, mightGain, bestDeal, might, nextMilestone, offers, ruleOf, perkTotals, weaponCost, weaponMight, weaponUnlocked,
+  type BuyMode, type Goal, type Offer,
 } from '../engine/formulas.ts';
 import { formatPercent } from '../engine/num.ts';
 import { buyerName, levelOf } from '../engine/state.ts';
@@ -364,6 +364,87 @@ class Silhouette {
   }
 }
 
+/** While no upgrade is for sale: the weapons that are close to one. A press recruits exactly what is missing. */
+class GoalRow {
+  readonly root = el('div', 'offers goals');
+  private readonly chips: { root: HTMLButtonElement; art: HTMLElement; badge: HTMLElement; price: HTMLElement; goal: Goal | null }[] = [];
+  private pointing = false;
+  private shownAt = 0;
+  private readonly ui: Ui;
+
+  constructor(ui: Ui) {
+    this.ui = ui;
+    this.root.hidden = true;
+    this.root.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse') this.pointing = true;
+    });
+    this.root.addEventListener('pointerleave', () => (this.pointing = false));
+    for (let i = 0; i < RULES.goalsShown; i++) this.chips.push(this.makeChip());
+    this.root.append(...this.chips.map((chip) => chip.root));
+  }
+
+  private makeChip(): (typeof this.chips)[number] {
+    const { ui } = this;
+    const buy = (): void => {
+      // It just took the place of the upgrades, so this click was meant for one of those.
+      if (!chip.goal || performance.now() - this.shownAt < GUARD_MS) return;
+      if (buyWeaponMode(ui.game.state, chip.goal.index, 'next', ui.game.emit)) ui.refresh();
+    };
+    let byFinger = false;
+    const root = button('offer goal-chip', () => {
+      if (!byFinger) buy();
+    });
+    root.addEventListener('pointerdown', (event) => (byFinger = event.pointerType !== 'mouse'));
+    root.addEventListener('keydown', () => (byFinger = false));
+    const chip = { root, art: el('span', 'offer-art'), badge: el('span', 'offer-badge'), price: el('span', 'offer-price'), goal: null as Goal | null };
+    root.append(chip.art, chip.badge, chip.price);
+    withCard(root, () => {
+      if (!chip.goal) return null;
+      const { state } = ui.game;
+      const { index, missing, cost: price } = chip.goal;
+      const { name } = levelOf(state).weapons[index];
+      return {
+        title: `${name}: ${missing} to go`,
+        lines: [`Recruit ${missing} more, and something new is for sale.`, priceLine(state, price)],
+        action: { label: `Recruit ${missing}`, ready: state.run.loot >= price, run: buy },
+      };
+    });
+    return chip;
+  }
+
+  update(show: boolean): void {
+    const { state } = this.ui.game;
+    if (show === this.root.hidden) {
+      this.root.hidden = !show;
+      this.shownAt = performance.now();
+      if (!show) this.pointing = false;
+    }
+    if (!show) return;
+    const now = goals(state);
+    // Under the pointer every chip keeps its weapon for as long as that weapon has something to reach.
+    const kept = this.pointing ? this.chips.map(({ goal }) => now.find(({ index }) => index === goal?.index) ?? null) : [];
+    this.chips.forEach((chip, i) => {
+      const goal = this.pointing ? kept[i] : now[i] ?? null;
+      setClass(chip.root, 'gone', !goal);
+      if (!goal) {
+        chip.goal = null;
+        return;
+      }
+      if (goal.index !== chip.goal?.index || chip.root.dataset.level !== state.levelId + state.settings.look) {
+        chip.root.dataset.level = state.levelId + state.settings.look;
+        setHtml(chip.art, toPicture(weaponArt(state.levelId, goal.index, 'item')));
+      }
+      chip.goal = goal;
+      setText(chip.badge, `+${goal.missing}`);
+      setText(chip.price, cost(state, goal.cost));
+      chip.root.setAttribute('aria-label', `Recruit ${goal.missing} of ${levelOf(state).weapons[goal.index].name}`);
+      const ready = goal.cost <= state.run.loot;
+      setClass(chip.root, 'ready', ready);
+      setOff(chip.root, !ready);
+    });
+  }
+}
+
 /**
  * The upgrade row, cheapest first. While you point at it, new ones join at the end and a bought one leaves a gap
  * for a blink before the rest slide over. Clicks right after such a move do nothing, so you never buy by accident.
@@ -371,6 +452,7 @@ class Silhouette {
 class OfferRow {
   readonly root: HTMLElement;
   private readonly row = el('div', 'offers');
+  private readonly goals: GoalRow;
   private readonly heading = el('span', 'offers-title');
   private readonly more: HTMLButtonElement;
   private readonly all: HTMLButtonElement;
@@ -398,7 +480,8 @@ class OfferRow {
       const payable = offers(state).filter((offer) => offer.cost <= state.run.loot).length;
       return { title: 'Buy all', lines: [`Buys every upgrade and captain you can pay for, the cheapest first. Right now ${payable === 1 ? 'one is' : `${payable} are`} yellow.`, 'The U key works too.'] };
     }, false);
-    this.root = el('div', 'offers-box', el('div', 'offers-head', this.heading, this.all, this.more), this.row);
+    this.goals = new GoalRow(ui);
+    this.root = el('div', 'offers-box', el('div', 'offers-head', this.heading, this.all, this.more), this.row, this.goals.root);
     this.row.addEventListener('pointerenter', (event) => {
       if (event.pointerType === 'mouse') this.pointing = true;
     });
@@ -514,7 +597,12 @@ class OfferRow {
         setText(chip.price, cost(state, offer.cost));
       }
     });
-    setText(this.heading, current.length > 0 ? `Upgrades (${current.length})` : 'Upgrades: none right now. Recruit more!');
+    // A bought one may still be leaving its gap, so the row goes by what is on it.
+    const empty = this.order.length === 0;
+    setHidden(this.row, empty);
+    if (empty) this.pointing = false;
+    this.goals.update(empty && goals(state).length > 0);
+    setText(this.heading, current.length > 0 ? `Upgrades (${current.length})` : goals(state).length > 0 ? 'No upgrades right now. These are close:' : 'You have every upgrade there is!');
     // It keeps its space while there is little to buy, so nothing jumps.
     setClass(this.all, 'asleep', current.filter((offer) => offer.cost <= state.run.loot).length < 2);
     // Only offer to unfold the row when something is hidden.

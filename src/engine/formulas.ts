@@ -349,6 +349,24 @@ export function buyCount(state: GameState, i: number, mode: BuyMode): number {
   return mode;
 }
 
+export interface Goal {
+  index: number;
+  /** How many to recruit, and what they cost together. */
+  missing: number;
+  cost: number;
+}
+
+/** The weapons whose next upgrade or captain is the cheapest to reach, cheapest first. */
+export function goals(state: GameState): Goal[] {
+  const mult = weaponCostMult(state);
+  return state.run.owned
+    .map((owned, index) => ({ index, missing: (nextMilestone(state, index) ?? owned) - owned }))
+    .filter(({ index, missing }) => missing > 0 && weaponUnlocked(state, index))
+    .map(({ index, missing }) => ({ index, missing, cost: weaponCost(state, index, missing, mult) }))
+    .sort((a, b) => a.cost - b.cost)
+    .slice(0, RULES.goalsShown);
+}
+
 /** A weapon can be bought once you have recruited one of the weapon before it. Guy's own rock does not count. */
 export function weaponUnlocked(state: GameState, i: number): boolean {
   const { owned } = state.run;

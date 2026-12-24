@@ -4,6 +4,7 @@ import './ui/looks.css';
 import { DARES } from './data/dares.ts';
 import { RULES } from './data/rules.ts';
 import { raidCatch } from './engine/raids.ts';
+import { RACE } from './data/race.ts';
 import { bonk, buyAllOffers, buyWeaponMode, claimDrop, returnLunch, hitChance, hitSaucer, ruleNotebook, endChallenge, startChallenge, wantsToRetire } from './engine/actions.ts';
 import { PENS } from './data/pens.ts';
 import type { Ending } from './data/types.ts';
@@ -454,6 +455,10 @@ game.onEvent((event) => {
       ui.say(buildDone(state) ? def.done : `${def.pieces[event.piece].name}: done! Everything takes ${formatPercent(BUILD.damage * state.progress.build)} more damage here.`);
       break;
     }
+    case 'highFive':
+      sound.play('claim');
+      ui.say(`High five! ${number(state, event.loot)} loot. "${RACE.lines[(state.run.fives - 1) % RACE.lines.length]}"`);
+      break;
     case 'fired':
       sound.play('siege');
       setTimeout(() => sound.play('poof'), BUILD.flight * 1000);

@@ -146,3 +146,6 @@
 .look-blocks .world { shape-rendering: crispEdges; }
 /* The words of the retirement film lie on a whole sky. */
 :is(.look-blocks, .look-poly, .look-real) .scene:not(.reveal) .scene-text { left: 50%; right: auto; translate: -50%; width: max-content; max-width: 90%; padding: 6px 22px; background: var(--sheet); border-radius: var(--wonky); text-shadow: none; }
+/* His picture is painted, so it needs something light behind it, also in space. */
+:is(.look-blocks, .look-poly, .look-real) .rival { background: #efe7d6; border-color: #8d8576; }
+:is(.look-blocks, .look-poly, .look-real) .rival.ready { background: #ffd75e; border-color: #2a2230; }

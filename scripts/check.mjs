@@ -1005,6 +1005,47 @@ const CHECKS = {
     await page.waitForTimeout(400);
     is(await ready() === 0, `${await ready()} upgrades left`);
   }],
+  'no upgrades left: the shop shows what is close, and a press recruits what is missing': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.settings.tutorial = false;
+    s.settings.newsSeen = 99;
+    s.settings.captainsOn = false;
+    s.run.loot = 1e13;
+    return s;
+  }, async (page) => {
+    await page.keyboard.press('u');
+    const goal = page.locator('.goal-chip:visible').first();
+    await goal.waitFor();
+    is(await page.locator('.goal-chip:visible').count() > 3, 'too few');
+    const label = await goal.getAttribute('aria-label');
+    const [, missing, name] = /^Recruit (\d+) of (.+)$/.exec(label);
+    const owned = async () => parseInt(await page.locator('.weapon', { has: page.getByText(name, { exact: true }) }).locator('.owned').innerText(), 10);
+    const before = await owned();
+    await page.waitForTimeout(300);
+    await goal.click();
+    is(await owned() === before + Number(missing), `${label}: ${before} and then ${await owned()}`);
+    await page.locator('.offer:not(.goal-chip):visible').first().waitFor();
+    is(await page.locator('.goal-chip:visible').count() === 0, 'both rows at once');
+  }],
+  'the race: the last Guy stands on the map, and gives a high five to whoever is ahead': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.settings.tutorial = false;
+    s.settings.newsSeen = 99;
+    s.run.time = 330;
+    s.progress.prestiges = 1;
+    s.progress.family = [{ generation: 1, seed: 12345, medals: 5, territories: 7, seconds: 1500, bonks: 3 }];
+    s.progress.trail = [30, 100, 300, 600, 900, 1200, 1500];
+    return s;
+  }, async (page) => {
+    const rival = page.locator('.rival');
+    await rival.hover({ force: true });
+    await page.getByText('He wants to give you a high five.').waitFor();
+    await rival.click({ force: true });
+    await page.getByText('High five!', { exact: false }).first().waitFor();
+    const { fives } = (await hideThen(page)).run;
+    is(fives === 1, `${fives} high fives`);
+    is(!(await rival.evaluate((node) => node.classList.contains('ready'))), 'he wants another one');
+  }],
   'the giant machine: hidden at first, built piece by piece, and fired once in a siege': [WIDE, () => {
     const s = MOMENTS.spaceLate.state();
     s.settings.tutorial = false;

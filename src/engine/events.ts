@@ -9,6 +9,8 @@ export type GameEvent =
   | { type: 'strike'; does: 'hit' | 'loot' | 'moves' | 'bonk'; amount: number; big: boolean }
   | { type: 'built'; piece: number }
   | { type: 'fired' }
+  /** The last Guy on this level gives you one. */
+  | { type: 'highFive'; loot: number }
   | { type: 'bought'; weapon: number; count: number; by: 'player' | 'captain' }
   | { type: 'upgraded'; id: string; by: 'player' | 'quartermaster' }
   | { type: 'dropAppeared'; goose: boolean }

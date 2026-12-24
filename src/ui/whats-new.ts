@@ -19,6 +19,7 @@ const ART: Record<NewsDef['id'], (state: GameState) => Doodle> = {
   stickers: () => stickerArt('star'),
   showdown: (s) => lookOf(s.levelId).boss(),
   builds: (s) => buildArt(s.levelId, 5),
+  race: () => portraitArt({ hair: 1, hat: 1 }, 13),
   souvenirs: () => icon('snowGlobe'),
   garage: (s) => wholeMachine(s.garage),
   letters: () => icon('letter'),

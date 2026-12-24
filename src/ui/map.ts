@@ -1,6 +1,6 @@
 /** The map, drawn by a kid from memory: one per level. Taken land gets scribbled in, the current target wiggles. */
 import { conquestOrder, currentTarget, secondsToCapture, startOf, type Territory } from '../engine/formulas.ts';
-import { formatPercent, formatTime } from '../engine/num.ts';
+import { formatPercent, formatTime, guyName } from '../engine/num.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { lookOf, type MapArt } from './art/looks.ts';
 import { doodle, type Pen } from './art/pen.ts';
@@ -12,8 +12,11 @@ import { lookNow, toPicture } from './sprites.ts';
 import { SPECIALTY_BONUS } from '../data/specialties.ts';
 import type { SouvenirEffect } from '../data/types.ts';
 import { attackNext, choices, specialtyOf } from '../engine/specialties.ts';
+import { fiveLoot, fiveReady, highFive, lead, nextFive, raceOn, rivalAt } from '../engine/race.ts';
+import { RACE } from '../data/race.ts';
+import { looksOf, portraitArt } from './art/scene.ts';
 import type { Part, Ui } from './ui.ts';
-import { lostWorld, number, ofAll, specialtyLine } from './words.ts';
+import { lostWorld, number, ofAll, places, specialtyLine } from './words.ts';
 
 /** Without an end, the map starts over after every last page. */
 const pagesNow = (state: GameState): Territory[] => conquestOrder(state).slice(-levelOf(state).numbers.territoryHealth.length);
@@ -36,11 +39,63 @@ function worldSvg({ title, backdrop, orbits, lands, details, flags }: MapArt): s
   return `<svg viewBox="0 0 ${width} ${height}" class="world" role="group" aria-label="${title}. Use the arrow keys to look around.">
     <defs><pattern id="scribble" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">
       <path d="M0 3.5q3-2 5.5 0t5.5 0M0 9q3-1.6 5.5 0t5.5 0" class="scribble-line"/></pattern></defs>
-    ${orbits ? `<path class="orbit" d="${pathOf(orbits)}"/>` : ''}${coasts}${shapes}</svg>`;
+    ${orbits ? `<path class="orbit" d="${pathOf(orbits)}"/>` : ''}${coasts}<g>${shapes}</g></svg>`;
 }
 
 const SPECIAL_ICONS: Record<SouvenirEffect, IconName> = { loot: 'magnet', fight: 'boots', bonk: 'snowGlobe', raid: 'lunchbox', drops: 'postcardStamp', chance: 'binoculars', moves: 'whistle', refill: 'keychain' };
 const SPECIAL_WORDS: Record<SouvenirEffect, string> = { loot: 'loot', fight: 'army', bonk: 'bonks', raid: 'raids', drops: 'drops', chance: 'open spots', moves: 'Moves', refill: 'pantry' };
+
+/** The last Guy, where he was by now in his own run. */
+function createRival(ui: Ui, svg: SVGSVGElement, flags: MapArt['flags']): () => void {
+  const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  const frame = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
+  for (const [name, value] of [['x', '-122'], ['y', '-80'], ['width', '124'], ['height', '124']]) frame.setAttribute(name, value);
+  const face = el('span', 'rival-face');
+  const five = (): void => {
+    if (highFive(ui.game.state, ui.game.emit)) ui.refresh();
+  };
+  const element = button('rival', five, face);
+  frame.append(element);
+  group.append(frame);
+  group.setAttribute('class', 'rival-place');
+  svg.append(group);
+  withCard(element, () => {
+    const { state } = ui.game;
+    const last = state.progress.family.at(-1);
+    if (!last) return null;
+    const ahead = lead(state);
+    const lines: readonly string[] = ahead < 0 ? RACE.ahead : RACE.lines;
+    return {
+      title: `${guyName(last.generation)}, retired`,
+      lines: [
+        `<i>"${lines[state.run.fives % lines.length]}"</i>`,
+        `This is where he was after ${formatTime(state.run.time)}. ${ahead > 0 ? `You are <b>${places(state, ahead)}</b> ahead of him.` : ahead < 0 ? `He is <b>${places(state, -ahead)}</b> ahead of you.` : 'You are side by side.'}`,
+        fiveReady(state)
+          ? `<b>He wants to give you a high five.</b> It comes with ${number(state, fiveLoot(state))} loot.`
+          : `When you are ${places(state, nextFive(state))} ahead, he gives you a high five with ${formatTime(RACE.loot)} of income in it.`,
+      ],
+      action: fiveReady(state) ? { label: 'High five!', ready: true, run: five } : undefined,
+    };
+  });
+  let shown = '';
+  return () => {
+    const { state } = ui.game;
+    const on = raceOn(state);
+    group.toggleAttribute('hidden', !on);
+    const last = state.progress.family.at(-1);
+    if (!on || !last) return;
+    const order = conquestOrder(state);
+    const [x, y] = flags[order[Math.min(rivalAt(state), order.length - 1)].id];
+    group.style.transform = `translate(${Math.max(124, x)}px, ${Math.max(84, y)}px)`;
+    const ready = fiveReady(state);
+    setClass(element, 'ready', ready);
+    element.setAttribute('aria-label', `${guyName(last.generation)}, retired${ready ? '. Give a high five' : ''}`);
+    const key = `${last.seed}/${last.generation}/${lookNow()}`;
+    if (key === shown) return;
+    shown = key;
+    face.innerHTML = toPicture(portraitArt(looksOf(last.generation, last.seed), last.seed));
+  };
+}
 
 export function createMap(ui: Ui): Part {
   const title = el('div', 'map-title');
@@ -102,6 +157,7 @@ export function createMap(ui: Ui): Part {
     lands.get(order[(at + step + order.length) % order.length].id)?.focus();
   });
 
+  const drawRival = createRival(ui, world.querySelector('svg')!, lookOf(ui.game.state.levelId).map.flags);
   let nextFor = '';
   /** The places you can choose from, as buttons. */
   function drawChoices(box: HTMLElement, open: Territory[], now: string): void {
@@ -135,6 +191,7 @@ export function createMap(ui: Ui): Part {
       // Pointless with one left.
       setHidden(next, open.length < 2);
       drawChoices(next, open, target?.id ?? '');
+      drawRival();
 
       const known = drawnFor !== '';
       root.style.setProperty('--flag', `var(--cloth-${state.settings.cloth})`);

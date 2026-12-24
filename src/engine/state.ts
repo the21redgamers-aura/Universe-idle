@@ -127,6 +127,9 @@ export interface RunState {
   /** Seconds until the pantry can be raided again, and seconds left of the raid that is going on. */
   raidIn: number;
   raidLeft: number;
+  /** When each place of this run was taken, in seconds, and the high fives given by the last Guy. */
+  marks: number[];
+  fives: number;
   /** The challenge this run is, or '' for a normal one. */
   challenge: string;
 }
@@ -173,6 +176,8 @@ export interface Progress {
   build: number;
   recordTerritories: number;
   family: Ancestor[];
+  /** The marks of the last Guy who retired here. */
+  trail: number[];
   /** Looks of the current Guy. */
   guySeed: number;
   /** One-time upgrades ever bought, so their jokes can be reread. */
@@ -392,6 +397,8 @@ export function newRun(level: LevelDef, start: string): RunState {
     raidLeft: 0,
     roads: [],
     road: '',
+    marks: [],
+    fives: 0,
     challenge: '',
   };
 }
@@ -448,6 +455,7 @@ export function newProgress(level: LevelDef, guySeed: number): Progress {
     build: 0,
     recordTerritories: 0,
     family: [],
+    trail: [],
     guySeed,
     collection: [],
     cardsRead: Array(level.weapons.length).fill(false),

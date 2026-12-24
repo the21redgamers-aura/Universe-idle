@@ -1,4 +1,5 @@
 import { specialtyMult } from '../src/engine/specialties.ts';
+import { goals } from '../src/engine/formulas.ts';
 import { describe, expect, it } from 'vitest';
 import {
   autoBuy, bonk, buyAllOffers, buyOffer, buyPerk, buyWeapon, capture, claimDrop, crateLoot, gainLoot, hitChance, nuke, prestige, spawnDrop, startSiege,
@@ -618,5 +619,23 @@ describe('unlocks', () => {
     run(s, 5);
     expect(s.progress.unlocked.world).toBe(true);
     expect(s.run.conquered).toBe(25);
+  });
+});
+
+describe('what is close to an upgrade', () => {
+  it('names the missing ones and their price, cheapest first', () => {
+    const state = newGame(1);
+    state.run.owned[0] = 7;
+    state.run.owned[1] = 24;
+    const list = goals(state);
+    expect(list.find((goal) => goal.index === 0)).toMatchObject({ missing: 3 });
+    expect(list.find((goal) => goal.index === 1)).toMatchObject({ missing: 1 });
+    expect(list.map((goal) => goal.cost)).toEqual(list.map((goal) => goal.cost).sort((a, b) => a - b));
+    expect(list.length).toBeLessThanOrEqual(RULES.goalsShown);
+  });
+  it('is empty when every weapon has everything', () => {
+    const state = newGame(1);
+    state.run.owned = state.run.owned.map(() => 1000);
+    expect(goals(state)).toEqual([]);
   });
 });
