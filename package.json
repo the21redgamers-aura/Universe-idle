@@ -12,6 +12,7 @@
     "test": "vitest run",
     "sim": "node sim/run.ts",
     "build": "npm run typecheck && vite build",
+    "release": "npm run build && node -e \"fs.copyFileSync('dist/index.html', 'PLAY-ME.html')\"",
     "preview": "vite preview --port 4173 --strictPort"
   },
   "devDependencies": {

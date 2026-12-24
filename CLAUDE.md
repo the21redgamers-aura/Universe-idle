@@ -12,6 +12,7 @@ Progress, decisions and known problems live in PROGRESS.md. If you lose track, r
 - `npm run typecheck` strict TypeScript (the engine is checked without DOM types)
 - `npm run sim` fake players and a pacing report
 - `npm run build` makes the single file `dist/index.html`
+- `npm run release` builds and renews `PLAY-ME.html`, the file the user downloads and plays. Run it before every push that changes the game
 - `npm run preview` serves the built file on port 4173
 - `node scripts/check.mjs` uses the built game in a browser (needs `CHROME_PATH`). More checks are listed in PROGRESS.md
 
