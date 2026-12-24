@@ -44,7 +44,7 @@ import { STICKERS } from './data/stickers.ts';
 import { addScrap, garageOpen } from './engine/garage.ts';
 import { openLetter } from './ui/letters.ts';
 import { openGarage } from './ui/garage.ts';
-import { openShowdown } from './ui/showdown.ts';
+import { openShowdown, showdownIsOn } from './ui/showdown.ts';
 import { showdownWaits } from './engine/showdown.ts';
 import { openSouvenirDialog } from './ui/souvenirs.ts';
 import { openTravelDialog } from './ui/travel.ts';
@@ -263,7 +263,7 @@ function updateNotices(): void {
 function refresh(): void {
   const { state } = game;
   // The square root lets the band fill up early in a run.
-  sound.follow(state.levelId, Math.sqrt(state.run.conquered / (conquestOrder(state).length - 1)), state.run.siege !== null || battlefield.raid !== null);
+  sound.follow(state.levelId, Math.sqrt(state.run.conquered / (conquestOrder(state).length - 1)), state.run.siege !== null || battlefield.raid !== null || showdownIsOn());
   if (state.levelId !== shownLevel) {
     shownLevel = state.levelId;
     const old = parts;

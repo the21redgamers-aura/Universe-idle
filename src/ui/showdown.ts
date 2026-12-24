@@ -111,6 +111,10 @@ function drawFight(s: Stage, fight: Showdown, ui: Ui, looks: Looks, still: boole
   for (let i = 0; i < 3; i++) s.item(i < fight.hope ? 'bigStar' : 'smallStar', 34 + i * 34, 28, i < fight.hope ? 30 : 14, { fade: i < fight.hope ? 0 : 0.5 });
 }
 
+let fighting = false;
+/** The band hurries while this is true. */
+export const showdownIsOn = (): boolean => fighting;
+
 export function openShowdown(ui: Ui, looks: Looks): void {
   const { state, rng } = ui.game;
   const def = showdownOf(state);
@@ -202,6 +206,7 @@ export function openShowdown(ui: Ui, looks: Looks): void {
     stage.time += dt;
     stage.frame = wobbleFrame(now, still()) % WOBBLE_FRAMES;
     if (on) fight.step(dt);
+    fighting = on && !fight.over;
     for (const note of fight.notes.splice(0)) {
       ui.sound.play(SOUNDS[note.kind]);
       if (note.text) notes.push({ ...note, age: 0 });
@@ -232,7 +237,7 @@ export function openShowdown(ui: Ui, looks: Looks): void {
   ], [{ label: 'Leave' }], {
     careful: true,
     closed() {
-      running = false;
+      running = fighting = false;
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', offKey);
     },

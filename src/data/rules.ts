@@ -82,8 +82,8 @@ export const RULES = {
 
   /** The Scrapbook. Stars are for keeps, and every game after that still pays a little. */
   postcards: {
-    /** Loot bonus for each star. More than this, and the keenest player is through Earth too fast. */
-    starBonus: 0.003,
+    /** Loot bonus for each star. At 0.3% the Active and Casual players are through Earth too fast. */
+    starBonus: 0.001,
     /** Seconds of income for each star of a game. */
     paySeconds: 8,
     /** Before a postcard pays again. Playing for fun is always fine. */
