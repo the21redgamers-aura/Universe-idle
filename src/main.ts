@@ -40,6 +40,7 @@ import { Sound } from './ui/sound.ts';
 import { playReveal, playZoomOut } from './ui/telescope.ts';
 import { GARAGE } from './data/garage.ts';
 import { HATS } from './data/hats.ts';
+import { STICKERS } from './data/stickers.ts';
 import { addScrap, garageOpen } from './engine/garage.ts';
 import { openLetter } from './ui/letters.ts';
 import { openGarage } from './ui/garage.ts';
@@ -527,6 +528,12 @@ game.onEvent((event) => {
       const friend = levelOf(state).friends![event.friend];
       sound.play('claim');
       ui.say(`${friend.name} joined you! ${friend.joins}`);
+      break;
+    }
+    case 'stickerFound': {
+      const def = STICKERS.find(({ id }) => id === event.id)!;
+      sound.play('claim');
+      ui.say(`A new sticker: ${def.name}! ${def.text}`);
       break;
     }
     case 'hatFound': {

@@ -2,6 +2,7 @@
  * The tutorial: one short lesson for every new thing, shown one at a time and never skipped.
  * Only text and conditions live here. `coach.ts` puts them on the page, and "How to play" lists the ones you have met.
  */
+import { STICKERS } from '../data/stickers.ts';
 import { LETTERS } from '../data/letters.ts';
 import { letterOf } from '../engine/letters.ts';
 import { choices } from '../engine/specialties.ts';
@@ -227,6 +228,12 @@ export const LESSONS: Lesson[] = [
     ready: (s) => s.hats.length > 0, used: (s) => s.settings.hat !== '', point: ['.tab-more'],
     note: () => 'Guy earned a hat! Look under More, then Dress up, and put it on him.',
     more: () => `There are ${HATS.length} hats, each for something you did. They change nothing except how good Guy looks, and they stay through retirements, new levels and even a new notebook.`,
+  },
+  {
+    id: 'stickers', title: 'Stickers',
+    ready: (s) => s.stickers.length > 0, used: (s) => s.progress.stuck.some((weapon) => weapon >= 0) || Object.values(s.parked).some((level) => level.progress.stuck.some((weapon) => weapon >= 0)), point: ['.sticker-spot'],
+    note: () => 'You found a sticker! Put it on a weapon with the little round spot, and that weapon gets better.',
+    more: () => `There are ${STICKERS.length} stickers, and each weapon has room for one. ${STICKERS.map(({ name, text }) => `${name}: ${text}`).join(' ')} The dialog shows what each one would do on that weapon right now. You can move them as often as you like, and they stay on through retirements.`,
   },
   {
     id: 'garage', title: 'The Garage',

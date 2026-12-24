@@ -47,6 +47,7 @@ function everything(level = 'earth'): GameState {
   state.garage.levels = state.garage.levels.map(() => 1);
   state.garage.gadget = 'dish';
   state.hats = ['pot'];
+  state.stickers = ['star'];
   state.settings.hat = 'pot';
   state.run.order = conquestOrder(state).map(({ id }) => id);
   state.run.letter = LETTER_TEXTS.find(({ level }) => level === state.levelId)!.id;

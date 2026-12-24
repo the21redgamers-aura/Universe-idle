@@ -1,4 +1,6 @@
 /** Everything a player (or a captain) can do. Each action returns false or 0 if it was not possible. */
+import { STICKER } from '../data/stickers.ts';
+import { stuckOn } from './stickers.ts';
 import { GARAGE } from '../data/garage.ts';
 import { addScrap, fitted, strikeWorth, trick } from './garage.ts';
 import { HANDS, type Hand, type Stance } from '../data/types.ts';
@@ -508,7 +510,7 @@ export function useMove(state: GameState, i: number, power: number, rng: Rng, em
   const move = levelOf(state).moves[i];
   const { hitSeconds, lootSeconds, frenzySeconds, feverSeconds, drop } = move.effect;
   // A supply drop can't be twice as big, so a good press makes the wait shorter instead.
-  const rest = move.cooldown * perkTotals(state).moveRestMult;
+  const rest = (move.cooldown * perkTotals(state).moveRestMult) / (stuckOn(state, 'bolt') === move.weapon ? STICKER.bolt : 1);
   run.moves[i] = drop ? rest / power : rest;
   stats.movesUsed += 1;
   if (power >= RULES.moves.perfectPower) stats.perfectMoves += 1;
@@ -605,7 +607,7 @@ export function ruleNotebook(state: GameState): boolean {
   return true;
 }
 
-/** Everything from the start with a new pen. What stays: achievements, hats, settings, endings, and one more turned page. */
+/** Everything from the start with a new pen. What stays: achievements, hats, stickers, settings, endings, and one more turned page. */
 export function turnedPage(state: GameState, seed: number, now: number, pen: string): GameState {
   const old = state.levelId === 'earth' ? state.progress : state.parked.earth?.progress;
   const next = newGame(seed, now);
@@ -616,6 +618,7 @@ export function turnedPage(state: GameState, seed: number, now: number, pen: str
   next.pen = pen;
   next.garage = state.garage;
   next.hats = state.hats;
+  next.stickers = state.stickers;
   // They know how all of it works by now.
   next.progress.notesDone = { ...old?.notesDone, world: false };
   next.progress.firstCapitalDone = true;

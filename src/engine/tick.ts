@@ -6,6 +6,7 @@ import { checkAchievements, doFeat } from './achievements.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import { armySiegeShare, atCapital, bonkValue, canPrestige, capitalsTaken, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, ownBonks, roadOf, ruleOf, special } from './formulas.ts';
 import { findHats } from './hats.ts';
+import { findStickers } from './stickers.ts';
 import { strikeEvery } from './garage.ts';
 import { gearMult } from './souvenirs.ts';
 import { pow } from './num.ts';
@@ -72,6 +73,7 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
   if (Math.floor(run.time) !== Math.floor(run.time - dt)) {
     checkAchievements(state, emit);
     findHats(state, emit);
+    findStickers(state, emit);
   }
 }
 

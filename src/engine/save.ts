@@ -9,6 +9,7 @@ import { checkOrder } from './specialties.ts';
 import { LETTERS, LETTER_TEXTS } from '../data/letters.ts';
 import { DARES } from '../data/dares.ts';
 import { CLOTHS, HATS, SIGNS } from '../data/hats.ts';
+import { STICKERS } from '../data/stickers.ts';
 import { WHATS_NEW } from '../data/whats-new.ts';
 import { GARAGE, PARTS, SLOTS } from '../data/garage.ts';
 import { SOUVENIRS } from '../data/souvenirs.ts';
@@ -176,6 +177,8 @@ function checked(raw: RawSave): GameState {
   }
   if (!RULES.challenges.autoRetireChoices.includes(state.settings.autoRetire)) state.settings.autoRetire = 0;
   state.hats = HATS.map(({ id }) => id).filter((id) => state.hats.includes(id));
+  state.stickers = STICKERS.map(({ id }) => id).filter((id) => state.stickers.includes(id));
+  for (const { progress } of [state, ...Object.values(state.parked)]) progress.stuck = progress.stuck.map((weapon, i) => (state.stickers.includes(STICKERS[i].id) ? weapon : -1));
   if (!state.hats.includes(state.settings.hat)) state.settings.hat = '';
   const { newsSeen = 0 } = source.settings;
   state.settings.newsSeen = Math.min(WHATS_NEW.length, Math.max(0, Math.floor(newsSeen)));
@@ -236,6 +239,8 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   wholeInRange(run.bonkUpgrades, numbers.bonkUpgradeCosts.length, 'run.bonkUpgrades');
   wholeInRange(run.armyUpgrades, numbers.armyUpgradeCosts.length, 'run.armyUpgrades');
   progress.postcards.forEach((stars, i) => wholeInRange(stars, 3, `progress.postcards[${i}]`, -1));
+  // One sticker for each weapon, and only on weapons that exist.
+  progress.stuck = progress.stuck.map((weapon, i) => (Number.isInteger(weapon) && weapon >= 0 && weapon < run.owned.length && progress.stuck.indexOf(weapon) === i ? weapon : -1));
   progress.training.forEach((count, i) => wholeInRange(count, 1e4, `progress.training[${i}]`));
   run.owned.forEach((count, i) => wholeInRange(count, 1e6, `run.owned[${i}]`));
   run.upgrades.forEach((count, i) => wholeInRange(count, numbers.upgradeAt.length, `run.upgrades[${i}]`));

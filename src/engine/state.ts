@@ -1,4 +1,5 @@
 import { PARTS } from '../data/garage.ts';
+import { STICKERS, type StickerId } from '../data/stickers.ts';
 import { WHATS_NEW } from '../data/whats-new.ts';
 import { LETTERS } from '../data/letters.ts';
 import { DARE_RULES } from '../data/dares.ts';
@@ -149,6 +150,8 @@ export interface Progress {
   /** Relics found, by the id of their place, and the ones in Guy's pockets, longest carried first. */
   relics: string[];
   carried: string[];
+  /** For every sticker the weapon it is on, or -1. */
+  stuck: number[];
   /** Letters that came by already, so the same one does not come twice in a row. */
   letters: string[];
   /** How often a guard showed you their favorite: rock, paper, scissors. */
@@ -301,6 +304,8 @@ export interface GameState {
   garage: GarageState;
   /** Hats that were earned, by id. For good. */
   hats: string[];
+  /** Stickers that were found, by id. For good, on every level. */
+  stickers: StickerId[];
   /** Challenges won, by id. */
   trophies: string[];
   /** The other levels, by id. */
@@ -424,6 +429,7 @@ export function newProgress(level: LevelDef, guySeed: number): Progress {
     relics: [],
     letters: [],
     carried: [],
+    stuck: STICKERS.map(() => -1),
     lessons: [0, 0, 0],
     endless: false,
     paused: null,
@@ -496,6 +502,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
     pen: '',
     garage: newGarage(),
     hats: [],
+    stickers: [],
     trophies: [],
     parked: {},
   };

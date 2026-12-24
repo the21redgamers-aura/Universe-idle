@@ -960,6 +960,19 @@ const CHECKS = {
     is(dialog.y >= 0 && dialog.y + dialog.height <= WIDE.viewport.height, 'the Garage does not fit on the screen');
     is((await hideThen(page)).garage.gadget === 'crank', 'the crank is not saved');
   }],
+  'a sticker goes on a weapon, helps, and is still there after a reload': [WIDE, () => {
+    const s = MOMENTS.spaceLate.state();
+    s.settings.tutorial = false;
+    return s;
+  }, async (page) => {
+    await page.locator('.sticker-spot').nth(1).click({ timeout: 8000 });
+    await page.locator('.start.sticker', { hasText: 'Gold Star' }).click();
+    is((await page.locator('.sticker-spot').nth(1).getAttribute('aria-label')) === 'Gold Star on Laser Pointers', 'the star is not on the weapon');
+    is((await hideThen(page)).progress.stuck[0] === 1, 'the sticker was not saved');
+    await page.locator('.sticker-spot').nth(2).click();
+    await page.locator('.start.sticker', { hasText: 'Gold Star' }).click();
+    is(await page.locator('.sticker-spot:not(.empty)').count() === 1, 'the star is on two weapons');
+  }],
   'an older save hears what is new, once': [WIDE, () => {
     const s = MOMENTS.late.state();
     s.settings.tutorial = false;

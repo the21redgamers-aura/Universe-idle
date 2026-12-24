@@ -14,6 +14,8 @@ import { answerLetter } from '../src/engine/letters.ts';
 import { buildMachine, buyPart } from '../src/engine/garage.ts';
 import { raidCatch, startRaid } from '../src/engine/raids.ts';
 import { souvenirShelf, takeSouvenir } from '../src/engine/souvenirs.ts';
+import { STICKERS } from '../src/data/stickers.ts';
+import { stick, stickerWorth, stuckOn } from '../src/engine/stickers.ts';
 import { RAID } from '../src/data/raids.ts';
 import { beaterOf } from '../src/engine/guards.ts';
 import { rngFor } from '../src/engine/rng.ts';
@@ -244,6 +246,10 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
       buildMachine(state);
       if (now % 10 < STEP) for (const slot of ['tool', 'engine', 'body'] as const) buyPart(state, state.garage[slot]);
       if (now % 10 < STEP) buyPart(state, state.garage.gadget || 'dish');
+      if (now % 30 < STEP) for (const id of state.stickers) {
+        const worth = run.owned.map((count, i) => (count > 0 && !STICKERS.some((other) => other.id !== id && stuckOn(state, other.id) === i) ? stickerWorth(state, id, i) : 0));
+        stick(state, id, worth.indexOf(Math.max(...worth)));
+      }
       if (run.letter) answerLetter(state, luck.next() < 0.5 ? 0 : 1, rng, emit);
       const [gift] = souvenirShelf(state);
       if (gift) takeSouvenir(state, gift.id);
