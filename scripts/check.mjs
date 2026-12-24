@@ -1,4 +1,5 @@
 /** Uses the built game like a careful player would, and fails loudly when something is off: node scripts/check.mjs [part of a name] */
+import { DARES } from '../src/data/dares.ts';
 import { resolve } from 'node:path';
 import { openChrome, servePreview, URL_BUILT, watchErrors } from './browser.mjs';
 import { EARTH } from '../src/data/levels/earth.ts';
@@ -584,7 +585,8 @@ const CHECKS = {
     }
     const state = await hideThen(page);
     is(state.stats.landingsBlocked === 1 && state.run.lost === -1 && state.run.stance === 'attack', 'they did not go home');
-    is((await page.locator('.messages').innerText()).includes('dents'), 'nobody says so');
+    // Messages take turns, so it may have to wait for the ones before it.
+    await page.locator('.messages').getByText('dents').waitFor({ timeout: 6000 });
   }],
   'protest: win the bonk fight': [WIDE, { weapons: [150, 140, 130, 120, 110], conquered: 13, prestiges: 3, medals: 40, unrest: 100 }, async (page) => {
     await page.locator('.protest').waitFor();
@@ -972,6 +974,15 @@ const CHECKS = {
     await page.locator('.sticker-spot').nth(2).click();
     await page.locator('.start.sticker', { hasText: 'Gold Star' }).click();
     is(await page.locator('.sticker-spot:not(.empty)').count() === 1, 'the star is on two weapons');
+  }],
+  'a dare about the news: skip six headlines and pick a prize': [WIDE, () => {
+    const s = moment({ level: 'galaxy', weapons: [70, 55, 40, 28, 14, 4], conquered: 5, loot: 5e6, captains: 4 });
+    Object.assign(s.run, { dareIn: 0.5, dareNext: DARES.findIndex(({ id }) => id === 'news') });
+    return s;
+  }, async (page) => {
+    await page.locator('.dare').getByRole('button', { name: 'Go!' }).click();
+    for (let i = 0; i < 6; i++) await page.getByRole('button', { name: /^News/ }).click();
+    await page.getByText('You did it! Pick a prize:').waitFor();
   }],
   'an older save hears what is new, once': [WIDE, () => {
     const s = MOMENTS.late.state();

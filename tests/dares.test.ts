@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DARE_PRIZES, DARE_RULES, DARES } from '../src/data/dares.ts';
 import { arriveAtTarget, bonk, startSiege } from '../src/engine/actions.ts';
-import { acceptDare, dareCount, prizeGift, takePrize } from '../src/engine/dares.ts';
+import { acceptDare, dareCount, dropDare, prizeGift, takePrize } from '../src/engine/dares.ts';
 import { currentTarget } from '../src/engine/formulas.ts';
 import { catchUp } from '../src/engine/offline.ts';
 import { rngFor } from '../src/engine/rng.ts';
@@ -66,6 +66,26 @@ describe('dares', () => {
     expect(s.run.dareStage).toBe('won');
     run(s, 200);
     expect(s.run.dareStage).toBe('won');
+  });
+
+  it('ask only for what can be done right now', () => {
+    const offered = (change: (s: GameState) => void): Set<string> => {
+      const s = waiting(change);
+      const seen = new Set<string>();
+      for (let i = 0; i < DARES.length; i++) {
+        s.run.dareIn = 0;
+        s.run.territoryDamage = 0;
+        run(s, 0.1);
+        seen.add(s.run.dare);
+        dropDare(s);
+      }
+      return seen;
+    };
+    const poor = offered((s) => { s.run.raidIn = 90; s.run.loot = 0; });
+    expect(poor).toContain('news');
+    for (const id of ['buffet', 'spree', 'needles']) expect(poor, id).not.toContain(id);
+    const ready = offered((s) => { s.run.loot = 1e6; s.run.earned = 1e6; s.run.owned = s.run.owned.map((_, i) => (i < 4 ? 30 : 0)); s.progress.unlocked.upgrades = true; s.run.conquered = 12; arriveAtTarget(s); });
+    for (const id of ['buffet', 'spree', 'needles']) expect(ready, id).toContain(id);
   });
 
   it('cost nothing when they fail', () => {

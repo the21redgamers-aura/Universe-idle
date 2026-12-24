@@ -19,6 +19,11 @@ export const DARES: DareDef[] = [
   { id: 'still', kind: 'still', goal: 0, seconds: 15, text: 'Do not bonk for 15 seconds. Not even once.', won: 'You did nothing, and you did it perfectly.', lost: 'You bonked. Everybody saw it.' },
   { id: 'game', kind: 'stars', goal: 1, seconds: 90, text: 'Win a star in any Scrapbook game.', won: 'A star! It is a small one, but it is yours.', lost: 'The postcards will wait for you.' },
   { id: 'spot', kind: 'spots', goal: 1, seconds: 45, text: 'Hit the next glowing spot.', won: 'Got it! It was glowing. That helped.', lost: 'It stopped glowing. It does that.' },
+  { id: 'news', kind: 'news', goal: 6, seconds: 20, text: 'Skip through 6 headlines at the bottom.', won: 'You are now very well informed. Sort of.', lost: 'The news goes on without you.' },
+  { id: 'buffet', kind: 'snacks', goal: 12, seconds: 45, text: 'Get 12 snacks in a raid.', won: 'Twelve snacks! The army calls it a light lunch.', lost: 'Some snacks got away. They have families.' },
+  { id: 'marathon', kind: 'bonks', goal: 110, seconds: 25, text: 'Bonk 110 times in 25 seconds.', won: 'Guy asks for a glass of water and a new rock.', lost: 'So many bonks, and still not enough.' },
+  { id: 'spree', kind: 'upgrades', goal: 3, seconds: 30, text: 'Buy 3 upgrades from the row.', won: 'Three bags in each hand. Good day at the shops.', lost: 'The shop is closed for lunch.' },
+  { id: 'needles', kind: 'perfect', goal: 2, seconds: 60, text: 'Stop two Moves right in the green.', won: 'Twice! Once could have been luck. Twice is showing off.', lost: 'The needle is a bit smug about this.' },
 ];
 
 /** The winner picks one of these. */

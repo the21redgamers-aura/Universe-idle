@@ -330,6 +330,7 @@ function refresh(): void {
 
 /** Hats of this very moment: somebody with an old save finds many at once. */
 const newHats: string[] = [];
+const newStickers: string[] = [];
 
 /** Guy as he looks today, with whatever is on his head. */
 const guyLooks = (): Looks => ({ ...looksOf(generationOf(game.state), game.state.progress.guySeed), wear: game.state.settings.hat });
@@ -531,9 +532,12 @@ game.onEvent((event) => {
       break;
     }
     case 'stickerFound': {
-      const def = STICKERS.find(({ id }) => id === event.id)!;
-      sound.play('claim');
-      ui.say(`A new sticker: ${def.name}! ${def.text}`);
+      if (newStickers.push(event.id) > 1) break;
+      queueMicrotask(() => {
+        const names = newStickers.splice(0).map((id) => STICKERS.find((def) => def.id === id)!.name);
+        sound.play('claim');
+        ui.say(names.length > 1 ? `${names.length} new stickers! Stick them on your weapons.` : `A new sticker: ${names[0]}! Stick it on a weapon.`);
+      });
       break;
     }
     case 'hatFound': {

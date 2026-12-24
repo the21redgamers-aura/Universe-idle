@@ -1,6 +1,6 @@
 /** Turns game state into sentences with real numbers. No DOM, so it can be tested in Node. */
 import { SPECIALTIES, SPECIALTY_BONUS } from '../data/specialties.ts';
-import type { AchievementDef, Bonus, Hand, PerkDef, TrainingDef } from '../data/types.ts';
+import type { AchievementDef, Bonus, Hand, PerkDef, RoadDef, TrainingDef } from '../data/types.ts';
 import { hasAchievement, isSpoiler } from '../engine/achievements.ts';
 import { RULES } from '../data/rules.ts';
 import {
@@ -300,3 +300,13 @@ export const inText = (place: string): string => place.replace(/^The /, 'the ');
 /** "The Moon" is "the Moon" in the middle of a sentence. */
 export const withPlace = (text: string, place: string): string =>
   text.replace(/\{place\}/g, (_, at: number) => /(^|[.?!] )$/.test(text.slice(0, at)) ? place : inText(place));
+
+const ROAD_WORDS = { fight: 'army', loot: 'loot', bonk: 'bonks', drops: 'drops', chance: 'spots', moves: 'Moves' } as const;
+/** "3x bonks, -20% army": what a road gives and costs, short enough for its button. */
+export function roadLine(road: RoadDef): string {
+  return (Object.keys(ROAD_WORDS) as (keyof typeof ROAD_WORDS)[])
+    .filter((effect) => road[effect] !== undefined)
+    .sort((a, b) => road[b]! - road[a]!)
+    .map((effect) => `${road[effect]! >= 2 ? `${road[effect]}x` : `${road[effect]! > 1 ? '+' : '-'}${formatPercent(Math.abs(road[effect]! - 1))}`} ${ROAD_WORDS[effect]}`)
+    .join(', ');
+}

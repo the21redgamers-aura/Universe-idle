@@ -30,7 +30,7 @@ import { bestHint } from './hint.ts';
 import { handLines, pickHand } from './guys.ts';
 import { createMoves } from './moves.ts';
 import type { Part, Ui } from './ui.ts';
-import { HAND_ICONS, HAND_NAMES, lostWorld, number, siegeEstimate, times } from './words.ts';
+import { HAND_ICONS, HAND_NAMES, lostWorld, number, roadLine, siegeEstimate, times } from './words.ts';
 
 const MESSAGE_MS = 5200;
 /** With more messages waiting, each one still stays this long: enough to read a joke. */
@@ -439,7 +439,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       roads.forEach((element, side) => {
         const def = signs?.choices.find(({ id }) => id === run.roads[side]);
         if (!def) return;
-        setHtml(element, `${toPicture(icon(def.id as IconName))}<span>${def.name}</span>`);
+        setHtml(element, `${toPicture(icon(def.id as IconName))}<span>${def.name}<small>${roadLine(def)}</small></span>`);
         element.setAttribute('aria-pressed', String(run.road === def.id));
         setOff(element, run.road !== '' && run.road !== def.id);
       });

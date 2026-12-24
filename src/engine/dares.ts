@@ -5,7 +5,8 @@ import { DARE_PRIZES, DARE_RULES, DARES } from '../data/dares.ts';
 import type { DareDef, DarePrizeDef } from '../data/types.ts';
 import { dealDamage, gainLoot } from './actions.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
-import { atCapital, chanceHelps, currentTarget, levelIsDone, might, moveUnlocked, ruleOf, secondsToCapture, weaponAffordable } from './formulas.ts';
+import { atCapital, chanceHelps, currentTarget, levelIsDone, might, moveUnlocked, offers, perkTotals, ruleOf, secondsToCapture, weaponAffordable } from './formulas.ts';
+import { raidPossible } from './raids.ts';
 import { levelOf, type GameState } from './state.ts';
 
 const dareOf = (state: GameState): DareDef | undefined => DARES.find(({ id }) => id === state.run.dare);
@@ -19,6 +20,9 @@ function counted(state: GameState, kind: DareDef['kind']): number {
     case 'recruits': return run.owned.reduce((sum, count) => sum + count, 0);
     case 'stars': return stats.starsWon;
     case 'spots': return stats.chancesHit;
+    case 'news': return stats.headlinesSkipped;
+    case 'snacks': return stats.snacksCaught;
+    case 'upgrades': return run.bonkUpgrades + run.armyUpgrades + run.upgrades.reduce((sum, count) => sum + count, 0) + run.teamUps.filter(Boolean).length + run.captains.filter(Boolean).length;
   }
 }
 
@@ -34,10 +38,14 @@ function possible(state: GameState, { kind, goal, seconds }: DareDef): boolean {
   const { noBonking } = ruleOf(state);
   switch (kind) {
     case 'bonks': case 'still': return !noBonking;
-    case 'perfect': return levelOf(state).moves.some((_, i) => moveUnlocked(state, i) && run.moves[i] <= seconds / 2);
+    case 'perfect': return levelOf(state).moves.filter((_, i) => moveUnlocked(state, i) && run.moves[i] <= seconds / 2).length >= goal;
     case 'recruits': return run.owned.some((_, i) => weaponAffordable(state, i) >= goal);
     case 'stars': return progress.postcards.some((stars) => stars >= 0);
     case 'spots': return !noBonking && chanceHelps(state);
+    case 'news': return true;
+    case 'snacks': return run.raidIn <= 0 && raidPossible(state);
+    // The Quartermaster would do it alone.
+    case 'upgrades': return !(state.settings.quartermasterOn && perkTotals(state).quartermaster) && offers(state).filter(({ cost }) => cost <= run.loot).length >= goal;
   }
 }
 

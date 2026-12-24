@@ -102,7 +102,7 @@ export interface PostcardDef {
 /** Something to do within a few seconds. `kind` is what gets counted; `still` counts what should not happen. */
 export interface DareDef {
   id: string;
-  kind: 'bonks' | 'perfect' | 'recruits' | 'still' | 'stars' | 'spots';
+  kind: 'bonks' | 'perfect' | 'recruits' | 'still' | 'stars' | 'spots' | 'news' | 'snacks' | 'upgrades';
   goal: number;
   seconds: number;
   text: string;

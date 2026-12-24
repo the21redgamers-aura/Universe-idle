@@ -243,7 +243,7 @@ class WeaponCard {
     const spotKey = `${sticker?.id ?? ''}/${state.settings.look}`;
     if (spotKey !== this.spotKey) {
       this.spotKey = spotKey;
-      this.spot.innerHTML = sticker ? toPicture(stickerArt(sticker.id)) : '+';
+      this.spot.innerHTML = sticker ? toPicture(stickerArt(sticker.id)) : '';
       setClass(this.spot, 'empty', !sticker);
       this.spot.setAttribute('aria-label', sticker ? `${sticker.name} on ${levelOf(state).weapons[i].plural}` : `Stick something on ${levelOf(state).weapons[i].plural}`);
     }
