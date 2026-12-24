@@ -74,7 +74,7 @@ export const RULES = {
     /** Loot bonus for each star. */
     starBonus: 0.001,
     /** Seconds of income for each star of a game. */
-    paySeconds: 20,
+    paySeconds: 8,
     /** Before a postcard pays again. Playing for fun is always fine. */
     restSeconds: 300,
   },

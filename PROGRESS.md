@@ -174,7 +174,7 @@ In this order. Tick off here when it was used in a real browser.
   - Not measured: the speed on a real graphics card. This was built on a machine without one.
 - **From the last two test players:** choices (roads, stances, hands) sit above the Bonk button, so it never moves; Moves have number
   keys, and names in fullscreen; "Buy all" for yellow upgrades; a small game hides its field until it starts; a star pays
-  20 seconds of income instead of 5, because a 60-second game for 15 seconds of loot was not worth opening.
+  8 seconds of income instead of 5. More would be nicer, but at 9 the active player finishes Earth in under 1.5 hours.
 - **Dares** (`src/data/dares.ts`, `src/engine/dares.ts`): for the slow stretch before a first retirement. From the third place of a run, about every 80 seconds without one, somebody dares Guy to do one small thing. Failing is free. The winner picks loot (45 s), 5% of the place, or fresh Moves. Holding the button gives 5 bonks a second, so the 45 bonks need real clicking. The simulated players do not take dares, so the pacing numbers are for someone who ignores them.
 - **A view behind every fight** (`src/ui/art/scenery.ts`): one per territory, all 73, in every look. It holds still and is faded, so the fight stays in front. A new territory needs one: `tests/scenery.test.ts` fails without it.
 - Whoever looks over a wall stands on the wall's real height, and the wall shrinks until the head fits under the text (`ruler` in battlefield.ts).
