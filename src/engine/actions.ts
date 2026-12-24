@@ -188,6 +188,7 @@ export function startSiege(state: GameState, emit: EventSink = ignoreEvents, aut
   if (!atCapital(state) || state.run.siege || state.run.crushLeft > 0) return false;
   const total = siegeSeconds(state);
   state.run.siege = { damage: 0, left: total, total, bonks: 0 };
+  state.run.fired = false;
   emit({ type: 'siegeStarted', auto });
   return true;
 }

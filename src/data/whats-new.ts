@@ -1,6 +1,6 @@
 /** What was added to the game, oldest first. New ones go at the end: a save remembers how many it has seen. */
 export interface NewsDef {
-  id: 'raid' | 'souvenirs' | 'garage' | 'letters' | 'choose' | 'weather' | 'captains' | 'hats' | 'gadgets' | 'flag' | 'hide' | 'stickers' | 'showdown';
+  id: 'raid' | 'souvenirs' | 'garage' | 'letters' | 'choose' | 'weather' | 'captains' | 'hats' | 'gadgets' | 'flag' | 'hide' | 'stickers' | 'showdown' | 'builds';
   title: string;
   text: string;
 }
@@ -18,6 +18,7 @@ export const WHATS_NEW: NewsDef[] = [
   { id: 'hide', title: 'A second kind of raid', text: 'They hide behind boxes with their snacks. Bonk whoever peeks out.' },
   { id: 'stickers', title: 'Stickers', text: 'Put them on your weapons. Five of them, and each does something else.' },
   { id: 'showdown', title: 'Showdowns', text: 'Every level you finished has one last round against its boss. Press the button by the fight.' },
+  { id: 'builds', title: 'Big Builds', text: 'A giant machine for every level in space. Build it piece by piece, then fire it at a wall.' },
 ];
 /** More than this at once is homework. The newest ones win. */
 export const NEWS_AT_ONCE = 6;

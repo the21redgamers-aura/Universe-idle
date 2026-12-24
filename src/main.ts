@@ -39,6 +39,8 @@ import { createShop } from './ui/shop.ts';
 import { Sound } from './ui/sound.ts';
 import { playReveal, playZoomOut } from './ui/telescope.ts';
 import { GARAGE } from './data/garage.ts';
+import { BUILD } from './data/builds.ts';
+import { buildDone, buildOf, fireBuild } from './engine/builds.ts';
 import { HATS } from './data/hats.ts';
 import { STICKERS } from './data/stickers.ts';
 import { addScrap, garageOpen } from './engine/garage.ts';
@@ -446,6 +448,16 @@ game.onEvent((event) => {
       }
       break;
     }
+    case 'built': {
+      const def = buildOf(state)!;
+      sound.play(buildDone(state) ? 'fanfare' : 'claim');
+      ui.say(buildDone(state) ? def.done : `${def.pieces[event.piece].name}: done! Everything takes ${formatPercent(BUILD.damage * state.progress.build)} more damage here.`);
+      break;
+    }
+    case 'fired':
+      sound.play('siege');
+      setTimeout(() => sound.play('poof'), BUILD.flight * 1000);
+      break;
     case 'siegeStarted':
       sound.play('siege');
       break;
@@ -698,6 +710,8 @@ window.addEventListener('keydown', (event) => {
     claim();
   } else if (event.key.toLowerCase() === 'r') {
     field.raid();
+  } else if (event.key.toLowerCase() === 'f') {
+    if (fireBuild(game.state, game.emit)) ui.refresh();
   } else if (/^[1-9]$/.test(event.key)) {
     field.pressMove(Number(event.key) - 1);
   } else if (event.key.toUpperCase() === battlefield.weakKey()) {

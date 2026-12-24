@@ -984,6 +984,34 @@ const CHECKS = {
     for (let i = 0; i < 6; i++) await page.getByRole('button', { name: /^News/ }).click();
     await page.getByText('You did it! Pick a prize:').waitFor();
   }],
+  'the giant machine: hidden at first, built piece by piece, and fired once in a siege': [WIDE, () => {
+    const s = MOMENTS.spaceLate.state();
+    s.settings.tutorial = false;
+    s.settings.newsSeen = 99;
+    s.progress.prestiges = 2;
+    s.progress.build = 0;
+    s.run.conquered = 7;
+    s.run.siege = null;
+    s.run.capitalTime = 0;
+    s.run.wall = 1e30;
+    s.run.loot = 1e25;
+    return s;
+  }, async (page) => {
+    const build = page.locator('.build-card .buy');
+    for (let i = 0; i < 5; i++) {
+      await page.getByText(`${i} of 5 pieces`).waitFor();
+      is(await page.locator('.fire-button').isHidden(), 'it fires before it is done');
+      await build.click();
+    }
+    await page.getByText('The Moon Slingshot is ready!', { exact: false }).waitFor();
+    await page.locator('.build-card').waitFor({ state: 'hidden' });
+    await page.getByRole('button', { name: 'Siege!' }).click();
+    await page.getByRole('button', { name: 'Throw the moon!' }).click();
+    await page.getByText('20% broken', { exact: false }).waitFor();
+    is(await page.locator('.fire-button').isHidden(), 'it can fire twice');
+    const state = await hideThen(page);
+    is(state.progress.build === 5 && state.run.fired, `pieces ${state.progress.build}`);
+  }],
   'the showdown: lose one, fight again, win it, and get the stars': [WIDE, () => {
     const s = MOMENTS.telescope.state();
     s.settings.tutorial = false;

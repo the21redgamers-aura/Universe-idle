@@ -17,6 +17,8 @@ import { souvenirsDue } from '../engine/souvenirs.ts';
 import { RAID } from '../data/raids.ts';
 import { raidPossible } from '../engine/raids.ts';
 import { RULES } from '../data/rules.ts';
+import { BUILD } from '../data/builds.ts';
+import { buildOf, buildOpen } from '../engine/builds.ts';
 import type { SpecialKind } from '../data/types.ts';
 import { atCapital, canPrestige, captainMult, conquestOrder, enemyHand, handOf, landingGift, moveUnlocked, offers, perkTotals, pockets, stanceOf, teamUpPercent } from '../engine/formulas.ts';
 import { newLevelWaiting } from '../engine/travel.ts';
@@ -337,6 +339,13 @@ export const LESSONS: Lesson[] = [
   specialLesson('cargoHold', 'Bigger crates'),
   specialLesson('pickupCrew', 'Pickup Crew'),
   specialLesson('bigRedButton', 'The Big Red Button', ['.red-button']),
+  {
+    id: 'builds', title: 'Big Builds',
+    exists: (s) => buildOf(s) !== undefined,
+    ready: buildOpen, used: (s) => s.progress.build > 0, point: ['.build-card'],
+    note: (s) => `Somebody found old plans: ${buildOf(s)!.name}! Build it piece by piece. It stays yours when Guy retires.`,
+    more: (s) => `A giant machine for this level. Each piece costs loot once and makes places and walls take ${formatPercent(BUILD.damage)} more damage, forever. With all ${buildOf(s)!.pieces.length} pieces it gets a button of its own: once in every siege it breaks ${formatPercent(BUILD.wallShare)} of the wall.`,
+  },
   {
     id: 'showdown', title: 'The Showdown',
     ready: showdownOpen, used: (s) => !showdownWaits(s), point: ['.showdown-button'],

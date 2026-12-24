@@ -61,6 +61,8 @@ export interface RunState {
   /** Best share of the wall broken in a failed attempt at this capital. */
   bestTry: number;
   siege: Siege | null;
+  /** The giant machine had its shot in this siege. */
+  fired: boolean;
   frenzy: number;
   fever: number;
   /** Seconds until the next drop, or null while drops are still locked. */
@@ -167,6 +169,8 @@ export interface Progress {
   postcardRest: number[];
   hiredEver: boolean[];
   prestiges: number;
+  /** Pieces of the giant machine of this level. */
+  build: number;
   recordTerritories: number;
   family: Ancestor[];
   /** Looks of the current Guy. */
@@ -346,6 +350,7 @@ export function newRun(level: LevelDef, start: string): RunState {
     capitalTime: 0,
     bestTry: 0,
     siege: null,
+    fired: false,
     frenzy: 0,
     fever: 0,
     dropIn: null,
@@ -440,6 +445,7 @@ export function newProgress(level: LevelDef, guySeed: number): Progress {
     paused: null,
     hiredEver: Array(level.weapons.length).fill(false),
     prestiges: 0,
+    build: 0,
     recordTerritories: 0,
     family: [],
     guySeed,

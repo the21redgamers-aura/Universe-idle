@@ -1,5 +1,7 @@
 /** The canvas: Guy, his army, the defenders, sieges, drops, and above all the bonk. */
 import { RULES } from '../data/rules.ts';
+import { BUILD, BUILDS } from '../data/builds.ts';
+import { buildArt, buildShot } from './art/builds.ts';
 import type { GameEvent } from '../engine/events.ts';
 import { atCapital, conquestOrder, currentTarget, enemyHand, might, retakeHealth, ruleOf, type Territory } from '../engine/formulas.ts';
 import { guardAt } from '../engine/guards.ts';
@@ -54,6 +56,8 @@ const VIEW_MS = 900;
 /** How high the lowest flyers are, in people. */
 const AIR_BASE = 1.4;
 const VIEW_BACK = 0.95;
+/** The giant machine stands behind the army: where, how tall next to the picture, and how far back in 3D. */
+const GIANT = { x: 0.43, tall: 0.6, back: 0.6, units: 190, hopMs: 900, copies: 9 };
 const ROW_BACK = 0.85;
 /** The line about rock, paper, scissors under it. */
 const HAND_ROOM = 28;
@@ -87,6 +91,8 @@ interface Shot {
   size: number;
   /** Points the way it flies instead of tumbling. */
   straight: boolean;
+  /** Lands with a cloud. */
+  big?: boolean;
 }
 
 interface Squad {
@@ -186,6 +192,7 @@ export class Battlefield {
   /** The last place that was taken. */
   private won = { at: -1e9, big: false, party: false };
   private machineHit = { at: -1e9, big: false };
+  private giantAt = -1e9;
 
   private held: { id: number; x: number; y: number } | null = null;
   private nextHold = 0;
@@ -488,6 +495,48 @@ export class Battlefield {
     this.put(machineTool(garage), x + toolX * scale, y + toolY * scale, scale, frame, { depth: depth - 2, turn: swing * (this.machineHit.big ? 1.2 : 1) });
   }
 
+  // ---- the giant machine of this level
+
+  private giantScale(): number {
+    return (this.height * GIANT.tall) / GIANT.units;
+  }
+
+  private drawGiant(): void {
+    const { progress: { build }, levelId } = this.state;
+    if (build === 0 || !BUILDS[levelId]) return;
+    const still = this.motion.still;
+    const since = this.now - this.giantAt;
+    // It hops when it gets a new piece, and when it shoots.
+    const hop = !still && since < GIANT.hopMs ? Math.sin((since / GIANT.hopMs) * Math.PI * 3) * (1 - since / GIANT.hopMs) : 0;
+    const pose = { depth: this.height * GIANT.back, stretch: 1 + hop * 0.12 };
+    if (this.scene()) this.put(buildArt(levelId, build), this.width * GIANT.x, this.height * GROUND, this.giantScale() * 1.4, 0, pose);
+    else {
+      this.ctx.globalAlpha = 0.85;
+      this.put(buildArt(levelId, build), this.width * GIANT.x, this.height * GROUND, this.giantScale(), 0, { ...pose, fade: lookNow() === 'notebook' ? 1 : 0 });
+      this.ctx.globalAlpha = 1;
+    }
+  }
+
+  private giantFires(): void {
+    const { levelId } = this.state;
+    const def = BUILDS[levelId];
+    const now = performance.now();
+    this.giantAt = now;
+    if (!this.unit || !def) return;
+    const [toX, toY] = [this.width * 0.8, this.height * GROUND - this.enemyUnit() * 0.8];
+    const art = buildShot(levelId);
+    const many = levelId === 'multiverse' ? GIANT.copies : 1;
+    if (!this.motion.still) for (let i = 0; i < many; i++) {
+      this.shots.push({
+        art, size: this.giantScale() * (many > 1 ? 0.9 : 1.6), straight: false, big: true,
+        x: this.width * GIANT.x, y: this.height * GROUND - this.giantScale() * 130,
+        toX: toX + (many > 1 ? random(-0.1, 0.1) * this.width : 0), toY: toY + (many > 1 ? random(-0.12, 0.12) * this.height : 0),
+        born: now + i * 45, life: BUILD.flight * 1000,
+      });
+    }
+    this.add({ kind: 'word', text: def.boom, x: toX, y: toY - this.enemyUnit() * 0.4, vx: 0, vy: -14, size: clamp(this.height * 0.13, 30, 72), turn: -0.08, life: 1500, color: COLORS.blue });
+  }
+
   // ---- captains on foot
 
   /** The newest ones walk in front, behind the machine if there is one. The others are busy shopping. */
@@ -706,6 +755,8 @@ export class Battlefield {
     else if (event.type === 'trampled') this.stampede = now;
     else if (event.type === 'strike') this.machineStrikes(event);
     else if (event.type === 'moveUsed') this.volley(event.move, event.power);
+    else if (event.type === 'built') this.giantAt = now;
+    else if (event.type === 'fired') this.giantFires();
     else if ((event.type === 'captured' || event.type === 'worldRetaken') && this.squad) {
       if (event.type === 'captured' && (event.how === 'nuke' || event.capital)) {
         this.add({ kind: 'poof', x: this.width * 0.8, y: this.height * GROUND, vx: 0, vy: -6, size: this.height * 0.5, turn: 0, life: 1100 });
@@ -869,6 +920,7 @@ export class Battlefield {
     if (!scene && (look === 'notebook' || !outside)) this.drawGround(frame);
     const started = Boolean(state.progress.unlocked.shop);
     if (started) this.drawView();
+    if (started) this.drawGiant();
     if (started && !scene) this.drawAir();
     if (started) this.drawEnemies(frame);
     if (started) this.drawOurFlag(frame);
@@ -1488,7 +1540,10 @@ export class Battlefield {
       const t = (this.now - shot.born) / shot.life;
       if (t < 0) return true;
       if (t >= 1) {
-        this.add({ kind: 'star', x: shot.toX, y: shot.toY, vx: 0, vy: -30, size: 9, turn: random(0, TAU), life: 220 });
+        if (shot.big) {
+          this.add({ kind: 'burst', x: shot.toX, y: shot.toY, vx: 0, vy: 0, size: this.enemyUnit() * 0.9, turn: random(0, 1), life: 220 });
+          this.addStars(shot.toX, shot.toY, 5);
+        } else this.add({ kind: 'star', x: shot.toX, y: shot.toY, vx: 0, vy: -30, size: 9, turn: random(0, TAU), life: 220 });
         return false;
       }
       const x = shot.x + (shot.toX - shot.x) * t;

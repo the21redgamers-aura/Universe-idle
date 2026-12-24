@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/data/levels/index.ts';
 import { DARES, DARE_PRIZES } from '../src/data/dares.ts';
 import { HATS } from '../src/data/hats.ts';
+import { BUILDS } from '../src/data/builds.ts';
 import { SHOWDOWNS } from '../src/data/showdown.ts';
 import { STICKERS } from '../src/data/stickers.ts';
 import { TRAINING } from '../src/data/training.ts';
@@ -14,7 +15,7 @@ function texts(value: unknown, path: string): [string, string][] {
 }
 
 describe('every text in the data', () => {
-  it.each(texts({ ...LEVELS, TRAINING, DARES, DARE_PRIZES, SHOWDOWNS, HATS, STICKERS, WHATS_NEW }, '').filter(([, text]) => text.includes(' ')))('%s: %s', (path, text) => {
+  it.each(texts({ ...LEVELS, TRAINING, DARES, DARE_PRIZES, SHOWDOWNS, BUILDS, HATS, STICKERS, WHATS_NEW }, '').filter(([, text]) => text.includes(' ')))('%s: %s', (path, text) => {
     expect(text, 'spacing').not.toMatch(/ {2}|^ | $| [,.!?]/);
     expect(text, "can't").not.toMatch(/\bcan not\b/i);
     expect(text, 'a comma or period goes inside the quotes').not.toMatch(/["'][.,](\s|$)/);

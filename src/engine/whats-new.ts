@@ -3,6 +3,7 @@ import { showdownOpen } from './showdown.ts';
 import { PARTS } from '../data/garage.ts';
 import { NEWS_AT_ONCE, WHATS_NEW, type NewsDef } from '../data/whats-new.ts';
 import { garageOpen, partKnown } from './garage.ts';
+import { buildOpen } from './builds.ts';
 import type { GameState } from './state.ts';
 
 /** Anything else would give away what is still to come. */
@@ -11,6 +12,7 @@ const MET: Record<NewsDef['id'], (state: GameState) => boolean> = {
   hide: (s) => s.stats.raids > 0,
   stickers: (s) => s.stickers.length > 0,
   showdown: showdownOpen,
+  builds: buildOpen,
   souvenirs: (s) => s.progress.firstCapitalDone,
   garage: garageOpen,
   letters: (s) => s.stats.letters > 0 || s.stats.territoriesEver > 8,

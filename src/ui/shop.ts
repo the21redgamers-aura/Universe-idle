@@ -1,6 +1,9 @@
 /** The Army tab: buy amounts, the upgrade row, and one card per weapon. */
 import { buyAllOffers, buyOffer, buyWeaponMode } from '../engine/actions.ts';
 import { RULES } from '../data/rules.ts';
+import { BUILD } from '../data/builds.ts';
+import { buildDone, buildOf, buildOpen, buyPiece, pieceCost } from '../engine/builds.ts';
+import { buildArt } from './art/builds.ts';
 import {
   buyCount, captainMult, globalMult, mightGain, bestDeal, might, nextMilestone, offers, ruleOf, perkTotals, weaponCost, weaponMight, weaponUnlocked,
   type BuyMode, type Offer,
@@ -87,6 +90,7 @@ export function createShop(ui: Ui): Part {
   const switches = el('div', 'switches', captainsSwitch, quartermasterSwitch, foldSwitch);
 
   const offerRow = new OfferRow(ui);
+  const giant = new BuildCard(ui);
   const list = el('div', 'weapons');
   const mystery = el('div', 'mysteries');
   const cards: (WeaponCard | undefined)[] = [];
@@ -95,7 +99,7 @@ export function createShop(ui: Ui): Part {
   const shadows = Array.from({ length: SILHOUETTES }, () => new Silhouette(ui));
   mystery.append(...shadows.map((s) => s.root));
 
-  const root = el('section', 'panel army', el('div', 'shop-head', el('div', 'controls', modes, switches), offerRow.root), list, mystery);
+  const root = el('section', 'panel army', el('div', 'shop-head', el('div', 'controls', modes, switches), offerRow.root), giant.root, list, mystery);
   root.setAttribute('aria-label', 'Army');
 
   return {
@@ -123,6 +127,8 @@ export function createShop(ui: Ui): Part {
       setSwitch(quartermasterSwitch, buyerName(state), settings.quartermasterOn);
 
       offerRow.update(settled);
+      appear(giant.root, buildOpen(state) && !buildDone(state));
+      giant.update();
       const total = might(state);
       const best = progress.unlocked.rates && settings.showBestDeal ? bestDeal(state) : -1;
       const isSmall = weapons.map((_, i) => run.owned[i] > 0 && weaponMight(state, i) * globalMult(state) < total * RULES.smallWeapons.share);
@@ -151,6 +157,72 @@ export function createShop(ui: Ui): Part {
 function setSwitch(element: HTMLElement, label: string, on: boolean): void {
   element.setAttribute('aria-pressed', String(on));
   setText(element, `${label}: ${on ? 'on' : 'off'}`);
+}
+
+/** The giant machine of this level, until it is done. After that it stands on the battlefield. */
+class BuildCard {
+  readonly root: HTMLElement;
+  private readonly picture = el('div', 'build-art');
+  private readonly plan = el('div', 'build-art build-plan');
+  private readonly name = el('div', 'weapon-name');
+  private readonly count = el('span', 'owned');
+  private readonly next = el('div', 'weapon-share');
+  private readonly buy = button('buy', () => {
+    if (buyPiece(this.ui.game.state, this.ui.game.emit)) this.ui.refresh();
+  });
+  private readonly price = el('span', 'buy-cost');
+  private shown = '';
+  private readonly ui: Ui;
+
+  constructor(ui: Ui) {
+    this.ui = ui;
+    this.buy.append(el('span', 'buy-count', 'Build'), this.price, el('span', 'buy-gain', `+${formatPercent(BUILD.damage)} damage`));
+    const about = el('div', 'weapon-about', el('div', 'build-both', this.plan, this.picture), el('div', 'weapon-info', this.name, this.count, this.next));
+    about.tabIndex = 0;
+    about.setAttribute('role', 'group');
+    const card = () => {
+      const { state } = ui.game;
+      const def = buildOf(state);
+      const cost = pieceCost(state);
+      if (!def || cost === null) return null;
+      const piece = def.pieces[state.progress.build];
+      return {
+        title: def.name,
+        lines: [
+          `<i>${def.about}</i>`,
+          `Next: <b>${piece.name}</b>. ${piece.text}`,
+          `Every piece makes places and walls take <b>${formatPercent(BUILD.damage)}</b> more damage on this level. It stays yours when Guy retires.`,
+          `With all ${def.pieces.length} pieces, it can break <b>${formatPercent(BUILD.wallShare)}</b> of a wall once in every siege.`,
+        ],
+        action: { label: 'Build', ready: state.run.loot >= cost, run: () => { if (buyPiece(state, ui.game.emit)) ui.refresh(); } },
+      };
+    };
+    withCard(about, card);
+    withCard(this.buy, card, false);
+    this.root = el('div', 'weapon build-card', about, this.buy);
+    this.root.hidden = true;
+  }
+
+  update(): void {
+    const { state } = this.ui.game;
+    const def = buildOf(state);
+    const price = pieceCost(state);
+    if (this.root.hidden || !def || price === null) return;
+    const { build } = state.progress;
+    const key = `${state.levelId}/${build}/${state.settings.look}`;
+    if (key !== this.shown) {
+      this.shown = key;
+      // The plan shows what it will be, the picture on top what is there already. Both have the same corners.
+      const all = buildArt(state.levelId, def.pieces.length);
+      this.plan.innerHTML = toPicture(all);
+      this.picture.innerHTML = build > 0 ? toPicture({ ...buildArt(state.levelId, build), box: all.box }) : '';
+    }
+    setText(this.name, def.name);
+    setText(this.count, `${build} of ${def.pieces.length} pieces`);
+    setText(this.next, `Next: ${def.pieces[build].name}`);
+    setText(this.price, `${cost(state, price)} loot`);
+    setOff(this.buy, state.run.loot < price);
+  }
 }
 
 class WeaponCard {

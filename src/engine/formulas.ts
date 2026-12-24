@@ -7,6 +7,7 @@ import { beaterOf, handsAreOn, throwMult, throwsAt } from './guards.ts';
 import { CHALLENGES } from '../data/challenges.ts';
 import type { Bonus, ChallengeDef, ChallengeRule, FriendDef, Hand, LevelDef, RelicDef, RelicEffect, SpecialDef, SpecialKind, StanceDef, RoadDef, StartDef, TerritoryDef, TopicDef, TrophyReward } from '../data/types.ts';
 import { RULES } from '../data/rules.ts';
+import { BUILD } from '../data/builds.ts';
 import { TRAINING } from '../data/training.ts';
 import { geometricAffordable, geometricCost, pow } from './num.ts';
 import { levelOf, type GameState, type RunState } from './state.ts';
@@ -587,7 +588,7 @@ export function roadOf(state: GameState): Partial<RoadDef> {
 export function conquestMult(state: GameState): number {
   // The loot of the road is already in the income, so it is taken out here again.
   const { fight = 1, loot = 1 } = roadOf(state);
-  return (fight / loot) * gearMult(state, 'fight') * startOf(state).conquestMult * perkTotals(state).conquestMult * wallMult(state) * handMult(state) * (stanceOf(state)?.conquestMult ?? 1);
+  return (fight / loot) * (1 + BUILD.damage * state.progress.build) * gearMult(state, 'fight') * startOf(state).conquestMult * perkTotals(state).conquestMult * wallMult(state) * handMult(state) * (stanceOf(state)?.conquestMult ?? 1);
 }
 
 // ---------------------------------------------------------------- rock, paper, scissors

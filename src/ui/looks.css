@@ -93,8 +93,8 @@
 }
 .look-real :is(.mode, .switch, .tab, .big) { background: linear-gradient(#343c46, #242a31); color: #e4e0d4; }
 .look-real :is(.mode[aria-pressed='true'], .switch[aria-pressed='true'], .tab[aria-current='true'], .big.main, .big.ready, .bonk-button) { background: linear-gradient(#ecc877, #a87f35); color: #1d1608; border-color: #f0d99a; }
-.look-real :is(.offer.ready, .raid-button.ready, .souvenir-button.ready, .garage-up.ready, .part.ready .part-tag, .buy[aria-disabled='false'], .move.ready, .perk.ready, .topic.ready, .friend.star, .tag, .best-deal, .good-time, .card-action:not([aria-disabled='true']), .start[aria-checked='true']) { background: linear-gradient(#e6c06c, #b28a40); border-color: #f0d99a; }
-.look-real :is(.offer.ready, .raid-button.ready, .souvenir-button.ready, .garage-up.ready, .part.ready .part-tag, .buy[aria-disabled='false'], .tag, .perk.ready, .topic.ready, .best-deal, .good-time) { --blue: #2f240c; --red: #7a1a10; --green: #1f4a1c; --gray: #2b2410; color: #1d1608; }
+.look-real :is(.offer.ready, .fire-button, .raid-button.ready, .souvenir-button.ready, .garage-up.ready, .part.ready .part-tag, .buy[aria-disabled='false'], .move.ready, .perk.ready, .topic.ready, .friend.star, .tag, .best-deal, .good-time, .card-action:not([aria-disabled='true']), .start[aria-checked='true']) { background: linear-gradient(#e6c06c, #b28a40); border-color: #f0d99a; }
+.look-real :is(.offer.ready, .fire-button, .raid-button.ready, .souvenir-button.ready, .garage-up.ready, .part.ready .part-tag, .buy[aria-disabled='false'], .tag, .perk.ready, .topic.ready, .best-deal, .good-time) { --blue: #2f240c; --red: #7a1a10; --green: #1f4a1c; --gray: #2b2410; color: #1d1608; }
 .look-real .buy[aria-disabled='false'] .buy-gain, .look-real .offer.ready .offer-price { color: #1d1608; }
 .look-real .offer-badge { background: #1b1f25; color: #e3c27a; border: 1px solid #a98a4c; border-radius: 3px; }
 .look-real .bar { border: 1px solid #0c0e11; border-radius: 3px; background: #0f1215; box-shadow: 0 1px 0 #ffffff1f; }

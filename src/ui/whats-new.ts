@@ -1,4 +1,5 @@
 /** "New in the notebook": what was added since this save was last opened, but only what the player has met already. */
+import { buildArt } from './art/builds.ts';
 import { WHATS_NEW, type NewsDef } from '../data/whats-new.ts';
 import type { GameState } from '../engine/state.ts';
 import { freshNews } from '../engine/whats-new.ts';
@@ -17,6 +18,7 @@ const ART: Record<NewsDef['id'], (state: GameState) => Doodle> = {
   hide: () => boxArt(),
   stickers: () => stickerArt('star'),
   showdown: (s) => lookOf(s.levelId).boss(),
+  builds: (s) => buildArt(s.levelId, 5),
   souvenirs: () => icon('snowGlobe'),
   garage: (s) => wholeMachine(s.garage),
   letters: () => icon('letter'),

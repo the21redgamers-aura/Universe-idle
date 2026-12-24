@@ -286,8 +286,8 @@ b { font-weight: 400; color: var(--blue); }
 .target { position: absolute; top: 2px; right: 0; width: 46%; max-width: 270px; text-align: right; pointer-events: none; }
 .target button { pointer-events: auto; }
 .target-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 6px; }
-.raid-button, .souvenir-button { min-height: 36px; padding: 0 14px; font-variant-numeric: tabular-nums; }
-.raid-button.ready, .souvenir-button.ready { background: var(--yellow); color: #333; border-color: var(--gray); }
+.fire-button, .raid-button, .souvenir-button { min-height: 36px; padding: 0 14px; font-variant-numeric: tabular-nums; }
+.fire-button, .raid-button.ready, .souvenir-button.ready { background: var(--yellow); color: #333; border-color: var(--gray); }
 .bag { position: absolute; left: 0; bottom: 2px; display: flex; gap: 2px; }
 .bag { align-items: center; }
 .bag-things { display: flex; gap: 2px; }
@@ -457,6 +457,11 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .weapon-icon { flex: none; width: 54px; height: 54px; }
 .weapon-icon svg { width: 100%; height: 100%; }
 .weapon-info { min-width: 0; }
+.build-card { margin-bottom: 10px; }
+.build-both { flex: none; position: relative; width: 84px; height: 84px; }
+.build-art { position: absolute; inset: 0; }
+.build-art svg, .build-art img { width: 100%; height: 100%; display: block; }
+.build-plan { filter: grayscale(1); opacity: 0.22; }
 .weapon-name { font-size: 20px; line-height: 1.05; color: var(--blue); }
 .owned, .weapon-share { font-variant-numeric: tabular-nums; }
 .owned { white-space: nowrap; }

@@ -5,6 +5,8 @@ import { SHOWDOWN } from '../data/showdown.ts';
 import { showdownOf, showdownWaits } from '../engine/showdown.ts';
 import { lookOf } from './art/looks.ts';
 import { garageOpen } from '../engine/garage.ts';
+import { BUILD } from '../data/builds.ts';
+import { buildOf, canFire, fireBuild } from '../engine/builds.ts';
 import { wholeMachine } from './art/machine.ts';
 import { DARE_PRIZES, DARES } from '../data/dares.ts';
 import { acceptDare, dareCount, dropDare, prizeGift, prizeHelps, takePrize } from '../engine/dares.ts';
@@ -113,6 +115,13 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       ],
     };
   }, false);
+  const fireButton = button('mode fire-button ready', () => {
+    if (fireBuild(ui.game.state, ui.game.emit)) ui.refresh();
+  });
+  withCard(fireButton, () => {
+    const def = buildOf(ui.game.state);
+    return def ? { title: def.name, lines: [`Breaks <b>${formatPercent(BUILD.wallShare)}</b> of the whole wall, once in every siege.`, 'The F key works too.'] } : null;
+  }, false);
   const souvenirButton = button('mode souvenir-button ready', () => ui.openSouvenirs(), 'Pick a souvenir!');
   const letterButton = button('letter-button', () => ui.openLetter());
   withCard(letterButton, () => ({ title: 'A letter!', lines: letterLines(ui.game.state) }), false);
@@ -120,7 +129,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   const bag = el('div', 'bag', letterButton, things);
   let bagKey = '';
   const raidBoard = el('div', 'raid-board');
-  const target = el('div', 'target', name, bar.root, status, duel, el('div', 'target-buttons', souvenirButton, raidButton, redButton));
+  const target = el('div', 'target', name, bar.root, status, duel, el('div', 'target-buttons', souvenirButton, fireButton, raidButton, redButton));
 
   // ---- notes and messages, top left
   const messages = el('div', 'messages');
@@ -420,6 +429,8 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       setHidden(letterButton, !canAnswer(state) || battlefield.raid !== null);
       if (!letterButton.hidden) setHtml(letterButton, `${toPicture(icon('letter'))}<span>Letter</span>`);
       const going = battlefield.raid;
+      setHidden(fireButton, !canFire(state));
+      setText(fireButton, buildOf(state)?.fire ?? '');
       setHidden(raidButton, skyIsFull || !unlocked.map || !raidPossible(state));
       setClass(raidButton, 'ready', run.raidIn === 0);
       setOff(raidButton, run.raidIn > 0);
