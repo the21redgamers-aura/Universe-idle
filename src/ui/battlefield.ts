@@ -1,4 +1,5 @@
 /** The canvas: Guy, his army, the defenders, sieges, drops, and above all the bonk. */
+import { isGolden } from '../engine/golden.ts';
 import { RULES } from '../data/rules.ts';
 import { BUILD, BUILDS } from '../data/builds.ts';
 import { buildArt, buildShot } from './art/builds.ts';
@@ -20,7 +21,7 @@ import { NOT_SNACKS, RAID, SNACKS } from '../data/raids.ts';
 import type { Catch, Raid, Snack } from '../engine/raids.ts';
 import { saucerArt, visitorArt } from './art/space.ts';
 import { gagArt, wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
-import { captainOnFoot, finaleArt, lookOf, projectileArt, weaponArt } from './art/looks.ts';
+import { captainOnFoot, finaleArt, lookOf, projectileArt, goldenArt, weaponArt } from './art/looks.ts';
 import { figureCounts, formation, ROW_STEP, type Formation, type Slot } from './formation.ts';
 import { drawDiorama } from './diorama.ts';
 import { sceneryArt } from './art/scenery.ts';
@@ -822,6 +823,11 @@ export class Battlefield {
     return Math.min(clamp(this.unit * 1.05, this.height * 0.22, this.height * 0.34), this.width * 0.17);
   }
 
+  /** The two sides of a siege, for the card before it. */
+  rivals(territory: Territory): [Doodle, Doodle] {
+    return [guyArt(this.looks, 'lift', lookOf(this.state.levelId).space), this.ruler(territory).art];
+  }
+
   /** Who looks over the wall, and how high their feet are. Some walls are lower than others. */
   private ruler(territory: Territory): { art: Doodle; feet: number } {
     const boss = territory.position === conquestOrder(this.state).length - 1;
@@ -1159,7 +1165,7 @@ export class Battlefield {
     const drawSlot = (slot: Slot, baseY: number): void => {
       const x = front - slot.x * this.unit * (weapons[slot.weapon].flies ? this.pack.air : this.pack.ground);
       if (x < -this.unit * 1.2) return;
-      const art = slot.weapon === last && run.upgrades[last] === levelOf(this.state).numbers.upgradeAt.length ? finaleArt(levelId) : weaponArt(levelId, slot.weapon, 'troop');
+      const art = slot.weapon === last && run.upgrades[last] === levelOf(this.state).numbers.upgradeAt.length ? finaleArt(levelId) : isGolden(this.state, slot.weapon) ? goldenArt(levelId, slot.weapon, 'troop') : weaponArt(levelId, slot.weapon, 'troop');
       const wave = Math.abs(Math.sin((this.now / 1000) * speed * 2.6 + slot.phase * TAU));
       const sinceHop = (this.now - (this.hops[slot.weapon] ?? -1e9)) / 260;
       const hop = sinceHop < 1 && !this.motion.still ? Math.sin(sinceHop * Math.PI) * 0.22 : 0;
@@ -1526,7 +1532,7 @@ export class Battlefield {
       const slot = [...ground, ...air][Math.floor(Math.random() * count)];
       const { levelId } = this.state;
       const { flies } = lookOf(levelId).weapons[slot.weapon];
-      const art = projectileArt(levelId, slot.weapon);
+      const art = isGolden(this.state, slot.weapon) ? goldenArt(levelId, slot.weapon, 'shot') : projectileArt(levelId, slot.weapon);
       // Small things fly at the size of the hand that threw them, big ones shrink on the way.
       const long = Math.max(art.box[2] - art.box[0], art.box[3] - art.box[1]);
       const lift = flies ? 1.65 + slot.y : 0.7 + slot.y;

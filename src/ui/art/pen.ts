@@ -264,6 +264,18 @@ export function doodle(draw: (pen: Pen) => void, main: Ink = 'blue', wobble = 0.
 // ---------------------------------------------------------------- output
 
 type Colors = Record<Exclude<Ink, 'main'>, string>;
+/** The paint of golden weapons in the 3D looks. */
+const GOLD = '#f4be2e';
+/** The same drawing in gold. On paper everything white is filled with yellow, the 3D looks paint all of it except the person. */
+export function gild(art: Doodle): Doodle {
+  const fill = (ink: Ink | null): Ink | null => (ink === 'paper' ? 'yellow' : ink);
+  return {
+    ...art,
+    frames: art.frames.map((parts) => parts.map((part) => ({ ...part, fill: fill(part.fill) }))),
+    shapes: art.shapes.map((shape) => (shape.tag ? shape : { ...shape, fill: fill(shape.fill), color: GOLD })),
+  };
+}
+
 const COLORS_LIGHT: Colors = {
   blue: '#1f3fae', red: '#d3222a', gray: '#55565a', yellow: '#ffe94a', green: '#1d8a4e',
   paper: '#fdfdfb', pink: '#f6b8bd', faint: '#c4c6cc',

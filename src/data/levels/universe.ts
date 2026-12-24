@@ -62,6 +62,7 @@ const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'openerReady', name: 'Lid Off', text: 'Finish the Cosmic Can Opener.', need: { buildPieces: 5 } },
   { id: 'landlordTalk', name: 'The Deposit Is Back', text: 'Win the showdown with the Landlord.', need: { showdownStars: 1 } },
   { id: 'landlordStars', name: 'No Scratches', text: 'Win the showdown with the Landlord without getting hit.', need: { showdownStars: 3 } },
+  { id: 'universeGold', name: 'Home Improvement', text: 'Turn a weapon of the Universe golden.', need: { golden: 1 } },
 ];
 
 const NEWS: NewsDef[] = [

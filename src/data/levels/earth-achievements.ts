@@ -87,4 +87,6 @@ export const EARTH_ACHIEVEMENTS: AchievementDef[] = [
   { id: 'noRoomForACar', name: 'No Room for a Car', text: 'Own all 15 parts in the Garage.', need: { machineParts: 15 } },
   { id: 'gregoryTalk', name: 'Ice Breaker', text: 'Win the showdown with Emperor Gregory.', need: { showdownStars: 1 } },
   { id: 'gregoryStars', name: 'No Fish Landed', text: 'Win the showdown with Emperor Gregory without getting hit.', need: { showdownStars: 3 } },
+  { id: 'oneGold', name: 'The Gold Rock Standard', text: 'Own 250 of a weapon, so it turns golden.', need: { golden: 1 } },
+  { id: 'fiveGold', name: 'Heavy to Carry', text: 'Have 5 golden weapons on Earth.', need: { golden: 5 } },
 ];

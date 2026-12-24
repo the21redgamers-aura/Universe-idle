@@ -93,6 +93,7 @@ const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'discoReady', name: 'Turn It Up', text: 'Finish the Disco Cannon.', need: { buildPieces: 5 } },
   { id: 'mauriceTalk', name: 'Five More Minutes', text: 'Win the showdown with Maurice.', need: { showdownStars: 1 } },
   { id: 'mauriceStars', name: 'Not a Single Pillow', text: 'Win the showdown with Maurice without getting hit.', need: { showdownStars: 3 } },
+  { id: 'galaxyGold', name: 'Golden Nap', text: 'Turn a weapon of the Galaxy golden.', need: { golden: 1 } },
 ];
 
 const NEWS: NewsDef[] = [

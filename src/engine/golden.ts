@@ -5,6 +5,7 @@ import type { GameState } from './state.ts';
 
 export const goldenId = (levelId: string, weapon: number): string => `${levelId}-${weapon}`;
 export const isGolden = (state: GameState, weapon: number): boolean => state.golden.includes(goldenId(state.levelId, weapon));
+export const goldenHere = (state: GameState): number => state.golden.filter((id) => id.startsWith(`${state.levelId}-`)).length;
 export const goldenMult = (state: GameState): number => 1 + RULES.golden.bonus * state.golden.length;
 
 /** Turns everything golden that is ready for it. */

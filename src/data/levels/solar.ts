@@ -108,6 +108,7 @@ const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'slingshotReady', name: 'Moon on a String', text: 'Finish the Moon Slingshot.', need: { buildPieces: 5 } },
   { id: 'plutoTalk', name: 'Small Planet, Big Feelings', text: 'Win the showdown with Pluto.', need: { showdownStars: 1 } },
   { id: 'plutoStars', name: 'Not Even Cold', text: 'Win the showdown with Pluto without getting hit.', need: { showdownStars: 3 } },
+  { id: 'solarGold', name: 'Goldilocks Zone', text: 'Turn a weapon of the Solar System golden.', need: { golden: 1 } },
 ];
 
 const NEWS: NewsDef[] = [

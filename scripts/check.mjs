@@ -1047,6 +1047,43 @@ const CHECKS = {
     await page.waitForTimeout(300);
     is(await reveal.isHidden(), 'the second one is news too');
   }],
+  'a new capital: Guy and its ruler are introduced once, and the siege goes on underneath': [WIDE, () => {
+    const s = MOMENTS.siege.state();
+    s.settings.tutorial = false;
+    s.settings.newsSeen = 99;
+    s.settings.autoSiege = false;
+    s.progress.recordTerritories = s.run.conquered;
+    return s;
+  }, async (page) => {
+    const card = page.locator('.versus');
+    is(await card.isHidden(), 'it shows before the siege');
+    await page.locator('.siege-button').click();
+    await card.waitFor();
+    is(/VS/.test(await card.innerText()) && /China/.test(await card.innerText()), await card.innerText());
+    is(await card.evaluate((node) => getComputedStyle(node).pointerEvents) === 'none', 'it catches clicks');
+    is(await card.locator('svg, img').count() === 2, 'somebody is missing');
+    await card.waitFor({ state: 'hidden' });
+    is(Boolean((await hideThen(page)).run.siege), 'no siege');
+  }],
+  'a weapon turns golden at 250: big news, a golden card, and it stays after a reload': [WIDE, () => {
+    const s = MOMENTS.late.state();
+    s.settings.tutorial = false;
+    s.settings.newsSeen = 99;
+    s.settings.captainsOn = false;
+    s.run.loot = 1e40;
+    s.run.owned[0] = 249;
+    return s;
+  }, async (page) => {
+    const card = page.locator('.weapon', { has: page.locator('#buy-0') });
+    is(/249 \/ 250/.test(await card.innerText()), await card.innerText());
+    await page.locator('#buy-0').click();
+    await page.locator('.unveil.golden').waitFor();
+    is(/Solid gold!\s*Rock/.test(await page.locator('.unveil').innerText()), await page.locator('.unveil').innerText());
+    await page.locator('.weapon.golden').waitFor();
+    await page.waitForTimeout(1200);
+    await page.reload();
+    await page.locator('.weapon.golden').waitFor();
+  }],
   'the race: the last Guy stands on the map, and gives a high five to whoever is ahead': [WIDE, () => {
     const s = MOMENTS.middle.state();
     s.settings.tutorial = false;
@@ -1058,6 +1095,12 @@ const CHECKS = {
     return s;
   }, async (page) => {
     const rival = page.locator('.rival');
+    // He walks to his place first. A pointer that got there before him would miss him.
+    let before = '';
+    for (let now = JSON.stringify(await rival.boundingBox()); now !== before; now = JSON.stringify(await rival.boundingBox())) {
+      before = now;
+      await page.waitForTimeout(250);
+    }
     await rival.hover({ force: true });
     await page.getByText('He wants to give you a high five.').waitFor();
     await rival.click({ force: true });

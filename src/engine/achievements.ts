@@ -4,6 +4,7 @@ import type { EventSink } from './events.ts';
 import { ignoreEvents } from './events.ts';
 import { conquestOrder, ideasLeft, lootPerSec, nextTopic, postcardStars, weaponUnlocked } from './formulas.ts';
 import { buildOpen } from './builds.ts';
+import { goldenHere } from './golden.ts';
 import { showdownOpen, showdownStars } from './showdown.ts';
 import { levelOf, type GameState } from './state.ts';
 
@@ -68,6 +69,7 @@ export function isEarned(state: GameState, { need }: AchievementDef): boolean {
     && (!need.postcardStars || postcardStars(state) >= need.postcardStars)
     && state.garage.levels.reduce((sum, level) => sum + level, 0) >= (need.machineLevels ?? 0)
     && state.garage.levels.filter(Boolean).length >= (need.machineParts ?? 0)
+    && goldenHere(state) >= (need.golden ?? 0)
     && progress.build >= (need.buildPieces ?? 0)
     && (!need.showdownStars || showdownStars(state) >= need.showdownStars)
     && (!need.count || stats[need.count[0]] >= need.count[1])

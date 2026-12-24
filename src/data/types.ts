@@ -454,6 +454,8 @@ export interface AchievementNeed {
   /** Pieces of this level's giant machine, and the best stars in its showdown. */
   buildPieces?: number;
   showdownStars?: number;
+  /** Golden weapons of this level. */
+  golden?: number;
   /** Stars in this level's Scrapbook. */
   postcardStars?: number;
   /** Loot in hand, in seconds of income. */

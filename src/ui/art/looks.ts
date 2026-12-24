@@ -1,7 +1,7 @@
 /** What each level looks like. Territories are found by id, weapons and captains by level and position. */
 import { CAPTAINS } from './captains.ts';
 import { defenderArt, gregoryArt } from './defenders.ts';
-import { doodle, type Doodle, type Paper, type Pen } from './pen.ts';
+import { doodle, gild, type Doodle, type Paper, type Pen } from './pen.ts';
 import { SPACE_CAPTAINS } from './space.ts';
 import { GALAXY_CAPTAINS, GALAXY_SHOTS, GALAXY_STRAIGHT, GALAXY_WEAPONS, lickedWhisk } from './galaxy.ts';
 import { GALAXY_BACKDROP, GALAXY_DETAILS, GALAXY_HOME, GALAXY_LANDS, GALAXY_LINES, GALAXY_SPOTS } from './galaxy-places.ts';
@@ -207,6 +207,10 @@ export const captainOnFoot = (levelId: string, i: number): Doodle =>
   }));
 
 export const finaleArt = (levelId: string): Doodle => keep(`${levelId}-finale`, () => doodle(LOOKS[levelId].finale));
+
+/** A golden weapon, and what it throws. */
+export const goldenArt = (levelId: string, i: number, kind: 'troop' | 'shot'): Doodle =>
+  keep(`${levelId}-${i}-${kind}-gold`, () => gild(kind === 'troop' ? weaponArt(levelId, i, 'troop') : projectileArt(levelId, i)));
 
 export function projectileArt(levelId: string, weapon: number): Doodle {
   const draw = LOOKS[levelId].shot(weapon);

@@ -355,6 +355,22 @@ b { font-weight: 400; color: var(--blue); }
 @keyframes unveil-turn { from { rotate: 0deg; } to { rotate: 40deg; } }
 @keyframes unveil-out { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
 .still :is(.unveil, .unveil-rays, .unveil-art, .unveil-text) { animation: none; }
+/* Two sides of a siege. Guy comes from the left, the ruler from the right. */
+.versus { --mine: 82%; position: absolute; left: 0; right: 0; top: 24%; z-index: 4; display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 0 14px; padding: 10px 0 40px; pointer-events: none; overflow: hidden; background: linear-gradient(100deg, color-mix(in srgb, var(--blue) var(--mine), #0b2784) 49.6%, var(--paper) 49.6% 50.4%, color-mix(in srgb, var(--red) var(--mine), #8c0d14) 50.4%); clip-path: polygon(0 9%, 100% 0, 100% 91%, 0 100%); animation: versus-band 2s both; }
+.versus[hidden] { display: none; }
+.versus > div { height: clamp(90px, 20vh, 190px); }
+.versus-guy { justify-self: end; animation: versus-left 0.42s cubic-bezier(.2, 1.3, .5, 1) both; }
+.versus-ruler { justify-self: start; animation: versus-right 0.42s cubic-bezier(.2, 1.3, .5, 1) both; }
+.versus :is(.versus-guy, .versus-ruler) { width: clamp(90px, 20vh, 190px); border-radius: 50%; background: var(--paper); padding: 10px; }
+.versus :is(svg, img) { display: block; width: 100%; height: 100%; }
+.versus .versus-vs { height: auto; align-self: center; font-size: clamp(34px, 7vh, 64px); font-weight: bold; color: var(--note-ink); background: var(--note); border: 3px solid var(--gray); border-radius: var(--wonky); padding: 0 12px; line-height: 1.15; animation: unveil-drop 0.4s 0.2s cubic-bezier(.3, 1.5, .5, 1) both; }
+.versus > .versus-text { position: absolute; inset: auto 0 5px; height: auto; display: flex; justify-content: center; align-items: baseline; gap: 10px; color: #fff; text-shadow: 0 1px 3px #000a; font-size: 18px; }
+.versus-text b { font-size: 26px; color: #fff; }
+:is(.dark, .space, .look-real) .versus { --mine: 52%; }
+@keyframes versus-left { from { transform: translateX(-90%); opacity: 0; } }
+@keyframes versus-right { from { transform: translateX(90%); opacity: 0; } }
+@keyframes versus-band { 0% { opacity: 0; } 9%, 86% { opacity: 1; } 100% { opacity: 0; } }
+.still :is(.versus, .versus > div) { animation: none; }
 .raid-board { position: absolute; left: 50%; bottom: 0; translate: -50%; z-index: 5; padding: 2px 16px; font-size: 22px; white-space: nowrap; color: var(--note-ink); background: var(--note); border: 2px solid var(--gray); border-radius: var(--wonky); font-variant-numeric: tabular-nums; pointer-events: none; }
 .target-name { color: var(--red); font-size: 19px; line-height: 1.1; }
 .target .bar { margin: 3px 0 2px auto; }

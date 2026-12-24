@@ -472,6 +472,7 @@ game.onEvent((event) => {
       setTimeout(() => sound.play('poof'), BUILD.flight * 1000);
       break;
     case 'siegeStarted':
+      field.introduce();
       sound.play('siege');
       break;
     case 'siegeLost':

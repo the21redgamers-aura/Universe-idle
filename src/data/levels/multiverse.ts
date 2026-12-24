@@ -46,6 +46,7 @@ const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'copierReady', name: 'Two of Everything', text: 'Finish the Copy Machine.', need: { buildPieces: 5 } },
   { id: 'mirrorTalk', name: 'Good Talk With Myself', text: 'Win the showdown with the other Guy.', need: { showdownStars: 1 } },
   { id: 'mirrorStars', name: 'Better Than Me', text: 'Win the showdown with the other Guy without getting hit.', need: { showdownStars: 3 } },
+  { id: 'multiverseGold', name: 'Gold in Every Copy', text: 'Turn a weapon of the Multiverse golden.', need: { golden: 1 } },
 ];
 
 const NEWS: NewsDef[] = [

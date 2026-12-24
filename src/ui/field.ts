@@ -1,5 +1,5 @@
 /** Everything that lies on top of the battlefield canvas: the target, the siege, notes and messages. */
-import { createUnveil } from './unveil.ts';
+import { createUnveil, createVersus } from './unveil.ts';
 import { toPicture } from './sprites.ts';
 import { garageHasWork, garageLines } from './machine-words.ts';
 import { SHOWDOWN } from '../data/showdown.ts';
@@ -49,6 +49,8 @@ export interface Field extends Part {
   clearMessages(): void;
   /** The first of a new weapon, or one that turned golden, in big. */
   unveil(weapon: number, golden?: boolean): void;
+  /** Introduces whoever guards a capital the family never took. Once for each of them. */
+  introduce(): void;
   /** Stops the needle of a Move, if one is swinging. */
   stopNeedle(): boolean;
   /** The R key: kick the pantry open. */
@@ -133,6 +135,8 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   let bagKey = '';
   const raidBoard = el('div', 'raid-board');
   const unveil = createUnveil();
+  const versus = createVersus();
+  const met = new Set<string>();
   const target = el('div', 'target', name, bar.root, status, duel, el('div', 'target-buttons', souvenirButton, fireButton, raidButton, redButton));
 
   // ---- notes and messages, top left
@@ -309,7 +313,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   roadBox.setAttribute('aria-label', 'Which road to take');
 
   const strip = el('div', 'strip', el('div', 'choices', stanceBox, roadBox, handBox), el('div', 'strip-start', moves.root), bonkButton, el('div', 'strip-end', tools));
-  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, bag, buffs, protest, dare, raidBoard, unveil.root, moves.needle), strip);
+  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, bag, buffs, protest, dare, raidBoard, unveil.root, versus.root, moves.needle), strip);
   root.setAttribute('aria-label', 'Battlefield');
 
   const waiting: { text: string; kind: string }[] = [];
@@ -331,6 +335,13 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   return {
     root,
     stopNeedle: () => moves.stop(),
+    introduce() {
+      const { state } = ui.game;
+      const place = currentTarget(state);
+      if (!place || state.run.conquered < state.progress.recordTerritories || met.has(`${state.levelId}-${place.id}`)) return;
+      met.add(`${state.levelId}-${place.id}`);
+      versus.show(...battlefield.rivals(place), place.name, place.wall ?? '');
+    },
     unveil: (weapon, golden) => unveil.show(ui.game.state, weapon, golden),
     raid,
     pressMove: (index) => moves.press(index),
