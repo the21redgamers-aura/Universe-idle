@@ -357,6 +357,41 @@ export interface AchievementDef {
 export const ENDINGS = ['rule', 'free', 'turn'] as const;
 export type Ending = (typeof ENDINGS)[number];
 
+/** What is different in a challenge run. Everything left out works as always. */
+export interface ChallengeRule {
+  onlyFirstWeapon?: boolean;
+  costGrowth?: number;
+  noBonking?: boolean;
+  noCaptains?: boolean;
+  wallMult?: number;
+  noSiegeCamp?: boolean;
+  allGeese?: boolean;
+  lootMult?: number;
+}
+
+/** What a trophy does, on every level and for good. */
+export interface TrophyReward {
+  firstWeaponMult?: number;
+  weaponCostMult?: number;
+  bonksPerSecond?: number;
+  freeCaptains?: number;
+  siegeBonksPerSecond?: number;
+  autoRetire?: boolean;
+}
+
+export interface ChallengeDef {
+  id: string;
+  name: string;
+  /** Places to take. */
+  goal: number;
+  text: string;
+  rule: ChallengeRule;
+  prize: string;
+  /** Said when it is won. */
+  won: string;
+  reward: TrophyReward;
+}
+
 export interface LevelDef {
   id: string;
   name: string;
@@ -379,6 +414,8 @@ export interface LevelDef {
   hands?: HandsDef;
   /** What the diary says about the pages after the last one, over and over. */
   endlessLines?: string[];
+  /** Special runs with a rule and a goal. */
+  challenges?: ChallengeDef[];
   /** What the tab for this level's own rule is called. */
   extraTab?: string;
   numbers: LevelNumbers;

@@ -4,7 +4,7 @@ import { doFeat } from './achievements.ts';
 import { RULES } from '../data/rules.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import {
-  atCapital, bonkValue, buyCount, canPrestige, chanceHelps, conquestOrder, conquestMult, crateMult, currentTarget, feverMult, fullWall, ideasLeft, landingGift, landingTarget, scoutGift,
+  atCapital, bonkValue, buyCount, canPrestige, challengeOf, chanceHelps, conquestOrder, conquestMult, crateMult, currentTarget, feverMult, fullWall, ideasLeft, landingGift, landingTarget, levelIsDone, medalMult, ruleOf, scoutGift, trophyTotals,
   lootPerSec, medalsFor, medalsToSpend, might, moveReady, nextTopic, nukeReady, offers, perkTotals, pockets, retakeHealth, siegeSeconds, special, stanceOf, trainingCost, unitGains, weaponCost, weaponCostMult,
   weakSpotDamage, weaponUnlocked, type BuyMode, type Offer,
 } from './formulas.ts';
@@ -87,6 +87,7 @@ export function capture(state: GameState, how: 'army' | 'siege' | 'nuke', emit: 
 
 /** One bonk. Returns the loot it earned. */
 export function bonk(state: GameState, weakSpot = false, emit: EventSink = ignoreEvents): number {
+  if (ruleOf(state).noBonking) return 0;
   const loot = bonkValue(state) * feverMult(state);
   const { siege } = state.run;
   gainLoot(state, loot);
@@ -100,7 +101,7 @@ export function bonk(state: GameState, weakSpot = false, emit: EventSink = ignor
 /** Hit the spot where the enemy dropped their guard. */
 export function hitChance(state: GameState, emit: EventSink = ignoreEvents): boolean {
   const { run, stats } = state;
-  if (run.chanceLeft <= 0) return false;
+  if (run.chanceLeft <= 0 || ruleOf(state).noBonking) return false;
   run.chanceLeft = 0;
   run.chanceIn = RULES.chance.everySeconds;
   if (!chanceHelps(state)) return false;
@@ -263,6 +264,7 @@ export function autoBuy(state: GameState, emit: EventSink = ignoreEvents): void 
  * They also know the rest of the shop. When something there is a far better deal, they leave the loot for you.
  */
 function captainsBuy(state: GameState, emit: EventSink): void {
+  if (ruleOf(state).noCaptains) return;
   const { run } = state;
   const { worstDeal } = RULES.autoBuy;
   const limit = state.settings.captainShare;
@@ -324,6 +326,7 @@ export function spawnDrop(state: GameState, rng: Rng, emit: EventSink = ignoreEv
     goose = false;
     state.progress.firstDropDone = true;
   }
+  if (ruleOf(state).allGeese) goose = true;
   state.run.dropIn = 0;
   state.run.drop = { prize, goose, clicks: 0, left: first ? RULES.drops.firstStaySeconds : dropStay(state), age: 0 };
   emit({ type: 'dropAppeared', goose });
@@ -516,7 +519,10 @@ export function carryRelic(state: GameState, place: string): boolean {
 /** Give the current run everything its perks promise. Safe to call twice. */
 export function applyStartPerks(state: GameState): void {
   const { run, progress } = state;
+  // A challenge starts with a rock and a dream.
+  if (run.challenge) return;
   const perks = perkTotals(state);
+  for (let i = 0; i < (trophyTotals(state).freeCaptains ?? 0); i++) run.captains[i] = true;
   perks.startOwned.forEach((count, i) => {
     run.owned[i] = Math.max(run.owned[i], count);
   });
@@ -547,6 +553,49 @@ export function buyPerk(state: GameState, id: string): boolean {
   state.progress.perks.push(id);
   applyStartPerks(state);
   return true;
+}
+
+// ---------------------------------------------------------------- challenges
+
+/** A run with an odd rule. The normal one waits, and nothing about it is lost. */
+export function startChallenge(state: GameState, id: string, rng: Rng): boolean {
+  const { run, progress } = state;
+  if (!progress.unlocked.challenges || run.challenge || state.trophies.includes(id)) return false;
+  if (!levelOf(state).challenges?.some((challenge) => challenge.id === id)) return false;
+  progress.paused = run;
+  state.run = { ...newRun(levelOf(state), run.start), challenge: id, captainOn: run.captainOn };
+  state.run.dropIn = dropWait(state, rng);
+  arriveAtTarget(state);
+  return true;
+}
+
+/** Back to the normal run. It kept earning in the meantime. Returns that loot. */
+export function endChallenge(state: GameState): number {
+  const { run, progress } = state;
+  if (!run.challenge || !progress.paused) return 0;
+  state.run = progress.paused;
+  progress.paused = null;
+  const loot = might(state) * run.time;
+  gainLoot(state, loot);
+  return loot;
+}
+
+/** The goal is reached: a trophy, and back to normal. */
+export function winChallenge(state: GameState, emit: EventSink = ignoreEvents): boolean {
+  const challenge = challengeOf(state);
+  if (!challenge || state.run.conquered < challenge.goal) return false;
+  if (!state.trophies.includes(challenge.id)) state.trophies.push(challenge.id);
+  const loot = endChallenge(state);
+  applyStartPerks(state);
+  emit({ type: 'challengeWon', id: challenge.id, loot });
+  return true;
+}
+
+/** Where the trophy is on the shelf and the player set a rule: is it time? */
+export function wantsToRetire(state: GameState): boolean {
+  const { autoRetire } = state.settings;
+  if (autoRetire <= 0 || !trophyTotals(state).autoRetire || !canPrestige(state) || levelIsDone(state) || state.run.siege) return false;
+  return medalMult(state, state.progress.medalsEarned + medalsFor(state)) >= medalMult(state) * autoRetire;
 }
 
 /** One more level of a family skill. Works right away and lasts forever, like a perk. */

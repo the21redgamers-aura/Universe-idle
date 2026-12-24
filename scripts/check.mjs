@@ -583,6 +583,43 @@ const CHECKS = {
     is(state.stats.landingsBlocked === 1 && state.run.lost === -1 && state.run.stance === 'attack', 'they did not go home');
     is((await page.locator('.messages').innerText()).includes('dents'), 'nobody says so');
   }],
+  'challenge: start one, leave it, and the normal run is back': [WIDE, { weapons: [90, 80, 70, 60, 50, 40, 30], conquered: 9, loot: 1e8, captains: 5, prestiges: 3, medals: 40 }, async (page) => {
+    const before = await hideThen(page);
+    await page.locator('.tab-extra').click();
+    await page.locator('#challenge-rockBottom').click();
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await wait(400);
+    is((await page.locator('.goal').innerText()).includes('0 of 7'), 'the goal is not shown');
+    is((await page.locator('.weapon:not(.mystery):visible').count()) === 1, 'more than one weapon for sale');
+    is((await page.locator('.weapon.mystery:visible').count()) === 0, 'it promises weapons that never come');
+    const during = await hideThen(page);
+    is(during.run.challenge === 'rockBottom' && during.progress.paused.owned[6] === before.run.owned[6], 'the normal run is not safe');
+    await page.reload();
+    await wait(600);
+    await page.locator('.goal').click();
+    await page.getByRole('button', { name: 'Leave the challenge' }).click();
+    await page.getByRole('button', { name: 'Back to my normal run' }).click();
+    await wait(400);
+    const after = await hideThen(page);
+    is(after.run.challenge === '' && after.run.conquered >= 9 && after.run.owned[6] >= 30 && after.progress.paused === null, 'the normal run did not come back');
+    is(!(await page.locator('.goal').isVisible()), 'the goal stays');
+  }],
+  'challenge: no bonking means no bonking': [WIDE, { weapons: [40], conquered: 3, prestiges: 3, medals: 40, challenge: 'pacifist' }, async (page) => {
+    const before = (await hideThen(page)).stats.bonks;
+    await page.keyboard.press('Space');
+    const field = await page.locator('canvas.battlefield').boundingBox();
+    await page.mouse.click(field.x + field.width * 0.7, field.y + field.height * 0.6);
+    await wait(200);
+    is((await hideThen(page)).stats.bonks === before, 'he bonked anyway');
+    is(await page.locator('.bonk, #bonk').first().isDisabled().catch(() => false) || (await page.locator('#bonk').getAttribute('aria-disabled')) === 'true', 'the button looks normal');
+  }],
+  'challenge: the last place wins the trophy': [WIDE, { weapons: [400], conquered: 6, prestiges: 3, medals: 40000, challenge: 'rockBottom', challengeAt: 6 }, async (page) => {
+    await page.waitForFunction(() => document.querySelector('.dialog')?.innerText.includes('You won Rock Bottom'), null, { timeout: 25000 });
+    await wait(1100);
+    await page.getByRole('button', { name: 'Nice' }).click();
+    const state = await hideThen(page);
+    is(state.trophies.includes('rockBottom') && state.run.challenge === '', 'no trophy');
+  }],
   'a lost world comes back by itself': [WIDE, { ...SPACE, lost: true }, async (page) => {
     is((await page.locator('.land.lost').count()) === 1, 'the map does not show the lost world');
     is((await page.locator('.target-name, .target b').first().innerText()).includes('Blorbs on Mars'), 'the enemy box does not say who is there');

@@ -2,7 +2,7 @@
 import { RULES } from '../data/rules.ts';
 import { TRAINING } from '../data/training.ts';
 import { buyPerk, canBuyPerk, train } from '../engine/actions.ts';
-import { canPrestige, isGoodTimeToRetire, medalMult, medalsFor, medalsToSpend, trainingCost } from '../engine/formulas.ts';
+import { canPrestige, challengeOf, isGoodTimeToRetire, medalMult, medalsFor, medalsToSpend, trainingCost, trophyTotals } from '../engine/formulas.ts';
 import { formatPercent, formatTime, guyName } from '../engine/num.ts';
 import { generationOf, levelOf, wholeFamily, type Ancestor, type GameState } from '../engine/state.ts';
 import { hasIcon, icon } from './art/icons.ts';
@@ -42,6 +42,18 @@ export function createLegends(ui: Ui): Part {
     if (canPrestige(ui.game.state)) ui.confirmRetire();
   }, 'Retire as a Legend');
   retire.id = 'retire';
+  // The goose trophy: Guy retires when everything would get this much stronger.
+  const auto = RULES.challenges.autoRetireChoices.map((times) => {
+    const element = button('mode', () => {
+      ui.game.state.settings.autoRetire = times;
+      ui.game.save();
+      ui.refresh();
+    }, times === 0 ? 'Never' : `${times}x stronger`);
+    return { times, element };
+  });
+  const autoRetire = el('div', 'auto-retire', el('span', '', 'Retire by himself at:'), ...auto.map((a) => a.element));
+  autoRetire.setAttribute('role', 'group');
+  autoRetire.setAttribute('aria-label', 'Retire by himself');
   const medalMath = el('div', 'retire-hint');
   const purse = el('div', 'purse');
 
@@ -132,7 +144,7 @@ export function createLegends(ui: Ui): Part {
       ...wholeFamily(state).slice(-PORTRAITS).reverse().map((a) => portrait(a.generation, a.seed, familyFact(state, a))));
   };
 
-  const root = el('section', 'panel legends', el('div', 'retire-box', retire, star, retireText, retireHint, medalMath), perksBox, trainingBox, wallBox);
+  const root = el('section', 'panel legends', el('div', 'retire-box', retire, star, retireText, retireHint, medalMath, autoRetire), perksBox, trainingBox, wallBox);
   root.setAttribute('aria-label', 'Legends');
 
   /** String from pin to pin. Between rows it runs around the outside and along the gap, so it never crosses the text. */
@@ -167,12 +179,15 @@ export function createLegends(ui: Ui): Part {
       setOff(retire, !ready);
       setClass(retire, 'ready', ready);
       setHidden(star, !isGoodTimeToRetire(state));
-      setText(retireText, ready
+      const challenge = challengeOf(state);
+      setText(retireText, challenge ? `Nobody retires in the middle of ${challenge.name}. Win it or leave it first.` : ready
         ? `Retire now for ${medalText(state, medals)}. Everything gets ${stronger(state, medalMult(state, progress.medalsEarned + medals) / medalMult(state))} stronger, for good.`
         : `You would get ${medalText(state, medals)}. ${guyName(generationOf(state))} can retire at ${RULES.prestige.minMedals}.`);
       setText(retireHint, progress.prestiges > 0
         ? `This run: ${places(state, run.conquered)}. Most in one run so far: ${progress.recordTerritories}. Most ${levelOf(state).medalWord[1]} from one run: ${number(state, Math.max(0, ...progress.family.map((a) => a.medals)))}.`
         : `${capitalized(levelOf(state).medalWord[1])} grow with all the loot you earn in one run.`);
+      setHidden(autoRetire, !trophyTotals(state).autoRetire);
+      for (const { times, element } of auto) element.setAttribute('aria-pressed', String(state.settings.autoRetire === times));
       const { medalBonus } = levelOf(state).numbers;
       setText(medalMath, `Every ${levelOf(state).medalWord[0]} you ever earn adds ${formatPercent(medalBonus)}, and the next one adds just as much. ${number(state, progress.medalsEarned)} earned makes everything ${number(state, medalMult(state))}x stronger. Spending them never lowers that.`);
       setHidden(medalMath, progress.prestiges === 0);

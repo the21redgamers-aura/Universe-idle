@@ -213,6 +213,9 @@ b { font-weight: 400; color: var(--blue); }
 .strip:has(.stances:not([hidden])) { grid-template-columns: auto auto 1fr; }
 .stances .mode[aria-pressed='true'] { background: var(--yellow); color: #333; border-color: var(--gray); }
 .landing { padding: 3px 10px; background: var(--sheet); border: 2px solid var(--red); border-radius: var(--wonky); color: var(--red); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.goal { justify-self: start; padding: 3px 10px; background: var(--note); border: 2px solid var(--gray); border-radius: var(--wonky); color: var(--note-ink); font-size: 18px; cursor: pointer; pointer-events: auto; }
+.friend.busy { opacity: 0.55; cursor: help; }
+.auto-retire { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .landing.ready { border-color: var(--green); color: var(--green); }
 :is(.telescope-button, .pencil-button) { display: flex; align-items: center; gap: 8px; padding: 4px 16px 4px 8px; font-size: 22px; pointer-events: auto; }
 :is(.telescope-button, .pencil-button) svg { width: 44px; height: 46px; }

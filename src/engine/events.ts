@@ -25,6 +25,7 @@ export type GameEvent =
   | { type: 'friendJoined'; friend: number }
   | { type: 'relicFound'; relic: number }
   | { type: 'studied'; topic: string }
+  | { type: 'challengeWon'; id: string; loot: number }
   | { type: 'unlocked'; id: UnlockId };
 
 export type EventSink = (event: GameEvent) => void;

@@ -1,11 +1,11 @@
 /** Puts the page together: the loop, input, tabs and messages. */
 import './ui/style.css';
 import { RULES } from './data/rules.ts';
-import { bonk, claimDrop, hitChance, hitSaucer, ruleNotebook } from './engine/actions.ts';
+import { bonk, claimDrop, hitChance, hitSaucer, ruleNotebook, endChallenge, startChallenge, wantsToRetire } from './engine/actions.ts';
 import { PENS } from './data/pens.ts';
 import type { Ending } from './data/types.ts';
 import { LEVELS } from './data/levels/index.ts';
-import { conquestOrder, isGoodTimeToRetire, medalsToSpend } from './engine/formulas.ts';
+import { conquestOrder, isGoodTimeToRetire, medalsToSpend, ownBonks, ruleOf } from './engine/formulas.ts';
 import { formatPercent, formatTime, guyName } from './engine/num.ts';
 import { generationOf, levelOf, wholeFamily, type GameState } from './engine/state.ts';
 import { newLevelWaiting } from './engine/travel.ts';
@@ -57,6 +57,7 @@ let pen = '';
 
 const battlefield = new Battlefield(el('canvas', 'battlefield'), {
   bonk(weakSpot) {
+    if (ruleOf(game.state).noBonking) return null;
     if (!limiter.allow(performance.now())) return null;
     sound.play(weakSpot ? 'weak' : 'bonk');
     if (weakSpot) hitChance(game.state, game.emit);
@@ -105,15 +106,15 @@ const topbar = createTopbar(ui);
 const coach = createCoach(ui, app);
 const field = createField(ui, battlefield, coach, () => battlefield.bonk());
 // These know the weapons, places and perks of one level, so another level gets new ones.
-const levelParts = () => ({ shop: createShop(ui), captains: createCaptains(ui), extra: createExtra(ui, () => ui.decide()), scrapbook: createScrapbook(ui), map: createMap(ui), legends: createLegends(ui), more: createMore(ui, applySettings) });
+const levelParts = () => ({ shop: createShop(ui), captains: createCaptains(ui), extra: createExtra(ui, () => ui.decide(), changeRun), scrapbook: createScrapbook(ui), map: createMap(ui), legends: createLegends(ui), more: createMore(ui, applySettings) });
 let parts = levelParts();
 const ticker = createTicker(ui);
 
 const TABS: { id: TabId; label: string; ready: (state: GameState) => boolean }[] = [
   { id: 'army', label: 'Army', ready: (s) => Boolean(s.progress.unlocked.shop) },
   { id: 'captains', label: 'Captains', ready: (s) => Boolean(s.progress.unlocked.captains) },
-  // Every level after the solar system has a page of its own. Its name comes from the level.
-  { id: 'extra', label: 'Extra', ready: (s) => Boolean(levelOf(s).extraTab && (s.progress.unlocked.friends || s.progress.unlocked.relics || s.progress.unlocked.hands)) },
+  // Almost every level has a page of its own. Its name comes from the level.
+  { id: 'extra', label: 'Extra', ready: (s) => Boolean(levelOf(s).extraTab && (s.progress.unlocked.friends || s.progress.unlocked.relics || s.progress.unlocked.hands || s.progress.unlocked.challenges)) },
   { id: 'scrapbook', label: 'Scrapbook', ready: (s) => s.progress.postcards.some((stars) => stars >= 0) },
   { id: 'map', label: 'Map', ready: (s) => Boolean(s.progress.unlocked.map) },
   { id: 'legends', label: 'Legends', ready: (s) => Boolean(s.progress.unlocked.legends) },
@@ -276,7 +277,7 @@ function refresh(): void {
     } else if (unlocked.world && !notesDone.world) {
       notesDone.world = true;
       openVictory();
-    }
+    } else if (tab !== 'scrapbook' && wantsToRetire(state)) retire(state.run.start);
   }
 }
 
@@ -456,6 +457,18 @@ game.onEvent((event) => {
     case 'studied':
       sound.play('upgrade');
       break;
+    case 'challengeWon': {
+      const won = levelOf(state).challenges!.find(({ id }) => id === event.id)!;
+      sound.play('fanfare');
+      battlefield.reset();
+      game.save();
+      openDialog(`You won ${won.name}!`, [
+        el('p', '', won.won),
+        el('p', 'strong', won.prize),
+        el('p', '', `Your normal run is back. Its army earned ${number(state, event.loot)} loot in the meantime.`),
+      ], [{ label: 'Nice', main: true }], { surprise: true });
+      break;
+    }
     case 'chanceHit':
       break;
     case 'dropMissed':
@@ -468,6 +481,19 @@ function claim(): void {
   const { state } = game;
   if (claimDrop(state, game.rng, game.emit) === 'almost') sound.play('goose');
   refresh();
+}
+
+/** Into a challenge, or with '' back to the normal run. */
+function changeRun(id: string): void {
+  const { state } = game;
+  // The normal run is safe on disk before anything changes.
+  game.save();
+  if (id) startChallenge(state, id, game.rng);
+  else ui.say(`Back to normal. Your army earned ${number(state, endChallenge(state))} loot in the meantime.`);
+  game.save();
+  sound.play('paper');
+  battlefield.reset();
+  ui.openTab('army');
 }
 
 function retire(start: string): void {
@@ -594,6 +620,7 @@ function loop(now: number): void {
       nextHold = Math.max(now, nextHold + 1000 / RULES.bonk.holdPerSecond);
       battlefield.bonk();
     }
+    battlefield.helpingHand(ownBonks(game.state), now);
     battlefield.draw(game.state, now);
   }
   const frame = wobbleFrame(now, battlefield.motion.still);

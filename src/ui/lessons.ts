@@ -309,6 +309,13 @@ export const LESSONS: Lesson[] = [
     more: (s) => `A lost world stops giving its loot bonus until you take it back. That takes ${formatPercent(levelOf(s).invaders!.retakeShare)} of the damage it took the first time, and your army does it by itself.`,
   },
   {
+    id: 'challenges', title: 'Challenges',
+    exists: (s) => levelOf(s).challenges !== undefined,
+    ready: (s) => has(s, 'challenges'), used: (_, c) => c.tab === 'extra', point: ['.tab-extra'], stays: true,
+    note: () => 'Challenges are open! Short runs with an odd rule. Each one you win makes every level easier, for good.',
+    more: () => 'A challenge starts with one rock and has a goal. Your normal run waits and its army keeps earning. You can leave any time, and every trophy helps on all levels.',
+  },
+  {
     id: 'away', title: 'Closing the game', quiet: true,
     ready: (s) => has(s, 'rates'),
     note: () => '',

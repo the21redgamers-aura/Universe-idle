@@ -103,6 +103,12 @@
 
 Earth and solar, simulator with achievements on (average of 5 seeds): active 1.9 to 2.1 h, casual 2.4 to 2.5 h, check-in 4.3 to 4.5 h. First retirement 21 to 33 min. All inside the Phase 4 row of section 21.
 
+## Challenges (plan section 18)
+Six runs with one odd rule each (`src/data/challenges.ts`), on their own Earth tab after the third retirement. The normal
+run is put aside in `progress.paused`, keeps earning, and comes back when the challenge is won or left. A won challenge
+leaves a trophy that helps on every level. `sim/pool.ts` `simulateChallenge` plays them, `tests/pacing.challenges.test.ts`
+keeps each at 8 to 15 minutes for the active player.
+
 ## Player wishes (24 December, after the user played it)
 In this order. Tick off here when it was used in a real browser.
 - [x] Bonk button glitches when clicked fast
@@ -123,7 +129,12 @@ In this order. Tick off here when it was used in a real browser.
 - [x] The Galaxy
 - [x] The Universe
 - [x] The Multiverse and the ending
-- [ ] Known weak spots: late territories alike, start of space, Ceres, Blorbs without stakes
+- [x] Blorbs without stakes: scouts and saucers you bonk
+- [x] Challenges from the plan
+- [ ] Late Earth territories feel alike: a choice of two roads
+- [ ] Rebellions from the plan
+- [ ] An endless mode after the ending ("don't be afraid to use like 20e54 loot")
+- [ ] Known weak spots: Ceres is a big jump, the space map is a bit empty
 - [ ] Only after all that: a setting for another graphics style (3D)
 
 ## Decisions
@@ -136,6 +147,12 @@ In this order. Tick off here when it was used in a real browser.
   about 17 h and can not retire before 2.5 h, because at minute 0 there is nothing to buy. The plan's own reference
   (4.4 h, first prestige under 35 min) only fits if the 60 purchases are an allowance, refilled every 30 minutes and
   spent as loot comes in. One check-in purchase is a click or a short hold: up to 5 of one weapon.
+- **Challenges differ from the plan in three places.** Rock Bottom's reward was "captains buy 10 at a time", which would do
+  nothing, because captains already buy as many as they like: now the first weapon of every level hits 10x. Speed Bump's
+  "auto-siege uses bonk upgrades" became 5 bonks per second by himself in sieges, on top of 2 everywhere from Pacifist-ish.
+  The goals (7 to 15 places) come from the simulator, so that each takes about 10 minutes.
+- Challenges only finish while somebody is playing, so nobody misses the prize. They start without start perks.
+- Turning the page leaves the trophies behind, like everything except the three keepsakes of the ending.
 - Check of the formulas: with no start bonus and captains quiet, first-run weapon times match the plan's sample
   (Stick 0.3, Knuckles 1.4, Knife 3.2, Spear 6.8, Axe 10.8, Sword 20.2 minutes).
 - Perks help the current run right away. The plan gives you medals after the reset, so "start with 25 rocks" would

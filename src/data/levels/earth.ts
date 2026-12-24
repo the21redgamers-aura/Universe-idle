@@ -1,3 +1,4 @@
+import { CHALLENGES } from '../challenges.ts';
 import { EARTH_POSTCARDS } from '../postcards.ts';
 import { EARTH_MOVES } from '../moves.ts';
 import type { LevelDef } from '../types.ts';
@@ -12,6 +13,8 @@ export const EARTH: LevelDef = {
   placeWord: ['territory', 'territories'],
   medalWord: ['medal', 'medals'],
   next: 'solar',
+  challenges: CHALLENGES,
+  extraTab: 'Challenges',
   numbers: {
     costGrowth: 1.15,
     weaponBaseCost: [10, 72, 530, 4100, 32000, 2.6e5, 2.2e6, 1.9e7, 1.7e8, 1.5e9, 1.4e10, 1.3e11, 1.3e12, 1.3e13, 1.3e14, 1.4e15, 1.4e16, 1.6e17, 1.7e18, 2e19],

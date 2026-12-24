@@ -9,7 +9,7 @@ export const SAVE_VERSION = 1;
 /** Systems that stay completely hidden until they unlock (section 14). */
 export const UNLOCKS = [
   'loot', 'shop', 'rates', 'upgrades', 'map', 'captains', 'siege', 'drops', 'legends', 'perks', 'world',
-  'stance', 'friends', 'research', 'relics', 'hands',
+  'stance', 'friends', 'research', 'relics', 'hands', 'challenges',
 ] as const;
 export type UnlockId = (typeof UNLOCKS)[number];
 
@@ -89,6 +89,8 @@ export interface RunState {
   retakeDamage: number;
   /** Topics the Lab has finished in this run. */
   research: string[];
+  /** The challenge this run is, or '' for a normal one. */
+  challenge: string;
 }
 
 export interface Ancestor {
@@ -117,6 +119,8 @@ export interface Progress {
   lessons: number[];
   /** This level goes on without an end. */
   endless: boolean;
+  /** The normal run, while a challenge is going on. */
+  paused: RunState | null;
   /** The best result on each postcard: -1 is not found yet, then 0 to 3 stars. */
   postcards: number[];
   /** Seconds until each postcard pays again. */
@@ -190,6 +194,8 @@ export interface Settings {
   showTimes: boolean;
   /** Let the perk pick the hand. */
   autoHand: boolean;
+  /** Retire by itself once everything gets this much stronger. 0 is never. */
+  autoRetire: number;
   /** Tag the best deal in the shop. */
   showBestDeal: boolean;
   /** Hide weapons that hardly matter anymore. */
@@ -213,6 +219,8 @@ export interface GameState {
   endings: Ending[];
   pages: number;
   pen: string;
+  /** Challenges won, by id. */
+  trophies: string[];
   /** The other levels, by id. */
   parked: Record<string, Parked>;
 }
@@ -267,6 +275,7 @@ export function newRun(level: LevelDef, start: string): RunState {
     lost: -1,
     retakeDamage: 0,
     research: [],
+    challenge: '',
   };
 }
 
@@ -287,6 +296,7 @@ export function newSettings(): Settings {
     quartermasterShare: RULES.autoBuy.maxShareOfLoot,
     showTimes: false,
     autoHand: true,
+    autoRetire: 0,
     showBestDeal: true,
     foldSmall: false,
     backupReminderDone: false,
@@ -307,6 +317,7 @@ export function newProgress(level: LevelDef, guySeed: number): Progress {
     carried: [],
     lessons: [0, 0, 0],
     endless: false,
+    paused: null,
     hiredEver: Array(level.weapons.length).fill(false),
     prestiges: 0,
     recordTerritories: 0,
@@ -367,6 +378,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
     endings: [],
     pages: 0,
     pen: '',
+    trophies: [],
     parked: {},
   };
 }

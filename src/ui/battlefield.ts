@@ -230,6 +230,14 @@ export class Battlefield {
     if (loot !== null) this.showBonk(loot, weakSpot);
   }
 
+  /** Guy swings by himself: only the picture, the engine does the counting. */
+  helpingHand(perSecond: number, now: number): void {
+    if (perSecond <= 0 || this.motion.still || now - this.lastBonk < 1000 / Math.min(perSecond, 4)) return;
+    this.lastBonk = now;
+    this.punch = 0.3;
+    this.swing = !this.swing;
+  }
+
   /** The letter that hits the weak spot right now, for keyboard players. */
   weakKey(): string | null {
     return this.weakSpot()?.key ?? null;

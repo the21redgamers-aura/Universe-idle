@@ -6,7 +6,7 @@ import { handsAreOn, throwMult } from '../engine/guards.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { newLevelWaiting } from '../engine/travel.ts';
 import {
-  armySiegeShare, atCapital, conquestMult, conquestOrder, currentTarget, enemyHand, handOf, landingGift, levelIsDone, lootPerSec, nukeReady, perkTotals, secondsToCapture, special, stanceOf,
+  armySiegeShare, atCapital, challengeOf, conquestMult, conquestOrder, currentTarget, enemyHand, handOf, landingGift, levelIsDone, lootPerSec, nukeReady, perkTotals, secondsToCapture, special, stanceOf,
 } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import { icon } from './art/icons.ts';
@@ -79,7 +79,9 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   // After the last page, the pencil waits in the same corner.
   const pencil = button('pencil-button big ready', () => ui.decide());
   pencil.innerHTML = `${toSvg(icon('penPage'))}<span>Your pencil</span>`;
-  const corner = el('div', 'corner', telescope, pencil, landing, siegeButton, estimate, coach.note, messages);
+  // What a challenge run is about.
+  const goal = button('goal', () => ui.openTab('extra'));
+  const corner = el('div', 'corner', goal, telescope, pencil, landing, siegeButton, estimate, coach.note, messages);
   const buffs = el('div', 'buffs');
 
   // ---- the one button on the first page
@@ -236,6 +238,11 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
         run.fever > 0 ? `Bonk Fever ${RULES.drops.feverMult}x: ${formatTime(run.fever)}` : '',
       ].filter(Boolean).map((tag) => `<span class="tag">${tag}</span>`).join(''));
       moves.update();
+      const challenge = challengeOf(state);
+      setHidden(goal, !challenge);
+      if (challenge) setText(goal, `${challenge.name}: ${run.conquered} of ${challenge.goal}`);
+      setText(bonkButton, challenge?.rule.noBonking ? 'No bonking.' : 'Bonk.');
+      setOff(bonkButton, Boolean(challenge?.rule.noBonking));
       setHidden(tools, !unlocked.shop);
       const big = ui.fightIsBig();
       if (big) setText(bigLoot, `${number(state, run.loot, 'down')} loot`);

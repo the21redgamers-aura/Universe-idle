@@ -1,6 +1,6 @@
 /** Fake players from section 21. They play the real engine, so this is how we know the game is not boring. */
 import {
-  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, hitSaucer, nuke, prestige, setStance, scorePostcard, startSiege, study, throwHand, train, useMove,
+  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, hitSaucer, nuke, prestige, setStance, scorePostcard, startChallenge, startSiege, study, throwHand, train, useMove,
 } from '../src/engine/actions.ts';
 import { RULES } from '../src/data/rules.ts';
 import { LEVELS } from '../src/data/levels/index.ts';
@@ -8,7 +8,7 @@ import type { PerkDef } from '../src/data/types.ts';
 import type { EventSink } from '../src/engine/events.ts';
 import {
   armySiegeDamage, atCapital, bestRelics, bonkValue, canPrestige, conquestMult, enemyHand, isGoodTimeToRetire, levelIsDone,
-  lootPerSec, might, moveReady, nextMilestone, offers, runWithOffer, siegeSeconds, trainingToBuy, unitGains, weaponCost, weaponCostMult, weaponUnlocked,
+  lootPerSec, might, moveReady, nextMilestone, offers, ruleOf, runWithOffer, siegeSeconds, trainingToBuy, unitGains, weaponCost, weaponCostMult, weaponUnlocked,
 } from '../src/engine/formulas.ts';
 import { beaterOf } from '../src/engine/guards.ts';
 import { rngFor } from '../src/engine/rng.ts';
@@ -73,6 +73,8 @@ export interface SimResult {
   firstPrestigeMinutes: number;
   longestCapitalMinutes: number;
   longestGapMinutes: number;
+  /** How long the challenge took, if there was one. */
+  challengeMinutes: number;
 }
 
 /** Perks the reference model leaves out: they only help real people. */
@@ -128,7 +130,7 @@ function best(state: GameState, player: Player, bonksPerSecond: number, emit: Ev
   return pick;
 }
 
-export function play(player: Player, seed: number, start = 'rome', levelId = 'earth'): SimResult {
+export function play(player: Player, seed: number, start = 'rome', levelId = 'earth', challenge = ''): SimResult {
   const state = newGame(seed, 0, levelId);
   if (levelId !== 'earth') {
     state.achievements = ORDER.slice(0, ORDER.indexOf(levelId)).flatMap((id) => LEVELS[id].achievements.slice(0, ACHIEVEMENTS_BY_THEN[id]).map((a) => a.id));
@@ -141,13 +143,14 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
 
   const result: SimResult = {
     player: player.name, start, finished: false, hours: 0, runs: [],
-    firstPrestigeMinutes: 0, longestCapitalMinutes: 0, longestGapMinutes: 0,
+    firstPrestigeMinutes: 0, longestCapitalMinutes: 0, longestGapMinutes: 0, challengeMinutes: 0,
   };
   let now = 0;
   let lastPurchase = 60;
   let nextLook = 0;
   let purchasesLeft = 0;
   let bonkDebt = 0;
+  let started = -1;
   let playingUntil = 0;
   let willCatch: boolean | null = null;
   let willHit: boolean | null = null;
@@ -178,7 +181,7 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
     const opening = now < player.openingSeconds;
     // Nobody shops or bonks with a postcard in their hands.
     const playing = now < playingUntil;
-    const idleBonks = playing ? 0 : opening ? player.openingBonks : player.laterBonks;
+    const idleBonks = playing || ruleOf(state).noBonking ? 0 : opening ? player.openingBonks : player.laterBonks;
     if (now >= nextLook) {
       purchasesLeft = player.buysPerLook;
       nextLook = now + player.looksEvery;
@@ -193,6 +196,12 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
           if (inModel(perk)) buyPerk(state, perk.id);
         }
         for (let skill = trainingToBuy(state); skill !== null; skill = trainingToBuy(state)) train(state, skill);
+        // Six side trips, not part of the way through the level: only when somebody asks for one.
+        if (challenge && state.progress.prestiges === RULES.challenges.afterPrestiges) {
+          tick(state, STEP, rng);
+          startChallenge(state, challenge, rng);
+          started = now;
+        }
         continue;
       }
       while (purchasesLeft > 0) {
@@ -265,6 +274,10 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
       }
     });
     result.longestCapitalMinutes = Math.max(result.longestCapitalMinutes, state.run.capitalTime / 60);
+    if (started >= 0 && !state.run.challenge) {
+      result.challengeMinutes = (now - started) / 60;
+      break;
+    }
     if (levelIsDone(state)) {
       result.finished = true;
       break;

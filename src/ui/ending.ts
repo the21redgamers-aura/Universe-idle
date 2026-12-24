@@ -246,7 +246,7 @@ function openTurnDialog(ui: Ui, decide: Decisions): void {
   let pen = PENS.find((p) => p.id !== state.pen && p.id !== '')!.id;
   const pens = penButtons((id) => { pen = id; }, () => pen);
   openDialog('Turn the page?', [
-    el('p', '', 'This starts a whole new game: Earth, one guy, one rock. Every army, medal, perk, friend and relic stays behind on this page.'),
+    el('p', '', 'This starts a whole new game: Earth, one guy, one rock. Every army, medal, perk, trophy, friend and relic stays behind on this page.'),
     el('ul', 'facts',
       el('li', '', `You earn ${times(RULES.endings.pageLoot)} loot on every level, for good${state.pages > 0 ? `. With this page it is ${times(pagesMult(state) * RULES.endings.pageLoot)}` : ''}.`),
       el('li', '', 'Your achievements stay, and so does their Morale.'),

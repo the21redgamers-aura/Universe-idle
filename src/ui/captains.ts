@@ -1,7 +1,7 @@
 /** The Captains tab: everyone who works for you, and how much of your loot they may spend. */
 import { RULES } from '../data/rules.ts';
 import { buyOffer } from '../engine/actions.ts';
-import { globalMult, might, offers, perkTotals, weaponMight, weaponUnlocked } from '../engine/formulas.ts';
+import { globalMult, might, offers, perkTotals, ruleOf, weaponMight, weaponUnlocked } from '../engine/formulas.ts';
 import { formatPercent } from '../engine/num.ts';
 import { buyerName, levelOf } from '../engine/state.ts';
 import { captainArt } from './art/looks.ts';
@@ -104,8 +104,8 @@ export function createCaptains(ui: Ui): Part {
         setText(name, `${weapon.captain}${weapon.captainNote ? ` (${weapon.captainNote})` : ''}`);
         const share = total > 0 ? (weaponMight(state, i) * all) / total : 0;
         setText(job, hired
-          ? `Leads ${run.owned[i]} ${weapon.plural}, ${formatPercent(share)} of your might.`
-          : `Wants to lead your ${weapon.plural}. ${offer ? `Costs ${cost(state, offer.cost)} loot.` : `Shows up at ${numbers.captainAt} owned. You have ${run.owned[i]}.`}`);
+          ? ruleOf(state).noCaptains ? 'On strike.' : `Leads ${run.owned[i]} ${weapon.plural}, ${formatPercent(share)} of your might.`
+          : ruleOf(state).noCaptains ? 'On strike until this challenge is over. They want better snacks.' : `Wants to lead your ${weapon.plural}. ${offer ? `Costs ${cost(state, offer.cost)} loot.` : `Shows up at ${numbers.captainAt} owned. You have ${run.owned[i]}.`}`);
         setText(quote, `"${captainLines[i][run.owned[i] % captainLines[i].length]}"`);
         setHidden(quote, !hired);
         setHidden(act, !hired && !offer);

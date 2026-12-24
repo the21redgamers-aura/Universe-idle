@@ -33,6 +33,13 @@ export const RULES = {
   revealAtShareOfCost: 0.5,
   shopUnlocksAtLoot: 10,
 
+  challenges: {
+    /** They show up after this many retirements. */
+    afterPrestiges: 3,
+    /** "Retire by yourself once everything gets this much stronger." 0 is never. */
+    autoRetireChoices: [0, 1.5, 2, 3, 5] as readonly number[],
+  },
+
   siege: {
     /** The very first capital waits this long for the player before the normal auto-win rule applies. */
     firstGuidedWaitSeconds: 45,

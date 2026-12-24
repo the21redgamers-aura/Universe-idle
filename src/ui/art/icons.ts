@@ -18,7 +18,18 @@ const map = (p: Pen, folds: number): void => {
   p.curve([-22, 10, -8, -2, 4, 6, 16, -8], { ink: 'red', width: 2.4 }).line([12, -12, 21, -4], { ink: 'red' }).line([21, -12, 12, -4], { ink: 'red' });
 };
 
+/** One for each challenge. */
+const CHALLENGE_ICONS = {
+  rockBottom: (p: Pen) => { p.line([-32, 26, 32, 26], { width: 4 }).at(0, 5, () => WEAPON_ART[0].item(p), 0, 1.7).line([-24, -28, -24, -10], { ink: 'red', width: 3 }).line([-30, -16, -24, -9, -18, -16], { ink: 'red', width: 3 }).line([24, -28, 24, -10], { ink: 'red', width: 3 }).line([18, -16, 24, -9, 30, -16], { ink: 'red', width: 3 }); },
+  budgetCuts: (p: Pen) => { p.rect(-30, -14, 60, 30, { fill: 'green' }).circle(0, 1, 9, { fill: 'yellow' }).line([14, -26, 6, -8, 16, 4, 6, 28], { ink: 'paper', width: 6 }).line([14, -26, 6, -8, 16, 4, 6, 28], { ink: 'red', width: 2.4 }); },
+  pacifist: (p: Pen) => { p.circle(0, 0, 33, { ink: 'red', width: 3.6 }).at(0, 27, () => stickman(p, { front: [14, -34], back: [-14, -34], face: 'happy' }), 0, 0.52).line([-23, -23, 23, 23], { ink: 'red', width: 3.6 }); },
+  noCaptains: (p: Pen) => { p.at(-8, 28, () => stickman(p, { front: [22, -84], face: 'angry' }, { hat: () => p.at(3, -87, () => hats.helmet(p, 'main')) }), 0, 0.58).line([10, -14, 10, 26], { width: 3 }).rect(-8, -36, 40, 22, { fill: 'yellow' }); for (const [x, y] of [[0, -28], [0, -22]]) p.line([x, y, x + 24, y], { ink: 'red', width: 2.4 }); },
+  speedBump: (p: Pen) => { for (const [x, y] of [[-30, 8], [-10, 8], [10, 8], [-20, -6], [0, -6], [-10, -20], [10, -20], [-30, -20], [20, -6]]) p.rect(x, y, 19, 13, { fill: 'red', width: 2.2 }); p.line([-34, 24, 34, 24], { width: 4 }); },
+  gooseGovernment: (p: Pen) => { p.blob([-26, 14, -12, 2, 8, 4, 18, 14, 8, 26, -16, 26]).blob([8, 8, 8, -14, 18, -20, 22, -10, 18, 10]).dot(16, -13, 2.4).shape([21, -12, 33, -8, 21, -6], { fill: 'yellow' }).at(14, -10, () => hats.topHat(p), 0, 0.7).line([-6, 27, -6, 33]).line([4, 27, 4, 33]); },
+};
+
 const ICONS = {
+  ...CHALLENGE_ICONS,
   medal,
   soundOn: (p: Pen) => { p.shape([-20, -7, -9, -7, 4, -19, 4, 19, -9, 7, -20, 7], { fill: 'main' }).arc(6, 0, 10, -50, 50).arc(6, 0, 19, -50, 50); },
   soundOff: (p: Pen) => { p.shape([-20, -7, -9, -7, 4, -19, 4, 19, -9, 7, -20, 7], { fill: 'faint' }).line([12, -9, 26, 9]).line([26, -9, 12, 9]); },

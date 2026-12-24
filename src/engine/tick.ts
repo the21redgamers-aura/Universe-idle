@@ -1,8 +1,8 @@
 import { RULES } from '../data/rules.ts';
-import { autoBuy, claimDrop, dealDamage, dropWait, findPostcards, findRelics, gainLoot, land, meetFriends, scoutLeaves, sendScout, spawnDrop, startSiege, warnOfLanding } from './actions.ts';
+import { autoBuy, claimDrop, dealDamage, dropWait, findPostcards, findRelics, gainLoot, land, meetFriends, scoutLeaves, sendScout, spawnDrop, startSiege, warnOfLanding, winChallenge } from './actions.ts';
 import { checkAchievements, doFeat } from './achievements.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
-import { armySiegeShare, atCapital, canPrestige, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, special } from './formulas.ts';
+import { armySiegeShare, atCapital, bonkValue, canPrestige, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, ownBonks, ruleOf, special } from './formulas.ts';
 import { pow } from './num.ts';
 import { between, type Rng } from './rng.ts';
 import { levelOf, type GameState, type UnlockId } from './state.ts';
@@ -49,6 +49,8 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
     tickInvaders(state, dt, rng, emit);
   }
   checkUnlocks(state, emit);
+  // Not while away: the report should be about one run.
+  if (state.run.challenge && !options.offline) winChallenge(state, emit);
   // Once a second is plenty.
   if (Math.floor(run.time) !== Math.floor(run.time - dt)) checkAchievements(state, emit);
 }
@@ -58,11 +60,14 @@ function fight(state: GameState, dt: number, income: number, offline: boolean, e
   if (atCapital(state)) {
     // Siege Camp: stickmen with spoons. This is what stops long stalls.
     run.capitalTime += dt;
-    run.wall *= pow(levelOf(state).numbers.siegeCampKeepPerMinute, dt / 60);
+    if (!ruleOf(state).noSiegeCamp) run.wall *= pow(levelOf(state).numbers.siegeCampKeepPerMinute, dt / 60);
   }
   trample(state, dt, emit);
   const { siege } = run;
-  dealDamage(state, income * conquestMult(state), emit);
+  // Guy swings by himself, once there is a trophy for that.
+  const byHand = ownBonks(state) * bonkValue(state) * dt;
+  if (byHand > 0) gainLoot(state, byHand);
+  dealDamage(state, (income + byHand) * conquestMult(state), emit);
   if (siege && run.siege === siege) {
     siege.left -= dt;
     if (siege.left <= 1e-9) loseSiege(state, emit);
@@ -180,6 +185,7 @@ function checkUnlocks(state: GameState, emit: EventSink): void {
   });
   unlock('siege', () => run.conquered >= numbers.capitals[0]);
   unlock('drops', () => run.drop !== null);
+  unlock('challenges', () => levelOf(state).challenges !== undefined && progress.prestiges >= RULES.challenges.afterPrestiges);
   unlock('legends', () => canPrestige(state));
   unlock('perks', () => progress.prestiges > 0);
   unlock('world', () => run.conquered >= numbers.territoryHealth.length);

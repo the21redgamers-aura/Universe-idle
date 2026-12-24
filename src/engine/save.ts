@@ -4,11 +4,12 @@
  *  - Every save gets its own new key. Older good ones are only removed after the new one is written.
  *  - The last few good saves are kept, plus one from the last prestige, plus one from before anything risky.
  */
+import { CHALLENGES } from '../data/challenges.ts';
 import { ENDINGS, HANDS } from '../data/types.ts';
 import { RULES } from '../data/rules.ts';
 import { LEVELS } from '../data/levels/index.ts';
 import { pockets } from './formulas.ts';
-import { MAX_DROP_SECONDS, newGame, SAVE_VERSION, type GameState, type Parked } from './state.ts';
+import { MAX_DROP_SECONDS, newGame, newRun, SAVE_VERSION, type GameState, type Parked, type Progress, type RunState } from './state.ts';
 
 /** The part of localStorage we use. Tests pass a fake one. */
 export interface KeyValueStore {
@@ -165,6 +166,8 @@ function checked(raw: RawSave): GameState {
   for (const name of ['captainShare', 'quartermasterShare'] as const) {
     if (!(state.settings[name] > 0 && state.settings[name] <= 1)) state.settings[name] = RULES.autoBuy.maxShareOfLoot;
   }
+  if (!RULES.challenges.autoRetireChoices.includes(state.settings.autoRetire)) state.settings.autoRetire = 0;
+  state.trophies = CHALLENGES.map(({ id }) => id).filter((id) => state.trophies.includes(id));
   state.endings = ENDINGS.filter((ending) => state.endings.includes(ending));
   if (!Number.isInteger(state.pages) || state.pages < 0 || state.pages > 1000) throw new Error('save.pages is out of range');
   if (levelId === 'earth' && state.progress.fastest === 0) state.progress.fastest = state.stats.fastestLevel;
@@ -226,6 +229,20 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
     wholeInRange(run[name], run.conquered - 1, `run.${name}`, -1);
     if (!invaders) run[name] = -1;
   }
+  // A challenge always has a normal run waiting behind it.
+  const { paused } = source.progress;
+  progress.paused = null;
+  if (paused) {
+    const level = LEVELS[levelId];
+    const waiting = {
+      run: fit(newRun(level, level.starts[0].id) as unknown as Json, { ...paused, challenge: '' } as unknown as Json, `${path}.paused`) as unknown as RunState,
+      progress: JSON.parse(JSON.stringify(progress)) as Progress,
+    };
+    finishLevel(levelId, waiting, { run: paused, progress: { ...source.progress, paused: null } }, `${path}.paused`);
+    if (level.challenges?.some(({ id }) => id === run.challenge)) progress.paused = waiting.run;
+    else Object.assign(run, waiting.run);
+  }
+  if (!progress.paused) run.challenge = '';
   // Saucers belong to someone who is on the way. A save from before saucers gets them now.
   const flying = !invaders ? 0 : run.landingLeft > 0 ? invaders.saucers : run.scoutLeft > 0 ? 1 : 0;
   const bonks = run.scoutLeft > 0 ? invaders?.scouts.bonks ?? 0 : invaders?.saucerBonks ?? 0;

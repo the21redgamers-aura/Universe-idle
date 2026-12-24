@@ -2,7 +2,7 @@
 import { buyOffer, buyWeaponMode } from '../engine/actions.ts';
 import { RULES } from '../data/rules.ts';
 import {
-  buyCount, captainMult, globalMult, mightGain, bestDeal, might, nextMilestone, offers, perkTotals, weaponCost, weaponMight, weaponUnlocked,
+  buyCount, captainMult, globalMult, mightGain, bestDeal, might, nextMilestone, offers, ruleOf, perkTotals, weaponCost, weaponMight, weaponUnlocked,
   type BuyMode, type Offer,
 } from '../engine/formulas.ts';
 import { formatPercent } from '../engine/num.ts';
@@ -139,7 +139,7 @@ export function createShop(ui: Ui): Part {
         }
         if (cards[i]) setHidden(cards[i]!.root, !visible || (settings.foldSmall && foldable && isSmall[i]));
       }
-      shadows.forEach((shadow, n) => shadow.show(progress.unlocked.rates && shown + n < weapons.length ? shown + n : -1));
+      shadows.forEach((shadow, n) => shadow.show(progress.unlocked.rates && !ruleOf(state).onlyFirstWeapon && shown + n < weapons.length ? shown + n : -1));
     },
   };
 }

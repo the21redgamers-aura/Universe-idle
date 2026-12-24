@@ -1,6 +1,7 @@
 /** Every formula from section 4. Pure functions: nothing in here changes the state. */
 import { beaterOf, handsAreOn, throwMult, throwsAt } from './guards.ts';
-import type { Bonus, FriendDef, Hand, LevelDef, RelicDef, RelicEffect, SpecialDef, SpecialKind, StanceDef, StartDef, TerritoryDef, TopicDef } from '../data/types.ts';
+import { CHALLENGES } from '../data/challenges.ts';
+import type { Bonus, ChallengeDef, ChallengeRule, FriendDef, Hand, LevelDef, RelicDef, RelicEffect, SpecialDef, SpecialKind, StanceDef, StartDef, TerritoryDef, TopicDef, TrophyReward } from '../data/types.ts';
 import { RULES } from '../data/rules.ts';
 import { TRAINING } from '../data/training.ts';
 import { geometricAffordable, geometricCost, pow } from './num.ts';
@@ -100,6 +101,40 @@ function addUpPerks(state: GameState): PerkTotals {
   }
   return totals;
 }
+
+// ---------------------------------------------------------------- challenges and trophies
+
+const NO_RULE: ChallengeRule = {};
+
+/** The challenge going on right now, or null. */
+export function challengeOf(state: GameState): ChallengeDef | null {
+  return state.run.challenge ? levelOf(state).challenges?.find(({ id }) => id === state.run.challenge) ?? null : null;
+}
+
+export const ruleOf = (state: GameState): ChallengeRule => challengeOf(state)?.rule ?? NO_RULE;
+
+const trophyCache = new Map<string, TrophyReward>();
+
+/** Every reward from the trophies on the shelf. */
+export function trophyTotals(state: GameState): TrophyReward {
+  const key = state.trophies.join();
+  let totals = trophyCache.get(key);
+  if (!totals) {
+    totals = Object.assign({}, ...CHALLENGES.filter(({ id }) => state.trophies.includes(id)).map(({ reward }) => reward)) as TrophyReward;
+    trophyCache.set(key, totals);
+  }
+  return totals;
+}
+
+/** Bonks a second Guy does by himself, right now or in a siege. */
+export function ownBonks(state: GameState, siege = state.run.siege !== null): number {
+  if (state.trophies.length === 0 || ruleOf(state).noBonking) return 0;
+  const { bonksPerSecond = 0, siegeBonksPerSecond = 0 } = trophyTotals(state);
+  return bonksPerSecond + (siege ? siegeBonksPerSecond : 0);
+}
+
+/** What each weapon multiplies the next price by. */
+export const costGrowth = (state: GameState): number => ruleOf(state).costGrowth ?? levelOf(state).numbers.costGrowth;
 
 // ---------------------------------------------------------------- relics
 
@@ -224,7 +259,7 @@ function isCapital({ numbers }: LevelDef, position: number): boolean {
 }
 
 export function fullWall(state: GameState, position = state.run.conquered): number {
-  return conquestOrder(state)[position].health * levelOf(state).numbers.wallTimesHealth;
+  return conquestOrder(state)[position].health * levelOf(state).numbers.wallTimesHealth * (ruleOf(state).wallMult ?? 1);
 }
 
 export function capitalsTaken(state: GameState, conquered = state.run.conquered): number {
@@ -274,18 +309,18 @@ export function scoutGift(state: GameState): number {
 // ---------------------------------------------------------------- costs
 
 export function weaponCostMult(state: GameState): number {
-  return perkTotals(state).weaponCostMult * startOf(state).weaponCostMult;
+  return perkTotals(state).weaponCostMult * startOf(state).weaponCostMult * (trophyTotals(state).weaponCostMult ?? 1);
 }
 
 /** Cost of the next `count` of weapon `i`. */
 export function weaponCost(state: GameState, i: number, count = 1, mult = weaponCostMult(state)): number {
-  const { weaponBaseCost, costGrowth } = levelOf(state).numbers;
-  const next = weaponBaseCost[i] * pow(costGrowth, state.run.owned[i]) * mult;
-  return geometricCost(next, costGrowth, count);
+  const growth = costGrowth(state);
+  const next = levelOf(state).numbers.weaponBaseCost[i] * pow(growth, state.run.owned[i]) * mult;
+  return geometricCost(next, growth, count);
 }
 
 export function weaponAffordable(state: GameState, i: number): number {
-  return geometricAffordable(weaponCost(state, i), levelOf(state).numbers.costGrowth, state.run.loot);
+  return geometricAffordable(weaponCost(state, i), costGrowth(state), state.run.loot);
 }
 
 export type BuyMode = 1 | 10 | 100 | 'max' | 'next';
@@ -307,6 +342,7 @@ export function buyCount(state: GameState, i: number, mode: BuyMode): number {
 /** A weapon can be bought once you have recruited one of the weapon before it. Guy's own rock does not count. */
 export function weaponUnlocked(state: GameState, i: number): boolean {
   const { owned } = state.run;
+  if (i > 0 && ruleOf(state).onlyFirstWeapon) return false;
   return i === 0 || owned[i] > 0 || owned[i - 1] > (levelOf(state).numbers.startingOwned[i - 1] ?? 0);
 }
 
@@ -344,6 +380,7 @@ function plainUnitMight(state: GameState, i: number, run: RunState): number {
     const [older, newer] = numbers.teamUps[t];
     if (newer === i && run.teamUps[t]) might *= 1 + (teamUpPercent(state) / 100) * run.owned[older];
   }
+  if (i === 0) might *= trophyTotals(state).firstWeaponMult ?? 1;
   if (firstWeapons && i < firstWeapons[0]) might *= firstWeapons[1];
   if (crowd && run.owned[i] >= crowd[0]) might *= crowd[1];
   return might;
@@ -373,7 +410,8 @@ export function globalMult(state: GameState, run: RunState = state.run): number 
     moraleMult(state) *
     postcardMult(state) *
     kindsMult(state, run) *
-    pagesMult(state)
+    pagesMult(state) *
+    (ruleOf(state).lootMult ?? 1)
   );
 }
 
@@ -536,11 +574,12 @@ export function siegeSeconds(state: GameState): number {
   return levelOf(state).numbers.siegeSeconds + perkTotals(state).extraSiegeSeconds;
 }
 
-/** Damage the army alone would do to a wall in a full siege that starts now. */
+/** Damage your side does by itself: the army, and Guy where a trophy lets him. Same as it to a wall in a full siege that starts now. */
 export function armySiegeDamage(state: GameState): number {
   const seconds = siegeSeconds(state);
   const frenzied = Math.min(state.run.frenzy, seconds);
-  return might(state) * conquestMult(state) * (seconds + (RULES.drops.frenzyMult - 1) * frenzied);
+  const byHand = ownBonks(state, true) * bonkValue(state) * seconds;
+  return conquestMult(state) * (might(state) * (seconds + (RULES.drops.frenzyMult - 1) * frenzied) + byHand);
 }
 
 /** Honest estimate: the share of the wall the army can break without any bonking. */
@@ -565,7 +604,7 @@ export function chanceHelps(state: GameState): boolean {
 export function secondsToCapture(state: GameState): number {
   const target = currentTarget(state);
   if (!target || target.capital) return Infinity;
-  const perSecond = lootPerSec(state) * conquestMult(state);
+  const perSecond = (lootPerSec(state) + ownBonks(state) * bonkValue(state)) * conquestMult(state);
   let left = target.health - state.run.territoryDamage;
   const elephants = special(state, 'trample');
   if (!elephants) return perSecond > 0 ? left / perSecond : Infinity;
@@ -600,6 +639,7 @@ export interface Offer {
 export function offers(state: GameState): Offer[] {
   const { numbers } = levelOf(state);
   const { run } = state;
+  const { onlyFirstWeapon, noCaptains } = ruleOf(state);
   const list: Offer[] = [];
   for (let i = 0; i < run.owned.length; i++) {
     const tier = run.upgrades[i];
@@ -607,7 +647,7 @@ export function offers(state: GameState): Offer[] {
       const cost = numbers.weaponBaseCost[i] * numbers.upgradeCostTimesBase[tier];
       list.push({ id: `weapon-${i}-${tier}`, kind: 'weapon', index: i, tier, cost });
     }
-    if (!run.captains[i] && run.owned[i] >= numbers.captainAt) {
+    if (!noCaptains && !run.captains[i] && run.owned[i] >= numbers.captainAt) {
       const cost = numbers.weaponBaseCost[i] * numbers.captainCostTimesBase;
       list.push({ id: `captain-${i}`, kind: 'captain', index: i, tier: 0, cost });
     }
@@ -626,7 +666,7 @@ export function offers(state: GameState): Offer[] {
     }
   };
   nextInLine('bonk', run.bonkUpgrades, numbers.bonkUpgradeCosts);
-  nextInLine('army', run.armyUpgrades, numbers.armyUpgradeCosts);
+  if (!onlyFirstWeapon) nextInLine('army', run.armyUpgrades, numbers.armyUpgradeCosts);
   return list.sort((a, b) => a.cost - b.cost || a.id.localeCompare(b.id));
 }
 
@@ -659,7 +699,7 @@ export function medalsFor(state: GameState, earned = state.run.earned): number {
 }
 
 export function canPrestige(state: GameState): boolean {
-  return medalsFor(state) >= RULES.prestige.minMedals;
+  return !state.run.challenge && medalsFor(state) >= RULES.prestige.minMedals;
 }
 
 export function isGoodTimeToRetire(state: GameState): boolean {
