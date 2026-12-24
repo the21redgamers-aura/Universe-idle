@@ -281,3 +281,8 @@ export const times = (mult: number): string => `${Number(mult.toFixed(2))}x`;
 export function ofAll(state: GameState, many: number): string {
   return state.progress.endless ? String(many) : `${many} of ${conquestOrder(state).length}`;
 }
+
+export const inText = (place: string): string => place.replace(/^The /, 'the ');
+/** "The Moon" is "the Moon" in the middle of a sentence. */
+export const withPlace = (text: string, place: string): string =>
+  text.replace(/\{place\}/g, (_, at: number) => /(^|[.?!] )$/.test(text.slice(0, at)) ? place : inText(place));

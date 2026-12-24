@@ -1,5 +1,6 @@
 import { RULES } from '../data/rules.ts';
 import { autoBuy, claimDrop, dealDamage, dropWait, endRebellion, findPostcards, findRelics, gainLoot, land, meetFriends, scoutLeaves, sendScout, spawnDrop, startRebellion, startSiege, strike, warnOfLanding, winChallenge } from './actions.ts';
+import { tickLetters } from './letters.ts';
 import { dropDare, tickDare } from './dares.ts';
 import { checkAchievements, doFeat } from './achievements.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
@@ -56,6 +57,7 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
     tickInvaders(state, dt, rng, emit);
     tickRebels(state, dt, rng, emit);
     tickDare(state, dt, emit);
+    tickLetters(state, dt, rng, emit);
   } else {
     // Nothing bad happens while you are away: they get bored and go home.
     endRebellion(state, 'ignored');

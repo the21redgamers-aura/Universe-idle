@@ -64,6 +64,8 @@ export function isEarned(state: GameState, { need }: AchievementDef): boolean {
     && progress.carried.length >= (need.carried ?? 0)
     && progress.carried.length <= (need.carriedAtMost ?? Infinity)
     && (!need.postcardStars || postcardStars(state) >= need.postcardStars)
+    && state.garage.levels.reduce((sum, level) => sum + level, 0) >= (need.machineLevels ?? 0)
+    && state.garage.levels.filter(Boolean).length >= (need.machineParts ?? 0)
     && (!need.count || stats[need.count[0]] >= need.count[1])
     && (!need.savedSeconds || (Boolean(progress.unlocked.rates) && run.loot >= lootPerSec(state) * need.savedSeconds));
 }

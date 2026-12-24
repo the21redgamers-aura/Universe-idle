@@ -21,6 +21,8 @@ export interface Ui {
   openTravel(): void;
   /** Look through the Telescope: the zoom out from this page to the next level. */
   lookUp(): void;
+  /** Somebody wrote. */
+  openLetter(): void;
   /** The machine and its parts. */
   openGarage(): void;
   /** One of three things from the capital you just took. */

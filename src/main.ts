@@ -39,6 +39,7 @@ import { Sound } from './ui/sound.ts';
 import { playReveal, playZoomOut } from './ui/telescope.ts';
 import { GARAGE } from './data/garage.ts';
 import { addScrap, garageOpen } from './engine/garage.ts';
+import { openLetter } from './ui/letters.ts';
 import { openGarage } from './ui/garage.ts';
 import { openSouvenirDialog } from './ui/souvenirs.ts';
 import { openTravelDialog } from './ui/travel.ts';
@@ -122,6 +123,7 @@ const ui: Ui = {
     refresh();
   },
   fightIsBig: () => page.classList.contains('fight-big'),
+  openLetter: () => openLetter(ui),
   openGarage: () => openGarage(ui),
   openSouvenirs: () => openSouvenirDialog(ui),
   openTravel: () => openTravelDialog(ui, travel, () => zoomOut(null)),
@@ -483,6 +485,7 @@ game.onEvent((event) => {
       ui.say('They are still standing. Their signs are very well made.', 'bad');
       break;
     case 'dareOffered':
+    case 'letterCame':
       sound.play('paper');
       break;
     case 'dareOver': {

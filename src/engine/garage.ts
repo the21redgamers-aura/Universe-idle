@@ -7,8 +7,8 @@ export const partOf = (id: string): PartDef => PARTS.find((part) => part.id === 
 export const partLevel = (state: GameState, id: string): number => state.garage.levels[PARTS.findIndex((part) => part.id === id)] ?? 0;
 export const fitted = (state: GameState, slot: PartSlot): PartDef => partOf(state.garage[slot]);
 
-/** The door opens after the very first capital. */
-export const garageOpen = (state: GameState): boolean => state.progress.firstCapitalDone || state.levelId !== 'earth' || state.garage.built;
+/** The door opens late in the first run, and then stays open. */
+export const garageOpen = (state: GameState): boolean => state.garage.built || state.levelId !== 'earth' || state.pages > 0 || state.progress.prestiges > 0 || state.run.conquered >= GARAGE.fromTaken;
 
 export function addScrap(state: GameState, pieces: number): void {
   state.garage.scrap += pieces;

@@ -6,6 +6,8 @@ import type { PartDef } from './types.ts';
  */
 export const GARAGE = {
   scrap: { place: 1, capital: 4, dare: 3, lunch: 1, raidPointsPerPiece: 12, /** For places taken before there was a Garage. */ head: 60 },
+  /** Places taken in the first run before the door opens: just before the first really long wall. */
+  fromTaken: 6,
   topLevel: 10,
   /** Pieces of scrap for the next level: this, plus a bit more every level. */
   levelCost: 3,

@@ -284,6 +284,21 @@ b { font-weight: 400; color: var(--blue); }
 .raid-button, .souvenir-button { min-height: 36px; padding: 0 14px; font-variant-numeric: tabular-nums; }
 .raid-button.ready, .souvenir-button.ready { background: var(--yellow); color: #333; border-color: var(--gray); }
 .bag { position: absolute; left: 0; bottom: 2px; display: flex; gap: 2px; }
+.bag { align-items: center; }
+.bag-things { display: flex; gap: 2px; }
+.letter-button { display: flex; align-items: center; gap: 4px; min-height: 34px; padding: 1px 8px 1px 4px; background: var(--note); color: var(--note-ink); border: 2px solid var(--gray); border-radius: 9px; cursor: pointer; font-weight: 600; }
+.letter-button svg, .letter-button img { width: 32px; height: 28px; }
+.letter { position: relative; padding: 12px 16px; background: var(--note); color: var(--note-ink); border: 2px solid var(--faint); border-radius: 6px; }
+.letter-stamp { float: right; width: 62px; height: 46px; margin: 0 0 6px 10px; transform: rotate(6deg); }
+.letter-stamp svg, .letter-stamp img { width: 100%; height: 100%; object-fit: contain; }
+.letter-text { font-size: 20px; line-height: 1.3; margin: 0; }
+.letter-from { margin: 10px 0 0; text-align: right; font-style: italic; }
+.answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.answer { display: grid; gap: 2px; padding: 10px 8px; background: var(--paper); color: inherit; border: 2px solid var(--blue); border-radius: var(--wonky2); cursor: pointer; line-height: 1.2; }
+.answer b { font-size: 19px; }
+.answer:hover { background: var(--yellow); color: #333; }
+.letter-gift { color: var(--green); font-size: 22px; font-weight: 700; margin: 8px 0 0; }
+.letter-gift.nothing { color: var(--gray); }
 .bag-thing { width: 30px; height: 30px; padding: 2px; background: var(--paper); border: 1.5px solid var(--gray); border-radius: 8px; }
 .bag-thing svg, .bag-thing img { width: 100%; height: 100%; display: block; }
 .stage:has(.dare:not([hidden])) .bag, .stage:has(.protest:not([hidden])) .bag { bottom: 42px; }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/data/levels/index.ts';
+import { LETTER_TEXTS } from '../src/data/letters.ts';
 import { RULES } from '../src/data/rules.ts';
 import { travel } from '../src/engine/travel.ts';
 import { LESSONS, knownLessons, nextLesson, type Lesson, type LessonContext } from '../src/ui/lessons.ts';
@@ -40,6 +41,8 @@ function everything(level = 'earth'): GameState {
   state.run.dare = 'quick';
   state.stats.raids = 1;
   state.run.souvenirs = ['boots'];
+  state.garage.built = true;
+  state.run.letter = LETTER_TEXTS.find(({ level }) => level === state.levelId)!.id;
   state.achievements = ['geologist'];
   state.progress.prestiges = RULES.prestige.trainingFrom;
   state.progress.perks = levelOf(state).perks.filter((perk) => perk.effect.quartermaster).map((perk) => perk.id);

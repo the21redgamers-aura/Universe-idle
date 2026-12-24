@@ -160,6 +160,7 @@ function statRows(state: GameState): [string, string][] {
   if (unlocked.map) rows.push(['Places ever taken', n(stats.territoriesEver)]);
   if (unlocked.siege) rows.push(['Sieges won', n(stats.siegesWon)], ['Sieges lost', n(stats.siegesLost)]);
   if (stats.lunches > 0) rows.push(['Lunches returned to sender', n(stats.lunches)]);
+  if (stats.letters > 0) rows.push(['Letters answered', n(stats.letters)]);
   if (stats.raids > 0) rows.push(['Pantries raided', n(stats.raids)], ['Snacks caught', n(stats.snacksCaught)], ['Best raid', `${n(stats.bestRaid)} points`]);
   if (unlocked.drops) rows.push(['Supply drops caught', n(stats.dropsCaught)], ['Geese caught', n(stats.geeseCaught)]);
   if (progress.prestiges > 0) {

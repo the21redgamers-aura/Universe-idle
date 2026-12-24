@@ -5,6 +5,7 @@
  *  - The last few good saves are kept, plus one from the last prestige, plus one from before anything risky.
  */
 import { CHALLENGES } from '../data/challenges.ts';
+import { LETTERS, LETTER_TEXTS } from '../data/letters.ts';
 import { DARES } from '../data/dares.ts';
 import { GARAGE, PARTS, SLOTS } from '../data/garage.ts';
 import { SOUVENIRS } from '../data/souvenirs.ts';
@@ -240,6 +241,10 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   const { rebellions } = LEVELS[levelId];
   if (!rebellions || !Number.isInteger(run.rebels) || run.rebels >= run.conquered || numbers.capitals.includes(run.rebels)) run.rebels = -1;
   if (!DARES.some(({ id }) => id === run.dare) || !['offer', 'on', 'won'].includes(run.dareStage)) Object.assign(run, { dare: '', dareStage: 'offer', dareLeft: 0 });
+  const mail = LETTER_TEXTS.filter(({ level }) => level === levelId).map(({ id }) => id);
+  progress.letters = Array.isArray(progress.letters) ? [...new Set(progress.letters)].filter((id) => mail.includes(id)) : [];
+  if (!mail.includes(run.letter)) run.letter = run.letterFrom = '';
+  run.letterIn = Math.min(LETTERS.everySeconds, Math.max(0, run.letterIn));
   run.souvenirs = Array.isArray(run.souvenirs) ? [...new Set(run.souvenirs)].filter((id) => SOUVENIRS.some((one) => one.id === id)).slice(0, numbers.capitals.filter((at) => at < run.conquered).length) : [];
   run.raidLeft = Math.min(RAID.seconds, Math.max(0, run.raidLeft));
   run.raidIn = Math.min(RAID.restSeconds, Math.max(0, run.raidIn));

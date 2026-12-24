@@ -923,6 +923,20 @@ const CHECKS = {
     const { garage } = await hideThen(page);
     is(garage.scrap >= 7 && garage.engine === 'kettle' && garage.levels[0] === 2 && garage.strikes > 0, `wrong machine: ${JSON.stringify(garage)}`);
   }],
+  'a letter: read it, answer it, get the loot': [WIDE, () => {
+    const s = MOMENTS.late.state();
+    Object.assign(s.run, { letter: 'statueNose', letterFrom: 'egypt', drop: null });
+    return s;
+  }, async (page) => {
+    await page.locator('.letter-button').click();
+    await wait(300);
+    is((await page.locator('.letter-text').innerText()).includes('in Egypt.'), 'the letter does not say who wrote it');
+    await page.getByRole('button', { name: 'Big nose' }).click();
+    is((await page.locator('.letter-gift').innerText()).includes('loot'), 'no gift');
+    await page.getByRole('button', { name: 'Nice' }).click();
+    is(await page.locator('.letter-button').isHidden(), 'the letter is still there');
+    is((await hideThen(page)).stats.letters === 1, 'the letter was not counted');
+  }],
   'Buy all buys every yellow upgrade': [WIDE, () => MOMENTS.spaceLate.state(), async (page) => {
     const ready = page.locator('.offer.ready:not(.gone)');
     is((await ready.count()) > 2, 'too little to buy for this check');

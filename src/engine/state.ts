@@ -1,4 +1,5 @@
 import { PARTS } from '../data/garage.ts';
+import { LETTERS } from '../data/letters.ts';
 import { DARE_RULES } from '../data/dares.ts';
 import type { Ending, Hand, LevelDef, Stance } from '../data/types.ts';
 import type { NumberStyle } from './num.ts';
@@ -110,6 +111,10 @@ export interface RunState {
   dareFrom: number;
   /** Which dare comes next. */
   dareNext: number;
+  /** The letter that waits ('' for none), the place that wrote it, and seconds until the next one. */
+  letter: string;
+  letterFrom: string;
+  letterIn: number;
   /** Souvenirs from the capitals of this run, oldest first. */
   souvenirs: string[];
   /** Seconds until the pantry can be raided again, and seconds left of the raid that is going on. */
@@ -141,6 +146,8 @@ export interface Progress {
   /** Relics found, by the id of their place, and the ones in Guy's pockets, longest carried first. */
   relics: string[];
   carried: string[];
+  /** Letters that came by already, so the same one does not come twice in a row. */
+  letters: string[];
   /** How often a guard showed you their favorite: rock, paper, scissors. */
   lessons: number[];
   /** This level goes on without an end. */
@@ -202,6 +209,8 @@ export interface Stats {
   /** Stars won in Scrapbook games, and dares won. */
   starsWon: number;
   daresWon: number;
+  /** Letters answered. */
+  letters: number;
   /** Raids started, the snacks caught in them, and the most points in one. */
   raids: number;
   snacksCaught: number;
@@ -345,6 +354,9 @@ export function newRun(level: LevelDef, start: string): RunState {
     dareLeft: 0,
     dareFrom: 0,
     dareNext: 0,
+    letter: '',
+    letterFrom: '',
+    letterIn: LETTERS.firstSeconds,
     souvenirs: [],
     raidIn: 0,
     raidLeft: 0,
@@ -391,6 +403,7 @@ export function newProgress(level: LevelDef, guySeed: number): Progress {
     friends: [],
     starFriend: '',
     relics: [],
+    letters: [],
     carried: [],
     lessons: [0, 0, 0],
     endless: false,
@@ -451,6 +464,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       postcardsPlayed: 0,
       starsWon: 0,
       daresWon: 0,
+      letters: 0,
       raids: 0,
       snacksCaught: 0,
       bestRaid: 0,

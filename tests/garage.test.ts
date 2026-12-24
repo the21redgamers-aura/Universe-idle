@@ -12,7 +12,7 @@ import { partLine } from '../src/ui/machine-words.ts';
 import { game, N, recorder } from './helpers.ts';
 
 const owner = (scrap = 0) => game((s) => {
-  s.run.conquered = 5;
+  s.run.conquered = 6;
   s.run.owned[0] = 5;
   s.progress.firstCapitalDone = true;
   arriveAtTarget(s);
@@ -21,11 +21,11 @@ const owner = (scrap = 0) => game((s) => {
 });
 
 describe('the Garage', () => {
-  it('opens after the first capital, and the first machine is free', () => {
+  it('opens late in the first run, and the first machine is free', () => {
     const s = newGame(1);
     expect(garageOpen(s)).toBe(false);
     expect(buildMachine(s)).toBe(false);
-    s.progress.firstCapitalDone = true;
+    s.run.conquered = GARAGE.fromTaken;
     expect(buildMachine(s)).toBe(true);
     expect(buildMachine(s)).toBe(false);
     expect(s.garage.levels.filter((level) => level === 1).length).toBe(3);

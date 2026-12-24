@@ -5,6 +5,8 @@ import { garageOpen } from '../engine/garage.ts';
 import { wholeMachine } from './art/machine.ts';
 import { DARE_PRIZES, DARES } from '../data/dares.ts';
 import { acceptDare, dareCount, dropDare, prizeGift, prizeHelps, takePrize } from '../engine/dares.ts';
+import { canAnswer } from '../engine/letters.ts';
+import { letterLines } from './letters.ts';
 import { SOUVENIRS } from '../data/souvenirs.ts';
 import { souvenirsDue } from '../engine/souvenirs.ts';
 import { RAID } from '../data/raids.ts';
@@ -106,7 +108,10 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
     };
   }, false);
   const souvenirButton = button('mode souvenir-button ready', () => ui.openSouvenirs(), 'Pick a souvenir!');
-  const bag = el('div', 'bag');
+  const letterButton = button('letter-button', () => ui.openLetter());
+  withCard(letterButton, () => ({ title: 'A letter!', lines: letterLines(ui.game.state) }), false);
+  const things = el('div', 'bag-things');
+  const bag = el('div', 'bag', letterButton, things);
   let bagKey = '';
   const raidBoard = el('div', 'raid-board');
   const target = el('div', 'target', name, bar.root, status, duel, el('div', 'target-buttons', souvenirButton, raidButton, redButton));
@@ -251,6 +256,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   const fullButton = button('tool', () => ui.toggleFight());
   const garageButton = button('tool garage-button', () => ui.openGarage());
   withCard(garageButton, () => ({ title: 'The Garage', lines: garageLines(ui.game.state) }), false);
+  hintButton.setAttribute('aria-label', 'Hint');
   const tools = el('div', 'tools', garageButton, hintButton, fullButton);
 
   const bigLoot = el('div', 'big-loot');
@@ -389,7 +395,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       setHidden(souvenirButton, skyIsFull || souvenirsDue(state) === 0 || battlefield.raid !== null || run.siege !== null);
       if (bagKey !== run.souvenirs.join()) {
         bagKey = run.souvenirs.join();
-        bag.replaceChildren(...run.souvenirs.flatMap((id) => {
+        things.replaceChildren(...run.souvenirs.flatMap((id) => {
           const def = SOUVENIRS.find((one) => one.id === id);
           if (!def) return [];
           const thing = el('span', 'bag-thing');
@@ -399,6 +405,8 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
           return [thing];
         }));
       }
+      setHidden(letterButton, !canAnswer(state) || battlefield.raid !== null);
+      if (!letterButton.hidden) setHtml(letterButton, `${toPicture(icon('letter'))}<span>Letter</span>`);
       const going = battlefield.raid;
       setHidden(raidButton, skyIsFull || !unlocked.map || !raidPossible(state));
       setClass(raidButton, 'ready', run.raidIn === 0);

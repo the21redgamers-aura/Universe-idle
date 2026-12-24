@@ -2,6 +2,8 @@
  * The tutorial: one short lesson for every new thing, shown one at a time and never skipped.
  * Only text and conditions live here. `coach.ts` puts them on the page, and "How to play" lists the ones you have met.
  */
+import { LETTERS } from '../data/letters.ts';
+import { letterOf } from '../engine/letters.ts';
 import { GARAGE } from '../data/garage.ts';
 import { garageOpen } from '../engine/garage.ts';
 import { DARE_RULES } from '../data/dares.ts';
@@ -205,6 +207,12 @@ export const LESSONS: Lesson[] = [
     ready: (s) => s.run.souvenirs.length > 0 || souvenirsDue(s) > 0, used: (s) => s.run.souvenirs.length > 0, point: ['.souvenir-button'],
     note: () => 'This capital has a gift shop. Pick one of three things to keep, and it helps you until Guy retires.',
     more: () => `Every capital you take lets you pick one of ${SOUVENIR_CHOICES} souvenirs. They all work at the same time, so pick things that fit together: bonk things for a busy hand, or loot and army things when you like to watch. Guy leaves them behind when he retires, and the next shelf looks different.`,
+  },
+  {
+    id: 'letters', title: 'Letters',
+    ready: (s) => letterOf(s) !== undefined, used: (s) => s.stats.letters > 0, point: ['.letter-button'],
+    note: () => 'A place you took wrote you a letter. Open it and pick an answer!',
+    more: () => `About every ${formatTime(LETTERS.everySeconds)} one of your places writes. Each letter has two answers, and both show what they give: loot, scrap, War Frenzy, a hit on the place you attack, or fresh Moves. Some answers are a gamble. A letter never runs away, and there is no wrong answer.`,
   },
   {
     id: 'garage', title: 'The Garage',

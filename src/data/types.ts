@@ -384,6 +384,22 @@ export interface NewsDef {
 }
 
 /** Things that count the moment they happen. */
+/** One of the two answers to a letter. With a chance below 1 it can also go wrong, and then nothing happens. */
+export interface LetterAnswer {
+  label: string;
+  result: string;
+  /** Seconds of loot, pieces of scrap, seconds of War Frenzy, or a share of the health of the place under attack. */
+  loot?: number;
+  scrap?: number;
+  frenzy?: number;
+  hit?: number;
+  /** Every Move is ready again. */
+  moves?: boolean;
+  chance?: number;
+  bad?: string;
+}
+export interface LetterDef { id: string; level: string; title: string; text: string; answers: [LetterAnswer, LetterAnswer] }
+
 export type Feat = 'noHands' | 'downToTheWire' | 'overkill' | 'soClose' | 'redHanded' | 'goOutside' | 'slowNewsDay';
 
 /** What an achievement asks for. Everything it lists must be true at the same time. */
@@ -428,7 +444,10 @@ export interface AchievementNeed {
   carried?: number;
   carriedAtMost?: number;
   /** Any other counter in the stats, and how high it has to be. */
-  count?: ['movesUsed' | 'perfectMoves' | 'postcardsPlayed', number];
+  count?: ['movesUsed' | 'perfectMoves' | 'postcardsPlayed' | 'snacksCaught' | 'bestRaid' | 'lunches' | 'daresWon' | 'letters', number];
+  /** Levels of all parts in the Garage together, and how many different parts. */
+  machineLevels?: number;
+  machineParts?: number;
   /** Stars in this level's Scrapbook. */
   postcardStars?: number;
   /** Loot in hand, in seconds of income. */

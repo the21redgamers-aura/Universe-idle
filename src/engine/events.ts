@@ -21,6 +21,7 @@ export type GameEvent =
   | { type: 'rebellionOver'; position: number; how: 'crushed' | 'bribed' | 'ignored'; loot: number }
   | { type: 'crushFailed' }
   | { type: 'dareOffered' }
+  | { type: 'letterCame' }
   | { type: 'dareOver'; id: string; won: boolean }
   | { type: 'scoutCame' }
   | { type: 'scoutLeft' }

@@ -10,6 +10,7 @@ import {
   armySiegeDamage, atCapital, bestRelics, bonkValue, canPrestige, conquestMult, enemyHand, isGoodTimeToRetire, levelIsDone,
   lootPerSec, might, moveReady, nextMilestone, offers, ruleOf, runWithOffer, siegeSeconds, trainingToBuy, unitGains, weaponCost, weaponCostMult, weaponUnlocked,
 } from '../src/engine/formulas.ts';
+import { answerLetter } from '../src/engine/letters.ts';
 import { buildMachine, buyPart } from '../src/engine/garage.ts';
 import { raidCatch, startRaid } from '../src/engine/raids.ts';
 import { souvenirShelf, takeSouvenir } from '../src/engine/souvenirs.ts';
@@ -61,7 +62,7 @@ export const PLAYERS: Record<'active' | 'casual' | 'checkIn', Player> = {
   },
 };
 
-/** The active player who also raids every pantry, takes a souvenir from every capital and builds a machine. */
+/** The active player who also raids every pantry, takes a souvenir from every capital, answers letters and builds a machine. */
 export const KEEN: Player = { ...PLAYERS.active, name: 'Keen', raidPoints: 32 };
 
 export interface RunReport {
@@ -242,6 +243,7 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
       if (run.raidLeft > 0 && now % 1 < STEP) raidCatch(state, player.raidPoints / RAID.seconds, emit);
       buildMachine(state);
       if (now % 10 < STEP) for (const slot of ['tool', 'engine', 'body'] as const) buyPart(state, state.garage[slot]);
+      if (run.letter) answerLetter(state, luck.next() < 0.5 ? 0 : 1, rng, emit);
       const [gift] = souvenirShelf(state);
       if (gift) takeSouvenir(state, gift.id);
     }
