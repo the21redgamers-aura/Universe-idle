@@ -357,4 +357,5 @@ function loop(now: number): void {
   requestAnimationFrame(loop);
 }
 refresh();
-requestAnimationFrame(loop);
+// The first picture comes before any key press can, because a bonk needs a battlefield.
+loop(performance.now());
