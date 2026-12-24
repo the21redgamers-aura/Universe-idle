@@ -21,6 +21,27 @@
 | Pacing tests from section 21 in `npm test` | passing |
 | Plain page with buttons and numbers, checked in a real browser | passing |
 
+## Phase 2: the real game
+| Feature | Status |
+|---|---|
+| Five weapon specials, pacing re-checked | failing |
+| Hand-drawn art system: wobbly pen for canvas and SVG | failing |
+| Drawings: 20 weapons and troops, 20 captains, 25 defenders, 7 walls, plus a gallery page | failing |
+| Battlefield: Guy, army, defenders, sieges, drops, bonk feel | failing |
+| Shop: weapon cards, silhouettes, buy amounts, hold to buy | failing |
+| Upgrade row, team-ups, captains, Collection page | failing |
+| Hover and tap cards with real numbers | failing |
+| Map of the world, capture lines, current target | failing |
+| Siege screen: weak spot, estimate, close-call message | failing |
+| Legends: retire dialog, choosing a start, perk corkboard | failing |
+| Unlock order and taped notes (section 14) | failing |
+| War Report | failing |
+| Stats and settings (section 17), backup codes, erase | failing |
+| Sound | failing |
+| Layout at 360, 768 and 1366 wide, keyboard use, reduced motion | failing |
+| 60fps with 150 figures | failing |
+| Single file build that works when double-clicked | failing |
+
 ## Decisions
 - **Captains cooperate (change from the plan).** The plan says each captain buys its weapon whenever one costs 25% or
   less of your loot. Played literally, captains keep spending a quarter of the savings on weak old weapons, so nobody can

@@ -1,5 +1,5 @@
 /** Every formula from section 4. Pure functions: nothing in here changes the state. */
-import type { PerkEffect, StartDef, TerritoryDef } from '../data/types.ts';
+import type { PerkEffect, SpecialDef, SpecialKind, StartDef, TerritoryDef } from '../data/types.ts';
 import { RULES } from '../data/rules.ts';
 import { geometricAffordable, geometricCost, pow } from './num.ts';
 import { levelOf, type GameState, type RunState } from './state.ts';
@@ -251,11 +251,48 @@ export function mightGain(state: GameState, i: number, count = 1): number {
   return might(state, { ...state.run, owned }) - might(state);
 }
 
+// ---------------------------------------------------------------- weapon specials
+
+/** The special of this kind, or null while you own none of its weapon. */
+export function special<K extends SpecialKind>(
+  state: GameState, kind: K,
+): (Extract<SpecialDef, { kind: K }> & { owned: number }) | null {
+  const { weapons } = levelOf(state);
+  for (let i = 0; i < weapons.length; i++) {
+    const def = weapons[i].special;
+    if (def?.kind === kind) {
+      const owned = state.run.owned[i];
+      return owned > 0 ? { ...(def as Extract<SpecialDef, { kind: K }>), owned } : null;
+    }
+  }
+  return null;
+}
+
+function stackingBonus(state: GameState, kind: 'wallBreaker' | 'cargoHold'): number {
+  const found = special(state, kind);
+  return found ? 1 + Math.min(found.max, found.perUnit * found.owned) : 1;
+}
+
+/** Catapults hit walls harder. */
+export function wallMult(state: GameState): number {
+  return atCapital(state) ? stackingBonus(state, 'wallBreaker') : 1;
+}
+
+/** Battleships carry bigger crates. */
+export function crateMult(state: GameState): number {
+  return stackingBonus(state, 'cargoHold');
+}
+
+export function nukeReady(state: GameState): boolean {
+  const target = currentTarget(state);
+  return target !== null && !target.capital && state.run.nukeCooldown <= 0 && special(state, 'bigRedButton') !== null;
+}
+
 // ---------------------------------------------------------------- conquest
 
-/** Damage done to a territory or wall by each bit of loot earned. */
+/** Damage done to the current territory or wall by each bit of loot earned. */
 export function conquestMult(state: GameState): number {
-  return startOf(state).conquestMult;
+  return startOf(state).conquestMult * wallMult(state);
 }
 
 export function siegeSeconds(state: GameState): number {

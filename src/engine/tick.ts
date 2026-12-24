@@ -1,7 +1,7 @@
 import { RULES } from '../data/rules.ts';
-import { autoBuy, dealDamage, dropWait, gainLoot, spawnDrop, startSiege } from './actions.ts';
+import { autoBuy, claimDrop, dealDamage, dropWait, gainLoot, spawnDrop, startSiege } from './actions.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
-import { armySiegeShare, atCapital, canPrestige, conquestMult, levelIsDone, might, offers } from './formulas.ts';
+import { armySiegeShare, atCapital, canPrestige, conquestMult, currentTarget, levelIsDone, might, offers, special } from './formulas.ts';
 import { pow } from './num.ts';
 import type { Rng } from './rng.ts';
 import { levelOf, type GameState, type UnlockId } from './state.ts';
@@ -27,6 +27,7 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
   const frenzied = Math.min(run.frenzy, dt);
   run.frenzy = Math.max(0, run.frenzy - dt);
   run.fever = Math.max(0, run.fever - dt);
+  run.nukeCooldown = Math.max(0, run.nukeCooldown - dt);
 
   // Income.
   const strength = might(state);
@@ -49,6 +50,7 @@ function fight(state: GameState, dt: number, income: number, offline: boolean, e
     run.capitalTime += dt;
     run.wall *= pow(levelOf(state).numbers.siegeCampKeepPerMinute, dt / 60);
   }
+  trample(state, dt, emit);
   const { siege } = run;
   dealDamage(state, income * conquestMult(state), emit);
   if (siege && run.siege === siege) {
@@ -56,6 +58,19 @@ function fight(state: GameState, dt: number, income: number, offline: boolean, e
     if (siege.left <= 1e-9) loseSiege(state, emit);
   }
   if (atCapital(state) && !run.siege && shouldAutoSiege(state, offline)) startSiege(state, emit, true);
+}
+
+/** War Elephants stampede every so often. At a capital they wait for the next normal territory. */
+function trample(state: GameState, dt: number, emit: EventSink): void {
+  const elephants = special(state, 'trample');
+  if (!elephants) return;
+  const { run } = state;
+  run.trampleTimer = Math.min(run.trampleTimer + dt, elephants.everySeconds);
+  const target = currentTarget(state);
+  if (run.trampleTimer < elephants.everySeconds || !target || target.capital) return;
+  run.trampleTimer = 0;
+  emit({ type: 'trampled' });
+  dealDamage(state, target.health * elephants.healthShare, emit);
 }
 
 function loseSiege(state: GameState, emit: EventSink): void {
@@ -79,7 +94,10 @@ function tickDrops(state: GameState, dt: number, rng: Rng, emit: EventSink): voi
   if (run.drop) {
     run.drop.age += dt;
     run.drop.left -= dt;
-    if (run.drop.left <= 0) {
+    const crew = special(state, 'pickupCrew');
+    if (crew && run.drop.age >= crew.afterSeconds) {
+      while (run.drop) claimDrop(state, rng, emit);
+    } else if (run.drop.left <= 0) {
       run.drop = null;
       run.dropIn = dropWait(state, rng);
       emit({ type: 'dropMissed' });

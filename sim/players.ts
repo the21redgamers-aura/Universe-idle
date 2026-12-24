@@ -1,6 +1,6 @@
 /** Fake players from section 21. They play the real engine, so this is how we know the game is not boring. */
 import {
-  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, prestige, startSiege,
+  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, nuke, prestige, startSiege,
 } from '../src/engine/actions.ts';
 import type { EventSink } from '../src/engine/events.ts';
 import {
@@ -173,6 +173,7 @@ export function play(player: Player, seed: number, start = 'rome'): SimResult {
         if (!choice || choice.cost > run.loot || !choice.buy()) break;
         purchasesLeft -= 1;
       }
+      nuke(state, emit);
       if (atCapital(state) && !run.siege) {
         const byHand = player.siegeBonks * bonkValue(state) * siegeSeconds(state) * conquestMult(state);
         if (armySiegeDamage(state) + byHand >= run.wall) startSiege(state, emit);

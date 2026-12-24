@@ -151,6 +151,10 @@ export const EARTH: LevelDef = {
         "Armored Trunk",
         "Elephant on an Elephant",
       ],
+      special: {
+        kind: 'trample', name: 'Trample', everySeconds: 120, healthShare: 0.2,
+        text: "Every 2 minutes, a stampede takes 20% of the current normal territory's full health.",
+      },
     },
     {
       name: "Catapult", plural: "Catapults", captain: "Flingus Maximus",
@@ -164,6 +168,10 @@ export const EARTH: LevelDef = {
         "Launching the Catapult",
         "Next-Day Delivery",
       ],
+      special: {
+        kind: 'wallBreaker', name: 'Wall Breaker', perUnit: 0.01, max: 0.5,
+        text: '+1% damage to capital walls for each one you own, up to +50%.',
+      },
     },
     {
       name: "Cannon", plural: "Cannons", captain: "Boom Boom Brenda",
@@ -229,6 +237,10 @@ export const EARTH: LevelDef = {
         "Wheels",
         "Submarine Mode, On Purpose",
       ],
+      special: {
+        kind: 'cargoHold', name: 'Cargo Hold', perUnit: 0.01, max: 0.5,
+        text: 'Supply crates are worth 1% more for each one you own, up to +50%.',
+      },
     },
     {
       name: "Fighter Jet", plural: "Fighter Jets", captain: "Loop-de-Lou",
@@ -268,6 +280,10 @@ export const EARTH: LevelDef = {
         "Kevin Gets a Raise",
         "Swarm of Swarms",
       ],
+      special: {
+        kind: 'pickupCrew', name: 'Pickup Crew', afterSeconds: 8,
+        text: 'Supply drops you do not click are collected for you after 8 seconds.',
+      },
     },
     {
       name: "Nuke", plural: "Nukes", captain: "Dr. Oops",
@@ -281,6 +297,10 @@ export const EARTH: LevelDef = {
         "A Second Button",
         "Sunscreen for Everyone",
       ],
+      special: {
+        kind: 'bigRedButton', name: 'Big Red Button', cooldownSeconds: 600,
+        text: 'Captures the current normal territory at once. 10 minute cooldown. Does nothing to capitals.',
+      },
     },
     {
       name: "Giant Robot", plural: "Giant Robots", captain: "BOLT-ON 3000",

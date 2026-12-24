@@ -2,8 +2,8 @@
 import { RULES } from '../data/rules.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import {
-  atCapital, bonkValue, buyCount, canPrestige, conquestMult, currentTarget, feverMult, fullWall,
-  levelIsDone, medalsFor, medalsToSpend, might, offers, perkTotals, siegeSeconds, unitGains, weaponCost, weaponCostMult,
+  atCapital, bonkValue, buyCount, canPrestige, conquestMult, crateMult, currentTarget, feverMult, fullWall,
+  levelIsDone, medalsFor, medalsToSpend, might, nukeReady, offers, perkTotals, siegeSeconds, special, unitGains, weaponCost, weaponCostMult,
   weaponUnlocked, type BuyMode, type Offer,
 } from './formulas.ts';
 import { between, type Rng } from './rng.ts';
@@ -84,6 +84,14 @@ export function startSiege(state: GameState, emit: EventSink = ignoreEvents, aut
   const total = siegeSeconds(state);
   state.run.siege = { damage: 0, left: total, total, bonks: 0 };
   emit({ type: 'siegeStarted', auto });
+  return true;
+}
+
+/** The Big Red Button. */
+export function nuke(state: GameState, emit: EventSink = ignoreEvents): boolean {
+  if (!nukeReady(state)) return false;
+  state.run.nukeCooldown = special(state, 'bigRedButton')!.cooldownSeconds;
+  capture(state, 'nuke', emit);
   return true;
 }
 
@@ -199,7 +207,8 @@ export function spawnDrop(state: GameState, rng: Rng, emit: EventSink = ignoreEv
 export function crateLoot(state: GameState): number {
   const { crateShareOfLoot, crateMaxIncomeSeconds, crateBonusIncomeSeconds } = RULES.drops;
   const income = might(state);
-  return Math.min(state.run.loot * crateShareOfLoot, income * crateMaxIncomeSeconds) + income * crateBonusIncomeSeconds;
+  const share = Math.min(state.run.loot * crateShareOfLoot, income * crateMaxIncomeSeconds);
+  return (share + income * crateBonusIncomeSeconds) * crateMult(state);
 }
 
 export type ClaimResult = 'nothing' | 'almost' | 'claimed';

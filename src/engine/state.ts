@@ -58,6 +58,10 @@ export interface RunState {
   /** Seconds until the next drop, or null while drops are still locked. */
   dropIn: number | null;
   drop: Drop | null;
+  /** Seconds since the last stampede. */
+  trampleTimer: number;
+  /** Seconds until the Big Red Button works again. */
+  nukeCooldown: number;
 }
 
 export interface Ancestor {
@@ -157,6 +161,8 @@ export function newRun(level: LevelDef, start: string): RunState {
     fever: 0,
     dropIn: null,
     drop: null,
+    trampleTimer: 0,
+    nukeCooldown: 0,
   };
 }
 

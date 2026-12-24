@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  autoBuy, bonk, buyOffer, buyPerk, buyWeapon, capture, claimDrop, crateLoot, gainLoot, prestige, spawnDrop, startSiege,
+  autoBuy, bonk, buyOffer, buyPerk, buyWeapon, capture, claimDrop, crateLoot, gainLoot, nuke, prestige, spawnDrop, startSiege,
 } from '../src/engine/actions.ts';
-import { armySiegeShare, medalsToSpend, might, mightGain, offers, weaponCost } from '../src/engine/formulas.ts';
+import { armySiegeShare, conquestMult, medalsToSpend, might, mightGain, offers, weaponCost } from '../src/engine/formulas.ts';
 import { catchUp } from '../src/engine/offline.ts';
 import { rngFor } from '../src/engine/rng.ts';
 import { newGame, type GameState } from '../src/engine/state.ts';
@@ -434,6 +434,74 @@ describe('time away', () => {
     const before = JSON.stringify(s);
     expect(catchUp(s, -5000).secondsWorked).toBe(0);
     expect(JSON.stringify(s)).toBe(before);
+  });
+});
+
+describe('weapon specials', () => {
+  /** Owns one of everything up to and including weapon `i`, at a territory too tough to fall by itself. */
+  const withWeapon = (i: number, position = 21): GameState => {
+    const s = armyAt(position, 1);
+    s.run.owned = s.run.owned.map((_, w) => (w <= i ? 1 : 0));
+    return s;
+  };
+
+  it('Trample takes 20% of a normal territory every 2 minutes, and waits at capitals', () => {
+    const s = withWeapon(8);
+    run(s, 119);
+    expect(s.run.territoryDamage).toBeLessThan(N.territoryHealth[21] * 0.01);
+    run(s, 1.1);
+    expect(s.run.territoryDamage / N.territoryHealth[21]).toBeCloseTo(0.2, 2);
+    const capital = withWeapon(8, 19);
+    run(capital, 300);
+    expect(capital.run.conquered).toBe(19);
+    expect(capital.run.siege).toBeNull();
+    capital.run.conquered = 20;
+    run(capital, 0.1);
+    expect(capital.run.territoryDamage / N.territoryHealth[20]).toBeCloseTo(0.2, 2);
+  });
+
+  it('Wall Breaker adds 1% wall damage per catapult, up to 50%, and nothing elsewhere', () => {
+    const s = withWeapon(9, 19);
+    s.run.owned[9] = 20;
+    expect(conquestMult(s)).toBeCloseTo(1.2);
+    s.run.owned[9] = 80;
+    expect(conquestMult(s)).toBeCloseTo(1.5);
+    s.run.conquered = 20;
+    expect(conquestMult(s)).toBe(1);
+  });
+
+  it('Cargo Hold makes crates bigger, up to 50%', () => {
+    const s = withWeapon(14);
+    const income = might(s);
+    expect(crateLoot(s)).toBeCloseTo(income * 30 * 1.01, -4);
+    s.run.owned[14] = 90;
+    expect(crateLoot(s) / might(s)).toBeCloseTo(45);
+  });
+
+  it('Pickup Crew collects drops after 8 seconds, geese too', () => {
+    for (const goose of [0.9, 0.01]) {
+      const s = withWeapon(17);
+      s.progress.firstDropDone = true;
+      spawnDrop(s, fixedRng(0.1, goose));
+      run(s, 7.8);
+      expect(s.run.frenzy).toBe(0);
+      run(s, 0.4);
+      expect(s.run.drop).toBeNull();
+      expect(s.run.frenzy).toBeGreaterThan(40);
+    }
+  });
+
+  it('the Big Red Button takes a normal territory, then rests 10 minutes', () => {
+    const s = withWeapon(18);
+    expect(nuke(s)).toBe(true);
+    expect(s.run.conquered).toBe(22);
+    expect(nuke(s)).toBe(false);
+    s.run.nukeCooldown = 0;
+    s.run.conquered = 23;
+    expect(nuke(s)).toBe(false);
+    s.run.owned[18] = 0;
+    s.run.conquered = 22;
+    expect(nuke(s)).toBe(false);
   });
 });
 

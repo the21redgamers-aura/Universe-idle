@@ -33,6 +33,16 @@ export interface LevelNumbers {
   startingOwned: number[];
 }
 
+/** Something only this weapon does. Active while you own at least one. */
+export type SpecialDef = { name: string; text: string } & (
+  | { kind: 'trample'; everySeconds: number; healthShare: number }
+  | { kind: 'wallBreaker'; perUnit: number; max: number }
+  | { kind: 'cargoHold'; perUnit: number; max: number }
+  | { kind: 'pickupCrew'; afterSeconds: number }
+  | { kind: 'bigRedButton'; cooldownSeconds: number }
+);
+export type SpecialKind = SpecialDef['kind'];
+
 export interface WeaponDef {
   name: string;
   plural: string;
@@ -41,6 +51,7 @@ export interface WeaponDef {
   hint: string;
   captain: string;
   upgrades: string[];
+  special?: SpecialDef;
 }
 
 export interface TerritoryDef {

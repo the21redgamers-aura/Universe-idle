@@ -5,6 +5,7 @@ export type GameEvent =
   | { type: 'captured'; position: number; capital: boolean; how: 'army' | 'siege' | 'nuke' }
   | { type: 'siegeStarted'; auto: boolean }
   | { type: 'siegeLost'; share: number }
+  | { type: 'trampled' }
   | { type: 'bought'; weapon: number; count: number; by: 'player' | 'captain' }
   | { type: 'upgraded'; id: string; by: 'player' | 'quartermaster' }
   | { type: 'dropAppeared'; goose: boolean }
