@@ -1,0 +1,245 @@
+/** Fake players from section 21. They play the real engine, so this is how we know the game is not boring. */
+import {
+  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, prestige, startSiege,
+} from '../src/engine/actions.ts';
+import type { EventSink } from '../src/engine/events.ts';
+import {
+  armySiegeDamage, atCapital, bonkValue, canPrestige, conquestMult, isGoodTimeToRetire, levelIsDone,
+  lootPerSec, might, nextMilestone, offers, runWithOffer, siegeSeconds, unitGains, weaponCost, weaponCostMult, weaponUnlocked,
+} from '../src/engine/formulas.ts';
+import { rngFor } from '../src/engine/rng.ts';
+import { levelOf, newGame, type GameState } from '../src/engine/state.ts';
+import { tick } from '../src/engine/tick.ts';
+
+export interface Player {
+  name: string;
+  /** Bonks per second at the start, and for how many seconds. */
+  openingBonks: number;
+  openingSeconds: number;
+  laterBonks: number;
+  siegeBonks: number;
+  catchesDrops: number;
+  /**
+   * Seconds between looks at the shop. 0 means always looking. Each look allows `buysPerLook` purchases, spent as
+   * the loot comes in. Once they are used up, only captains and the Quartermaster buy until the next look.
+   */
+  looksEvery: number;
+  buysPerLook: number;
+  /** How many of one weapon a single purchase can be: one click, or one short hold on the button. */
+  handful: number;
+}
+
+export const PLAYERS: Record<'active' | 'casual' | 'checkIn', Player> = {
+  active: {
+    name: 'Active', openingBonks: 5, openingSeconds: 300, laterBonks: 1, siegeBonks: 6,
+    catchesDrops: 0.8, looksEvery: 0, buysPerLook: Infinity, handful: 1,
+  },
+  casual: {
+    name: 'Casual', openingBonks: 3, openingSeconds: 180, laterBonks: 0, siegeBonks: 4,
+    catchesDrops: 0.35, looksEvery: 45, buysPerLook: 15, handful: 1,
+  },
+  checkIn: {
+    name: 'Check-in', openingBonks: 2, openingSeconds: 120, laterBonks: 0, siegeBonks: 0,
+    catchesDrops: 0.05, looksEvery: 1800, buysPerLook: 60, handful: 5,
+  },
+};
+
+export interface RunReport {
+  minutes: number;
+  medalMult: number;
+  territories: number;
+  bestWeapon: number;
+  /** Minute at which each weapon was first owned. */
+  firstOwned: (number | null)[];
+}
+
+export interface SimResult {
+  player: string;
+  start: string;
+  finished: boolean;
+  hours: number;
+  runs: RunReport[];
+  firstPrestigeMinutes: number;
+  longestCapitalMinutes: number;
+  longestGapMinutes: number;
+}
+
+/** Perks the reference model leaves out: they only help real people. */
+const PERKS_NOT_IN_MODEL = ['powerNap', 'gooseWhistle', 'hibernate'];
+const STEP = 0.25;
+const GIVE_UP_HOURS = 40;
+
+type Choice = { cost: number; gain: number; buy: () => boolean };
+
+/** Everything that can be bought, with the loot per second it would add. */
+function choices(state: GameState, player: Player, bonksPerSecond: number, emit: EventSink): Choice[] {
+  const { run } = state;
+  const list: Choice[] = [];
+  const mult = weaponCostMult(state);
+  const income = (r = run): number => might(state, r) + bonksPerSecond * bonkValue(state, r);
+  const now = income();
+  const gains = unitGains(state);
+  for (let i = 0; i < run.owned.length && weaponUnlocked(state, i); i++) {
+    // A handful never goes past the next unlock, and a brand new weapon starts with one.
+    const toNext = (nextMilestone(state, i) ?? Infinity) - run.owned[i];
+    const count = run.owned[i] === 0 ? 1 : Math.min(player.handful, toNext);
+    list.push({
+      cost: weaponCost(state, i, count, mult),
+      gain: gains[i] * count,
+      buy: () => buyWeapon(state, i, count, emit),
+    });
+  }
+  for (const offer of offers(state)) {
+    const gain = income(runWithOffer(run, offer)) - now;
+    list.push({ cost: offer.cost, gain, buy: () => buyOffer(state, offer, emit) });
+  }
+  return list;
+}
+
+function best(state: GameState, player: Player, bonksPerSecond: number, emit: EventSink): Choice | null {
+  const income = lootPerSec(state) + bonksPerSecond * bonkValue(state);
+  let pick: Choice | null = null;
+  let lowest = Infinity;
+  for (const choice of choices(state, player, bonksPerSecond, emit)) {
+    if (choice.gain <= 0) continue;
+    const wait = Math.max(0, choice.cost - state.run.loot) / income;
+    const score = wait + choice.cost / choice.gain;
+    if (score < lowest) {
+      lowest = score;
+      pick = choice;
+    }
+  }
+  return pick;
+}
+
+export function play(player: Player, seed: number, start = 'rome'): SimResult {
+  const state = newGame(seed);
+  state.run.start = start;
+  const rng = rngFor(state);
+  // The player's own luck is separate, so it does not change what the game rolls.
+  const luck = rngFor({ seed: seed ^ 0x5bd1e995 });
+
+  const result: SimResult = {
+    player: player.name, start, finished: false, hours: 0, runs: [],
+    firstPrestigeMinutes: 0, longestCapitalMinutes: 0, longestGapMinutes: 0,
+  };
+  let now = 0;
+  let lastPurchase = 60;
+  let nextLook = 0;
+  let purchasesLeft = 0;
+  let bonkDebt = 0;
+  let willCatch: boolean | null = null;
+  let firstOwned: (number | null)[] = [];
+
+  const emit: EventSink = (event) => {
+    if (event.type === 'bought' || event.type === 'upgraded') {
+      if (now > 60) result.longestGapMinutes = Math.max(result.longestGapMinutes, (now - lastPurchase) / 60);
+      lastPurchase = Math.max(60, now);
+    }
+  };
+  const closeRun = (): void => {
+    const { owned } = state.run;
+    result.runs.push({
+      minutes: state.run.time / 60,
+      medalMult: 1 + levelOf(state).numbers.medalBonus * state.progress.medalsEarned,
+      territories: state.run.conquered,
+      bestWeapon: owned.reduce((top, count, i) => (count > 0 ? i : top), 0),
+      firstOwned,
+    });
+    firstOwned = [];
+  };
+
+  while (now < GIVE_UP_HOURS * 3600) {
+    const { run } = state;
+    const opening = now < player.openingSeconds;
+    const idleBonks = opening ? player.openingBonks : player.laterBonks;
+    if (now >= nextLook) {
+      purchasesLeft = player.buysPerLook;
+      nextLook = now + player.looksEvery;
+    }
+
+    if (purchasesLeft > 0) {
+      if (isGoodTimeToRetire(state) && canPrestige(state)) {
+        closeRun();
+        if (state.progress.prestiges === 0) result.firstPrestigeMinutes = now / 60;
+        prestige(state, start, rng);
+        for (const perk of levelOf(state).perks) {
+          if (!PERKS_NOT_IN_MODEL.includes(perk.id)) buyPerk(state, perk.id);
+        }
+        continue;
+      }
+      while (purchasesLeft > 0) {
+        const choice = best(state, player, idleBonks, emit);
+        if (!choice || choice.cost > run.loot || !choice.buy()) break;
+        purchasesLeft -= 1;
+      }
+      if (atCapital(state) && !run.siege) {
+        const byHand = player.siegeBonks * bonkValue(state) * siegeSeconds(state) * conquestMult(state);
+        if (armySiegeDamage(state) + byHand >= run.wall) startSiege(state, emit);
+      }
+    }
+
+    const bonksPerSecond = run.siege ? Math.max(player.siegeBonks, idleBonks) : idleBonks;
+    bonkDebt += bonksPerSecond * STEP;
+    while (bonkDebt >= 1) {
+      bonk(state, false, emit);
+      bonkDebt -= 1;
+    }
+
+    if (run.drop) {
+      willCatch ??= luck.next() < player.catchesDrops;
+      // Two seconds to notice it. A goose takes a few more clicks.
+      if (willCatch && run.drop.age >= 2) claimDrop(state, rng, emit);
+    } else willCatch = null;
+
+    tick(state, STEP, rng, { emit });
+    now += STEP;
+    state.run.owned.forEach((count, i) => {
+      if (count > (levelOf(state).numbers.startingOwned[i] ?? 0) && firstOwned[i] == null) {
+        firstOwned[i] = state.run.time / 60;
+      }
+    });
+    result.longestCapitalMinutes = Math.max(result.longestCapitalMinutes, state.run.capitalTime / 60);
+    if (levelIsDone(state)) {
+      result.finished = true;
+      break;
+    }
+  }
+  closeRun();
+  result.hours = now / 3600;
+  return result;
+}
+
+export interface Summary {
+  player: string;
+  start: string;
+  finished: boolean;
+  hours: number;
+  runs: number;
+  firstPrestigeMinutes: number;
+  longestCapitalMinutes: number;
+  longestGapMinutes: number;
+  everyRunGoesFurther: boolean;
+  results: SimResult[];
+}
+
+export const SEEDS = [1, 2, 3, 4, 5].map((n) => n * 7919);
+
+/** The average over several seeds. */
+export function summarize(results: SimResult[]): Summary {
+  const mean = (read: (r: SimResult) => number): number =>
+    results.reduce((sum, r) => sum + read(r), 0) / results.length;
+  return {
+    player: results[0].player,
+    start: results[0].start,
+    finished: results.every((r) => r.finished),
+    hours: mean((r) => r.hours),
+    runs: mean((r) => r.runs.length),
+    firstPrestigeMinutes: mean((r) => r.firstPrestigeMinutes),
+    longestCapitalMinutes: mean((r) => r.longestCapitalMinutes),
+    longestGapMinutes: mean((r) => r.longestGapMinutes),
+    everyRunGoesFurther: results.every((r) =>
+      r.runs.every((run, i) => i === 0 || run.territories > r.runs[i - 1].territories)),
+    results,
+  };
+}

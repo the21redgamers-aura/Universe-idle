@@ -1,0 +1,220 @@
+import type { LevelDef } from '../data/types.ts';
+import type { NumberStyle } from './num.ts';
+import { LEVELS } from '../data/levels/index.ts';
+import { RULES } from '../data/rules.ts';
+
+export const SAVE_VERSION = 1;
+
+/** Systems that stay completely hidden until they unlock (section 14). */
+export const UNLOCKS = [
+  'loot', 'shop', 'rates', 'upgrades', 'map', 'captains', 'siege', 'drops', 'legends', 'perks', 'world',
+] as const;
+export type UnlockId = (typeof UNLOCKS)[number];
+
+export type DropPrize = 'frenzy' | 'crate' | 'fever';
+
+export interface Drop {
+  prize: DropPrize;
+  goose: boolean;
+  clicks: number;
+  left: number;
+  /** Seconds since it appeared. */
+  age: number;
+}
+
+export interface Siege {
+  /** Damage done to the wall in this attempt. */
+  damage: number;
+  left: number;
+  total: number;
+  bonks: number;
+}
+
+/** Everything that resets when Guy retires. */
+export interface RunState {
+  start: string;
+  time: number;
+  loot: number;
+  earned: number;
+  owned: number[];
+  upgrades: number[];
+  captains: boolean[];
+  captainOn: boolean[];
+  teamUps: boolean[];
+  bonkUpgrades: number;
+  armyUpgrades: number;
+  /** How many territories are taken. Also the position of the current target. */
+  conquered: number;
+  territoryDamage: number;
+  /** Wall health left at the current capital. Siege Camp wears it down. */
+  wall: number;
+  /** Seconds spent at the current capital. */
+  capitalTime: number;
+  /** Best share of the wall broken in a failed attempt at this capital. */
+  bestTry: number;
+  siege: Siege | null;
+  frenzy: number;
+  fever: number;
+  /** Seconds until the next drop, or null while drops are still locked. */
+  dropIn: number | null;
+  drop: Drop | null;
+}
+
+export interface Ancestor {
+  generation: number;
+  seed: number;
+  medals: number;
+  territories: number;
+  seconds: number;
+  bonks: number;
+}
+
+/** What a level keeps after a prestige. */
+export interface Progress {
+  medalsEarned: number;
+  medalsSpent: number;
+  perks: string[];
+  hiredEver: boolean[];
+  prestiges: number;
+  recordTerritories: number;
+  family: Ancestor[];
+  /** Looks of the current Guy. */
+  guySeed: number;
+  /** One-time upgrades ever bought, so their jokes can be reread. */
+  collection: string[];
+  unlocked: Partial<Record<UnlockId, boolean>>;
+  /** Unlock notes the player has already used or closed. */
+  notesDone: Partial<Record<UnlockId, boolean>>;
+  firstCapitalDone: boolean;
+  firstDropDone: boolean;
+}
+
+export interface Stats {
+  bonks: number;
+  runBonks: number;
+  playTime: number;
+  lootEver: number;
+  bestMight: number;
+  /** Shortest run that took the whole level, in seconds. 0 means not yet. */
+  fastestLevel: number;
+  territoriesEver: number;
+  siegesWon: number;
+  siegesLost: number;
+  dropsCaught: number;
+  geeseCaught: number;
+}
+
+export interface Settings {
+  sound: boolean;
+  volume: number;
+  numberStyle: NumberStyle;
+  reducedMotion: boolean;
+  screenShake: boolean;
+  bonkWords: boolean;
+  autoSiege: boolean;
+  captainsOn: boolean;
+  quartermasterOn: boolean;
+  backupReminderDone: boolean;
+}
+
+export interface GameState {
+  version: number;
+  levelId: string;
+  seed: number;
+  createdAt: number;
+  savedAt: number;
+  run: RunState;
+  progress: Progress;
+  stats: Stats;
+  settings: Settings;
+}
+
+export function levelOf(state: GameState): LevelDef {
+  return LEVELS[state.levelId];
+}
+
+export function newRun(level: LevelDef, start: string): RunState {
+  const weapons = level.weapons.length;
+  return {
+    start,
+    time: 0,
+    loot: 0,
+    earned: 0,
+    owned: Array.from({ length: weapons }, (_, i) => level.numbers.startingOwned[i] ?? 0),
+    upgrades: Array(weapons).fill(0),
+    captains: Array(weapons).fill(false),
+    captainOn: Array(weapons).fill(true),
+    teamUps: Array(level.numbers.teamUps.length).fill(false),
+    bonkUpgrades: 0,
+    armyUpgrades: 0,
+    conquered: 0,
+    territoryDamage: 0,
+    wall: 0,
+    capitalTime: 0,
+    bestTry: 0,
+    siege: null,
+    frenzy: 0,
+    fever: 0,
+    dropIn: null,
+    drop: null,
+  };
+}
+
+export function newSettings(): Settings {
+  return {
+    sound: true,
+    volume: 0.4,
+    numberStyle: 'short',
+    reducedMotion: false,
+    screenShake: true,
+    bonkWords: true,
+    autoSiege: true,
+    captainsOn: true,
+    quartermasterOn: true,
+    backupReminderDone: false,
+  };
+}
+
+export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
+  const level = LEVELS[levelId];
+  return {
+    version: SAVE_VERSION,
+    levelId,
+    seed,
+    createdAt: now,
+    savedAt: now,
+    run: newRun(level, level.starts[0].id),
+    progress: {
+      medalsEarned: 0,
+      medalsSpent: 0,
+      perks: [],
+      hiredEver: Array(level.weapons.length).fill(false),
+      prestiges: 0,
+      recordTerritories: 0,
+      family: [],
+      guySeed: seed,
+      collection: [],
+      unlocked: {},
+      notesDone: {},
+      firstCapitalDone: false,
+      firstDropDone: false,
+    },
+    stats: {
+      bonks: 0,
+      runBonks: 0,
+      playTime: 0,
+      lootEver: 0,
+      bestMight: 0,
+      fastestLevel: 0,
+      territoriesEver: 0,
+      siegesWon: 0,
+      siegesLost: 0,
+      dropsCaught: 0,
+      geeseCaught: 0,
+    },
+    settings: newSettings(),
+  };
+}
+
+/** Longest time a drop can stay on the page, used to spot nonsense in a save. */
+export const MAX_DROP_SECONDS = RULES.drops.staySeconds + 60;

@@ -1,0 +1,303 @@
+/** Everything a player (or a captain) can do. Each action returns false or 0 if it was not possible. */
+import { RULES } from '../data/rules.ts';
+import { ignoreEvents, type EventSink } from './events.ts';
+import {
+  atCapital, bonkValue, buyCount, canPrestige, conquestMult, currentTarget, feverMult, fullWall,
+  levelIsDone, medalsFor, medalsToSpend, might, offers, perkTotals, siegeSeconds, unitGains, weaponCost, weaponCostMult,
+  weaponUnlocked, type BuyMode, type Offer,
+} from './formulas.ts';
+import { between, type Rng } from './rng.ts';
+import { levelOf, newRun, type DropPrize, type GameState } from './state.ts';
+
+// ---------------------------------------------------------------- loot and damage
+
+/** Loot that did not come from fighting, such as a crate: it counts for medals but does no damage. */
+export function gainLoot(state: GameState, amount: number): void {
+  state.run.loot += amount;
+  state.run.earned += amount;
+  state.stats.lootEver += amount;
+}
+
+/** Damage the current territory or wall. What is left over spills into the next normal territory. */
+export function dealDamage(state: GameState, amount: number, emit: EventSink = ignoreEvents): void {
+  const { run } = state;
+  let left = amount;
+  while (left > 0) {
+    const target = currentTarget(state);
+    if (!target) return;
+    if (target.capital) {
+      if (!run.siege) return;
+      run.siege.damage += left;
+      if (run.siege.damage < run.wall) return;
+      left = run.siege.damage - run.wall;
+      state.stats.siegesWon += 1;
+      capture(state, 'siege', emit);
+    } else {
+      run.territoryDamage += left;
+      if (run.territoryDamage < target.health) return;
+      left = run.territoryDamage - target.health;
+      capture(state, 'army', emit);
+    }
+  }
+}
+
+/** Get a capital ready for a siege, or clear the way for a normal territory. */
+export function arriveAtTarget(state: GameState): void {
+  const { run } = state;
+  run.territoryDamage = 0;
+  run.siege = null;
+  run.capitalTime = 0;
+  run.bestTry = 0;
+  run.wall = atCapital(state) ? fullWall(state) : 0;
+}
+
+export function capture(state: GameState, how: 'army' | 'siege' | 'nuke', emit: EventSink = ignoreEvents): void {
+  const { run, stats, progress } = state;
+  const position = run.conquered;
+  const capital = atCapital(state);
+  run.conquered += 1;
+  stats.territoriesEver += 1;
+  if (capital) progress.firstCapitalDone = true;
+  arriveAtTarget(state);
+  if (levelIsDone(state) && (stats.fastestLevel === 0 || run.time < stats.fastestLevel)) {
+    stats.fastestLevel = run.time;
+  }
+  emit({ type: 'captured', position, capital, how });
+}
+
+// ---------------------------------------------------------------- bonking and sieges
+
+/** One bonk. Returns the loot it earned. */
+export function bonk(state: GameState, weakSpot = false, emit: EventSink = ignoreEvents): number {
+  const loot = bonkValue(state) * feverMult(state);
+  const { siege } = state.run;
+  gainLoot(state, loot);
+  state.stats.bonks += 1;
+  state.stats.runBonks += 1;
+  if (siege) siege.bonks += 1;
+  dealDamage(state, loot * conquestMult(state) * (siege && weakSpot ? RULES.bonk.weakSpotMult : 1), emit);
+  return loot;
+}
+
+export function startSiege(state: GameState, emit: EventSink = ignoreEvents, auto = false): boolean {
+  if (!atCapital(state) || state.run.siege) return false;
+  const total = siegeSeconds(state);
+  state.run.siege = { damage: 0, left: total, total, bonks: 0 };
+  emit({ type: 'siegeStarted', auto });
+  return true;
+}
+
+// ---------------------------------------------------------------- buying
+
+export function buyWeapon(
+  state: GameState, i: number, count: number, emit: EventSink = ignoreEvents, by: 'player' | 'captain' = 'player',
+): boolean {
+  if (count < 1 || !weaponUnlocked(state, i)) return false;
+  const cost = weaponCost(state, i, count);
+  if (cost > state.run.loot) return false;
+  state.run.loot -= cost;
+  state.run.owned[i] += count;
+  emit({ type: 'bought', weapon: i, count, by });
+  return true;
+}
+
+export function buyWeaponMode(state: GameState, i: number, mode: BuyMode, emit: EventSink = ignoreEvents): boolean {
+  return buyWeapon(state, i, buyCount(state, i, mode), emit);
+}
+
+export function buyOffer(
+  state: GameState, offer: Offer, emit: EventSink = ignoreEvents, by: 'player' | 'quartermaster' = 'player',
+): boolean {
+  const { run, progress } = state;
+  if (offer.cost > run.loot || !offers(state).some((o) => o.id === offer.id)) return false;
+  run.loot -= offer.cost;
+  if (offer.kind === 'weapon') run.upgrades[offer.index] += 1;
+  else if (offer.kind === 'teamUp') run.teamUps[offer.index] = true;
+  else if (offer.kind === 'bonk') run.bonkUpgrades += 1;
+  else if (offer.kind === 'army') run.armyUpgrades += 1;
+  else {
+    run.captains[offer.index] = true;
+    progress.hiredEver[offer.index] = true;
+  }
+  if (offer.kind !== 'captain' && !progress.collection.includes(offer.id)) progress.collection.push(offer.id);
+  emit({ type: 'upgraded', id: offer.id, by });
+  return true;
+}
+
+/** Captains and the Quartermaster spend loot for you, but never more than a share of it on one thing. */
+export function autoBuy(state: GameState, emit: EventSink = ignoreEvents): void {
+  if (state.settings.captainsOn) captainsBuy(state, emit);
+  if (state.settings.quartermasterOn && perkTotals(state).quartermaster) quartermasterBuys(state, emit);
+}
+
+/**
+ * The captains agree on the best deal (might per loot) and wait until it costs no more than their share.
+ * If each captain bought on their own, cheap old weapons would keep eating the savings: see PROGRESS.md.
+ */
+function captainsBuy(state: GameState, emit: EventSink): void {
+  const { run } = state;
+  const limit = RULES.autoBuy.maxShareOfLoot;
+  const mult = weaponCostMult(state);
+  const costs = run.owned.map((_, i) =>
+    run.captains[i] && run.captainOn[i] && weaponUnlocked(state, i) ? weaponCost(state, i, 1, mult) : Infinity);
+  if (Math.min(...costs) > run.loot * limit) return;
+
+  const bought = run.owned.map(() => 0);
+  for (;;) {
+    const gains = unitGains(state);
+    let best = 0;
+    for (let i = 1; i < costs.length; i++) {
+      if (costs[i] / gains[i] < costs[best] / gains[best]) best = i;
+    }
+    if (costs[best] > run.loot * limit) break;
+    run.loot -= costs[best];
+    run.owned[best] += 1;
+    bought[best] += 1;
+    costs[best] = weaponCost(state, best, 1, mult);
+  }
+  bought.forEach((count, i) => {
+    if (count > 0) emit({ type: 'bought', weapon: i, count, by: 'captain' });
+  });
+}
+
+function quartermasterBuys(state: GameState, emit: EventSink): void {
+  for (;;) {
+    const cheapest = offers(state)[0];
+    if (!cheapest || cheapest.cost > state.run.loot * RULES.autoBuy.maxShareOfLoot) return;
+    buyOffer(state, cheapest, emit, 'quartermaster');
+  }
+}
+
+// ---------------------------------------------------------------- supply drops
+
+export function dropWait(state: GameState, rng: Rng): number {
+  const [low, high] = levelOf(state).numbers.dropSeconds;
+  return between(rng, low, high) / perkTotals(state).dropRateMult;
+}
+
+export function dropStay(state: GameState): number {
+  return RULES.drops.staySeconds + perkTotals(state).extraDropSeconds;
+}
+
+export function spawnDrop(state: GameState, rng: Rng, emit: EventSink = ignoreEvents): void {
+  const { frenzyChance, crateChance, gooseChance } = RULES.drops;
+  const first = !state.progress.firstDropDone;
+  const roll = rng.next();
+  let prize: DropPrize = roll < frenzyChance ? 'frenzy' : roll < frenzyChance + crateChance ? 'crate' : 'fever';
+  let goose = rng.next() < gooseChance;
+  if (first) {
+    // The first one is always a plain War Frenzy, so people learn to love them.
+    prize = 'frenzy';
+    goose = false;
+    state.progress.firstDropDone = true;
+  }
+  state.run.dropIn = 0;
+  state.run.drop = { prize, goose, clicks: 0, left: dropStay(state), age: 0 };
+  emit({ type: 'dropAppeared', goose });
+}
+
+export function crateLoot(state: GameState): number {
+  const { crateShareOfLoot, crateMaxIncomeSeconds, crateBonusIncomeSeconds } = RULES.drops;
+  const income = might(state);
+  return Math.min(state.run.loot * crateShareOfLoot, income * crateMaxIncomeSeconds) + income * crateBonusIncomeSeconds;
+}
+
+export type ClaimResult = 'nothing' | 'almost' | 'claimed';
+
+/** Click the drop. A goose needs a few clicks before it lets go. */
+export function claimDrop(state: GameState, rng: Rng, emit: EventSink = ignoreEvents): ClaimResult {
+  const { run, stats } = state;
+  const { drop } = run;
+  if (!drop) return 'nothing';
+  drop.clicks += 1;
+  if (drop.goose && drop.clicks < RULES.drops.gooseClicks) return 'almost';
+
+  const pay = drop.goose ? RULES.drops.goosePayMult : 1;
+  let loot = 0;
+  let seconds = 0;
+  if (drop.prize === 'frenzy') {
+    seconds = RULES.drops.frenzySeconds * pay;
+    run.frenzy = Math.max(run.frenzy, seconds);
+  } else if (drop.prize === 'fever') {
+    seconds = RULES.drops.feverSeconds * pay;
+    run.fever = Math.max(run.fever, seconds);
+  } else {
+    loot = crateLoot(state) * pay;
+    gainLoot(state, loot);
+  }
+  stats.dropsCaught += 1;
+  if (drop.goose) stats.geeseCaught += 1;
+  run.drop = null;
+  run.dropIn = dropWait(state, rng);
+  emit({ type: 'dropClaimed', prize: drop.prize, goose: drop.goose, loot, seconds });
+  return 'claimed';
+}
+
+// ---------------------------------------------------------------- prestige and perks
+
+/** Give the current run everything its perks promise. Safe to call twice. */
+export function applyStartPerks(state: GameState): void {
+  const { run, progress } = state;
+  const perks = perkTotals(state);
+  perks.startOwned.forEach((count, i) => {
+    run.owned[i] = Math.max(run.owned[i], count);
+  });
+  if (perks.loyalCaptains) {
+    progress.hiredEver.forEach((hired, i) => {
+      if (hired) run.captains[i] = true;
+    });
+  }
+  if (run.conquered < perks.startTerritories) {
+    run.conquered = perks.startTerritories;
+    arriveAtTarget(state);
+  }
+}
+
+export function canBuyPerk(state: GameState, id: string): boolean {
+  const { perks } = state.progress;
+  const perk = levelOf(state).perks.find((p) => p.id === id);
+  if (!perk || perks.includes(id)) return false;
+  if (perk.replacedBy && perks.includes(perk.replacedBy)) return false;
+  return medalsToSpend(state) >= perk.cost;
+}
+
+/** Perks help the current run right away, so buying one never means waiting for the next reset. */
+export function buyPerk(state: GameState, id: string): boolean {
+  if (!canBuyPerk(state, id)) return false;
+  const perk = levelOf(state).perks.find((p) => p.id === id)!;
+  state.progress.medalsSpent += perk.cost;
+  state.progress.perks.push(id);
+  applyStartPerks(state);
+  return true;
+}
+
+/** Retire as a Legend. Returns the medals earned, or 0 if it is too early. */
+export function prestige(state: GameState, start: string, rng: Rng): number {
+  if (!canPrestige(state)) return 0;
+  const level = levelOf(state);
+  const { progress, run, stats } = state;
+  const medals = medalsFor(state);
+  progress.family.push({
+    generation: progress.prestiges + 1,
+    seed: progress.guySeed,
+    medals,
+    territories: run.conquered,
+    seconds: run.time,
+    bonks: stats.runBonks,
+  });
+  progress.medalsEarned += medals;
+  progress.prestiges += 1;
+  progress.recordTerritories = Math.max(progress.recordTerritories, run.conquered);
+  progress.guySeed = Math.floor(rng.next() * 2 ** 31);
+  stats.runBonks = 0;
+
+  const { captainOn } = run;
+  state.run = newRun(level, level.starts.some((s) => s.id === start) ? start : level.starts[0].id);
+  state.run.captainOn = captainOn;
+  if (progress.firstDropDone || progress.unlocked.captains) {
+    state.run.dropIn = progress.firstDropDone ? dropWait(state, rng) : RULES.drops.firstDelaySeconds;
+  }
+  applyStartPerks(state);
+  return medals;
+}
+

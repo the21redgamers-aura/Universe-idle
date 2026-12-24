@@ -1,0 +1,377 @@
+/** Every formula from section 4. Pure functions: nothing in here changes the state. */
+import type { PerkEffect, StartDef, TerritoryDef } from '../data/types.ts';
+import { RULES } from '../data/rules.ts';
+import { geometricAffordable, geometricCost, pow } from './num.ts';
+import { levelOf, type GameState, type RunState } from './state.ts';
+
+// ---------------------------------------------------------------- perks and starts
+
+export interface PerkTotals {
+  lootMult: number;
+  weaponCostMult: number;
+  startOwned: number[];
+  startTerritories: number;
+  extraSiegeSeconds: number;
+  loyalCaptains: boolean;
+  quartermaster: boolean;
+  dropRateMult: number;
+  extraDropSeconds: number;
+  offlineHours: number;
+}
+
+/** Totals only change when a perk is added, so remember them per perk list. */
+const totalsCache = new WeakMap<string[], { perks: number; totals: PerkTotals }>();
+
+export function perkTotals(state: GameState): PerkTotals {
+  const { perks } = state.progress;
+  const cached = totalsCache.get(perks);
+  if (cached?.perks === perks.length) return cached.totals;
+  const totals = addUpPerks(state);
+  totalsCache.set(perks, { perks: perks.length, totals });
+  return totals;
+}
+
+function addUpPerks(state: GameState): PerkTotals {
+  const totals: PerkTotals = {
+    lootMult: 1,
+    weaponCostMult: 1,
+    startOwned: [],
+    startTerritories: 0,
+    extraSiegeSeconds: 0,
+    loyalCaptains: false,
+    quartermaster: false,
+    dropRateMult: 1,
+    extraDropSeconds: 0,
+    offlineHours: RULES.offline.baseHours,
+  };
+  for (const perk of levelOf(state).perks) {
+    if (!state.progress.perks.includes(perk.id)) continue;
+    const effect: PerkEffect = perk.effect;
+    totals.lootMult *= effect.lootMult ?? 1;
+    totals.weaponCostMult *= effect.weaponCostMult ?? 1;
+    totals.dropRateMult *= effect.dropRateMult ?? 1;
+    totals.extraSiegeSeconds += effect.extraSiegeSeconds ?? 0;
+    totals.extraDropSeconds += effect.extraDropSeconds ?? 0;
+    totals.startTerritories = Math.max(totals.startTerritories, effect.startTerritories ?? 0);
+    totals.offlineHours = Math.max(totals.offlineHours, effect.offlineHours ?? 0);
+    totals.loyalCaptains ||= effect.loyalCaptains ?? false;
+    totals.quartermaster ||= effect.quartermaster ?? false;
+    effect.startOwned?.forEach((count, i) => {
+      totals.startOwned[i] = Math.max(totals.startOwned[i] ?? 0, count);
+    });
+  }
+  return totals;
+}
+
+export function startOf(state: GameState): StartDef {
+  const { starts } = levelOf(state);
+  return starts.find((start) => start.id === state.run.start) ?? starts[0];
+}
+
+// ---------------------------------------------------------------- the map
+
+export interface Territory extends TerritoryDef {
+  position: number;
+  continentId: string;
+  continentName: string;
+  capital: boolean;
+  health: number;
+}
+
+const orderCache = new Map<string, Territory[]>();
+
+/** All territories in the order this start conquers them. */
+export function conquestOrder(state: GameState): Territory[] {
+  const level = levelOf(state);
+  const start = startOf(state);
+  const key = `${level.id}/${start.id}`;
+  let order = orderCache.get(key);
+  if (!order) {
+    const { territoryHealth, capitals } = level.numbers;
+    order = start.continentOrder
+      .flatMap((id) => {
+        const continent = level.continents.find((c) => c.id === id)!;
+        return continent.territories.map((t) => ({ ...t, continentId: id, continentName: continent.name }));
+      })
+      .map((t, position) => ({
+        ...t,
+        position,
+        capital: capitals.includes(position),
+        health: territoryHealth[position],
+      }));
+    orderCache.set(key, order);
+  }
+  return order;
+}
+
+/** The territory under attack, or null once everything is taken. */
+export function currentTarget(state: GameState): Territory | null {
+  return conquestOrder(state)[state.run.conquered] ?? null;
+}
+
+export function levelIsDone(state: GameState): boolean {
+  return state.run.conquered >= levelOf(state).numbers.territoryHealth.length;
+}
+
+export function atCapital(state: GameState): boolean {
+  return levelOf(state).numbers.capitals.includes(state.run.conquered);
+}
+
+export function fullWall(state: GameState, position = state.run.conquered): number {
+  const { territoryHealth, wallTimesHealth } = levelOf(state).numbers;
+  return territoryHealth[position] * wallTimesHealth;
+}
+
+export function capitalsTaken(state: GameState, conquered = state.run.conquered): number {
+  return levelOf(state).numbers.capitals.filter((position) => position < conquered).length;
+}
+
+export function territoryMult(state: GameState): number {
+  const { normalTerritoryBonus, capitalBonus } = levelOf(state).numbers;
+  const capitals = capitalsTaken(state);
+  return 1 + normalTerritoryBonus * (state.run.conquered - capitals) + capitalBonus * capitals;
+}
+
+// ---------------------------------------------------------------- costs
+
+export function weaponCostMult(state: GameState): number {
+  return perkTotals(state).weaponCostMult * startOf(state).weaponCostMult;
+}
+
+/** Cost of the next `count` of weapon `i`. */
+export function weaponCost(state: GameState, i: number, count = 1, mult = weaponCostMult(state)): number {
+  const { weaponBaseCost, costGrowth } = levelOf(state).numbers;
+  const next = weaponBaseCost[i] * pow(costGrowth, state.run.owned[i]) * mult;
+  return geometricCost(next, costGrowth, count);
+}
+
+export function weaponAffordable(state: GameState, i: number): number {
+  return geometricAffordable(weaponCost(state, i), levelOf(state).numbers.costGrowth, state.run.loot);
+}
+
+export type BuyMode = 1 | 10 | 100 | 'max' | 'next';
+
+/** The next owned count that unlocks something for weapon `i`, or null after the last one. */
+export function nextMilestone(state: GameState, i: number): number | null {
+  const { upgradeAt, captainAt } = levelOf(state).numbers;
+  const milestones = [...upgradeAt, captainAt].filter((count) => count > state.run.owned[i]);
+  return milestones.length > 0 ? Math.min(...milestones) : null;
+}
+
+/** How many a buy button would buy right now. Always at least 1. */
+export function buyCount(state: GameState, i: number, mode: BuyMode): number {
+  if (mode === 'max') return Math.max(1, weaponAffordable(state, i));
+  if (mode === 'next') return (nextMilestone(state, i) ?? state.run.owned[i] + 1) - state.run.owned[i];
+  return mode;
+}
+
+/** A weapon can be bought once you own at least one of the weapon before it. */
+export function weaponUnlocked(state: GameState, i: number): boolean {
+  return i === 0 || state.run.owned[i] > 0 || state.run.owned[i - 1] > 0;
+}
+
+// ---------------------------------------------------------------- might and loot
+
+/** Strength of one unit of weapon `i`, before the bonuses that apply to everything. */
+export function unitMight(state: GameState, i: number, run: RunState = state.run): number {
+  const { numbers } = levelOf(state);
+  let might = numbers.weaponOutput[i] * (1 << run.upgrades[i]); // each upgrade doubles it
+  if (run.captains[i]) might *= numbers.captainMult;
+  for (let t = 0; t < numbers.teamUps.length; t++) {
+    const [older, newer] = numbers.teamUps[t];
+    if (newer === i && run.teamUps[t]) might *= 1 + (numbers.teamUpPercentPerUnit / 100) * run.owned[older];
+  }
+  return might;
+}
+
+export function weaponMight(state: GameState, i: number, run: RunState = state.run): number {
+  return run.owned[i] === 0 ? 0 : run.owned[i] * unitMight(state, i, run);
+}
+
+export function medalMult(state: GameState, medalsEarned = state.progress.medalsEarned): number {
+  return 1 + levelOf(state).numbers.medalBonus * medalsEarned;
+}
+
+export function globalMult(state: GameState, run: RunState = state.run): number {
+  return (
+    medalMult(state) *
+    territoryMult(state) *
+    pow(levelOf(state).numbers.armyUpgradeMult, run.armyUpgrades) *
+    perkTotals(state).lootMult *
+    startOf(state).lootMult
+  );
+}
+
+/** Army strength. Loot per second is the same number, times War Frenzy. */
+export function might(state: GameState, run: RunState = state.run): number {
+  let sum = 0;
+  for (let i = 0; i < run.owned.length; i++) sum += weaponMight(state, i, run);
+  return sum * globalMult(state, run);
+}
+
+export function frenzyMult(state: GameState): number {
+  return state.run.frenzy > 0 ? RULES.drops.frenzyMult : 1;
+}
+
+export function lootPerSec(state: GameState): number {
+  return might(state) * frenzyMult(state);
+}
+
+/** What one bonk earns, without Bonk Fever or a weak spot. */
+export function bonkValue(state: GameState, run: RunState = state.run): number {
+  const { doublingUpgrades, lootShare } = RULES.bonk;
+  const doubles = Math.min(run.bonkUpgrades, doublingUpgrades);
+  const shares = Math.max(0, run.bonkUpgrades - doublingUpgrades);
+  return pow(2, doubles) * globalMult(state, run) + lootShare * shares * might(state, run) * frenzyMult(state);
+}
+
+export function feverMult(state: GameState): number {
+  return state.run.fever > 0 ? RULES.drops.feverMult : 1;
+}
+
+/** Might added by one more of each weapon, team-ups included. */
+export function unitGains(state: GameState): number[] {
+  const { run } = state;
+  const { teamUps, teamUpPercentPerUnit } = levelOf(state).numbers;
+  const global = globalMult(state);
+  const each = run.owned.map((_, i) => unitMight(state, i));
+  const gains = each.slice();
+  teamUps.forEach(([older, newer], t) => {
+    if (!run.teamUps[t] || run.owned[newer] === 0) return;
+    const step = teamUpPercentPerUnit / 100;
+    gains[older] += ((run.owned[newer] * each[newer]) / (1 + step * run.owned[older])) * step;
+  });
+  return gains.map((gain) => gain * global);
+}
+
+/** How much more might you would have after buying `count` of weapon `i`. */
+export function mightGain(state: GameState, i: number, count = 1): number {
+  const owned = state.run.owned.slice();
+  owned[i] += count;
+  return might(state, { ...state.run, owned }) - might(state);
+}
+
+// ---------------------------------------------------------------- conquest
+
+/** Damage done to a territory or wall by each bit of loot earned. */
+export function conquestMult(state: GameState): number {
+  return startOf(state).conquestMult;
+}
+
+export function siegeSeconds(state: GameState): number {
+  return levelOf(state).numbers.siegeSeconds + perkTotals(state).extraSiegeSeconds;
+}
+
+/** Damage the army alone would do to a wall in a full siege that starts now. */
+export function armySiegeDamage(state: GameState): number {
+  const seconds = siegeSeconds(state);
+  const frenzied = Math.min(state.run.frenzy, seconds);
+  return might(state) * conquestMult(state) * (seconds + (RULES.drops.frenzyMult - 1) * frenzied);
+}
+
+/** Honest estimate: the share of the wall the army can break without any bonking. */
+export function armySiegeShare(state: GameState): number {
+  return state.run.wall > 0 ? armySiegeDamage(state) / state.run.wall : 1;
+}
+
+/** Seconds until the current normal territory falls at today's strength. */
+export function secondsToCapture(state: GameState): number {
+  const target = currentTarget(state);
+  if (!target || target.capital) return Infinity;
+  const perSecond = lootPerSec(state) * conquestMult(state);
+  return perSecond > 0 ? (target.health - state.run.territoryDamage) / perSecond : Infinity;
+}
+
+// ---------------------------------------------------------------- one-time upgrades
+
+export type OfferKind = 'weapon' | 'captain' | 'teamUp' | 'bonk' | 'army';
+
+/** Something in the upgrade row: bought once per run. */
+export interface Offer {
+  id: string;
+  kind: OfferKind;
+  /** Weapon index, team-up index, or tier for bonk and army upgrades. */
+  index: number;
+  /** Which of the weapon's six upgrades this is. */
+  tier: number;
+  cost: number;
+}
+
+/** Everything in the upgrade row right now, cheapest first. */
+export function offers(state: GameState): Offer[] {
+  const { numbers } = levelOf(state);
+  const { run } = state;
+  const list: Offer[] = [];
+  for (let i = 0; i < run.owned.length; i++) {
+    const tier = run.upgrades[i];
+    if (tier < numbers.upgradeAt.length && run.owned[i] >= numbers.upgradeAt[tier]) {
+      const cost = numbers.weaponBaseCost[i] * numbers.upgradeCostTimesBase[tier];
+      list.push({ id: `weapon-${i}-${tier}`, kind: 'weapon', index: i, tier, cost });
+    }
+    if (!run.captains[i] && run.owned[i] >= numbers.captainAt) {
+      const cost = numbers.weaponBaseCost[i] * numbers.captainCostTimesBase;
+      list.push({ id: `captain-${i}`, kind: 'captain', index: i, tier: 0, cost });
+    }
+  }
+  numbers.teamUps.forEach(([older, newer], t) => {
+    const needed = RULES.teamUpNeedsOwned;
+    if (!run.teamUps[t] && run.owned[older] >= needed && run.owned[newer] >= needed) {
+      const cost = numbers.weaponBaseCost[newer] * numbers.teamUpCostTimesBase;
+      list.push({ id: `teamUp-${t}`, kind: 'teamUp', index: t, tier: 0, cost });
+    }
+  });
+  const nextInLine = (kind: 'bonk' | 'army', bought: number, costs: number[]): void => {
+    const cost = costs[bought];
+    if (cost !== undefined && run.earned >= cost * RULES.revealAtShareOfCost) {
+      list.push({ id: `${kind}-${bought}`, kind, index: bought, tier: 0, cost });
+    }
+  };
+  nextInLine('bonk', run.bonkUpgrades, numbers.bonkUpgradeCosts);
+  nextInLine('army', run.armyUpgrades, numbers.armyUpgradeCosts);
+  return list.sort((a, b) => a.cost - b.cost || a.id.localeCompare(b.id));
+}
+
+/** The run as it would look with this offer bought. Loot is not taken off. */
+export function runWithOffer(run: RunState, offer: Offer): RunState {
+  const next = { ...run };
+  if (offer.kind === 'weapon') {
+    next.upgrades = run.upgrades.slice();
+    next.upgrades[offer.index] += 1;
+  } else if (offer.kind === 'captain') {
+    next.captains = run.captains.slice();
+    next.captains[offer.index] = true;
+  } else if (offer.kind === 'teamUp') {
+    next.teamUps = run.teamUps.slice();
+    next.teamUps[offer.index] = true;
+  } else if (offer.kind === 'bonk') {
+    next.bonkUpgrades += 1;
+  } else {
+    next.armyUpgrades += 1;
+  }
+  return next;
+}
+
+// ---------------------------------------------------------------- prestige
+
+export function medalsFor(state: GameState, earned = state.run.earned): number {
+  const { medalScale, medalPower } = levelOf(state).numbers;
+  // The nudge keeps exactly 10 medals from being cut to 9 by rounding error.
+  return Math.floor(10 * pow(earned / medalScale, medalPower) + 1e-9);
+}
+
+export function canPrestige(state: GameState): boolean {
+  return medalsFor(state) >= RULES.prestige.minMedals;
+}
+
+export function isGoodTimeToRetire(state: GameState): boolean {
+  const { medalsEarned, recordTerritories } = state.progress;
+  return (
+    canPrestige(state) &&
+    medalsEarned + medalsFor(state) >= medalsEarned * RULES.prestige.goodTimeTotalMult &&
+    state.run.conquered > recordTerritories
+  );
+}
+
+export function medalsToSpend(state: GameState): number {
+  return state.progress.medalsEarned - state.progress.medalsSpent;
+}

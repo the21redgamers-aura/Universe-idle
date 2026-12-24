@@ -1,0 +1,116 @@
+import { RULES } from '../data/rules.ts';
+import { autoBuy, dealDamage, dropWait, gainLoot, spawnDrop, startSiege } from './actions.ts';
+import { ignoreEvents, type EventSink } from './events.ts';
+import { armySiegeShare, atCapital, canPrestige, conquestMult, levelIsDone, might, offers } from './formulas.ts';
+import { pow } from './num.ts';
+import type { Rng } from './rng.ts';
+import { levelOf, type GameState, type UnlockId } from './state.ts';
+
+export interface TickOptions {
+  /** Time away: no drops, and the first capital does not wait for a guided fight. */
+  offline?: boolean;
+  emit?: EventSink;
+}
+
+/**
+ * Move the game forward by `dt` seconds. The order is fixed:
+ * buffs, income, territory damage and captures, auto-buyers, drops, unlocks.
+ */
+export function tick(state: GameState, dt: number, rng: Rng, options: TickOptions = {}): void {
+  if (!(dt > 0)) return;
+  const { run, stats } = state;
+  const emit = options.emit ?? ignoreEvents;
+  run.time += dt;
+  stats.playTime += dt;
+
+  // Buffs expire. A buff that ends in the middle of a tick only counts for its own part of it.
+  const frenzied = Math.min(run.frenzy, dt);
+  run.frenzy = Math.max(0, run.frenzy - dt);
+  run.fever = Math.max(0, run.fever - dt);
+
+  // Income.
+  const strength = might(state);
+  const income = strength * (dt + (RULES.drops.frenzyMult - 1) * frenzied);
+  stats.bestMight = Math.max(stats.bestMight, strength);
+  gainLoot(state, income);
+
+  // Territory damage and captures.
+  fight(state, dt, income, options.offline ?? false, emit);
+
+  autoBuy(state, emit);
+  if (!options.offline) tickDrops(state, dt, rng, emit);
+  checkUnlocks(state, emit);
+}
+
+function fight(state: GameState, dt: number, income: number, offline: boolean, emit: EventSink): void {
+  const { run } = state;
+  if (atCapital(state)) {
+    // Siege Camp: stickmen with spoons. This is what stops long stalls.
+    run.capitalTime += dt;
+    run.wall *= pow(levelOf(state).numbers.siegeCampKeepPerMinute, dt / 60);
+  }
+  const { siege } = run;
+  dealDamage(state, income * conquestMult(state), emit);
+  if (siege && run.siege === siege) {
+    siege.left -= dt;
+    if (siege.left <= 1e-9) loseSiege(state, emit);
+  }
+  if (atCapital(state) && !run.siege && shouldAutoSiege(state, offline)) startSiege(state, emit, true);
+}
+
+function loseSiege(state: GameState, emit: EventSink): void {
+  const { run, stats } = state;
+  const share = run.siege!.damage / run.wall;
+  run.bestTry = Math.max(run.bestTry, share);
+  run.siege = null;
+  stats.siegesLost += 1;
+  emit({ type: 'siegeLost', share });
+}
+
+function shouldAutoSiege(state: GameState, offline: boolean): boolean {
+  if (!state.settings.autoSiege || armySiegeShare(state) < 1) return false;
+  const guided = !state.progress.firstCapitalDone && !offline;
+  return !guided || state.run.capitalTime >= RULES.siege.firstGuidedWaitSeconds;
+}
+
+function tickDrops(state: GameState, dt: number, rng: Rng, emit: EventSink): void {
+  const { run } = state;
+  if (run.dropIn === null) return;
+  if (run.drop) {
+    run.drop.age += dt;
+    run.drop.left -= dt;
+    if (run.drop.left <= 0) {
+      run.drop = null;
+      run.dropIn = dropWait(state, rng);
+      emit({ type: 'dropMissed' });
+    }
+    return;
+  }
+  run.dropIn -= dt;
+  if (run.dropIn <= 1e-9) spawnDrop(state, rng, emit);
+}
+
+function checkUnlocks(state: GameState, emit: EventSink): void {
+  const { run, progress, stats } = state;
+  const { numbers } = levelOf(state);
+  const unlock = (id: UnlockId, ready: () => boolean): void => {
+    if (progress.unlocked[id] || !ready()) return;
+    progress.unlocked[id] = true;
+    emit({ type: 'unlocked', id });
+  };
+  unlock('loot', () => stats.bonks > 0);
+  unlock('shop', () => run.loot >= RULES.shopUnlocksAtLoot);
+  unlock('rates', () => run.owned[1] > 0);
+  unlock('upgrades', () => offers(state).length > 0);
+  unlock('map', () => run.conquered > 0);
+  unlock('captains', () => {
+    const ready = run.owned.some((count) => count >= numbers.captainAt);
+    if (ready && run.dropIn === null) run.dropIn = RULES.drops.firstDelaySeconds;
+    return ready;
+  });
+  unlock('siege', () => run.conquered >= numbers.capitals[0]);
+  unlock('drops', () => run.drop !== null);
+  unlock('legends', () => canPrestige(state));
+  unlock('perks', () => progress.prestiges > 0);
+  unlock('world', () => levelIsDone(state));
+}

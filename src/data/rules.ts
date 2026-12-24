@@ -1,0 +1,67 @@
+/** Numbers shared by every level. */
+export const RULES = {
+  ticksPerSecond: 10,
+
+  bonk: {
+    /** The first few bonk upgrades double the bonk. The rest add a share of loot per second. */
+    doublingUpgrades: 3,
+    lootShare: 0.01,
+    maxPerSecond: 15,
+    holdPerSecond: 5,
+    weakSpotMult: 5,
+    weakSpotSeconds: 3,
+  },
+
+  autoBuy: {
+    /** Captains and the Quartermaster only spend up to this share of the loot. */
+    maxShareOfLoot: 0.25,
+  },
+
+  teamUpNeedsOwned: 10,
+  /** Bonk and army upgrades show up once a run has earned this share of their cost. */
+  revealAtShareOfCost: 0.5,
+  shopUnlocksAtLoot: 10,
+
+  siege: {
+    /** The very first capital waits this long for the player before the normal auto-win rule applies. */
+    firstGuidedWaitSeconds: 25,
+  },
+
+  drops: {
+    firstDelaySeconds: 90,
+    staySeconds: 15,
+    frenzyMult: 7,
+    frenzySeconds: 45,
+    feverMult: 20,
+    feverSeconds: 10,
+    frenzyChance: 0.45,
+    crateChance: 0.45,
+    crateShareOfLoot: 0.15,
+    crateMaxIncomeSeconds: 600,
+    crateBonusIncomeSeconds: 30,
+    gooseChance: 1 / 20,
+    gooseClicks: 3,
+    goosePayMult: 2,
+  },
+
+  prestige: {
+    minMedals: 10,
+    /** "Good time to retire" needs the total to grow at least this much. */
+    goodTimeTotalMult: 2,
+  },
+
+  offline: {
+    baseHours: 4,
+    maxSteps: 3600,
+    reportAfterSeconds: 60,
+  },
+
+  save: {
+    everySeconds: 15,
+    keep: 3,
+    /** An autosave this soon after the last one replaces it, so the 3 kept saves are not all from one moment. */
+    sameMomentSeconds: 10,
+    /** Copies made before a restore or an erase. */
+    keepBeforeRisky: 3,
+  },
+} as const;

@@ -1,0 +1,17 @@
+import type { DropPrize, UnlockId } from './state.ts';
+
+/** Things that happened, for the screen, the sounds, the War Report and the simulator. */
+export type GameEvent =
+  | { type: 'captured'; position: number; capital: boolean; how: 'army' | 'siege' | 'nuke' }
+  | { type: 'siegeStarted'; auto: boolean }
+  | { type: 'siegeLost'; share: number }
+  | { type: 'bought'; weapon: number; count: number; by: 'player' | 'captain' }
+  | { type: 'upgraded'; id: string; by: 'player' | 'quartermaster' }
+  | { type: 'dropAppeared'; goose: boolean }
+  | { type: 'dropMissed' }
+  | { type: 'dropClaimed'; prize: DropPrize; goose: boolean; loot: number; seconds: number }
+  | { type: 'unlocked'; id: UnlockId };
+
+export type EventSink = (event: GameEvent) => void;
+
+export const ignoreEvents: EventSink = () => {};

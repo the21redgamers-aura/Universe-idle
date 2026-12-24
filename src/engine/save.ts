@@ -1,0 +1,308 @@
+/**
+ * Saving (section 13). The rules, in order of importance:
+ *  - A save that failed to load is never overwritten or deleted.
+ *  - Every save gets its own new key. Older good ones are only removed after the new one is written.
+ *  - The last few good saves are kept, plus one from the last prestige, plus one from before anything risky.
+ */
+import { RULES } from '../data/rules.ts';
+import { LEVELS } from '../data/levels/index.ts';
+import { MAX_DROP_SECONDS, newGame, SAVE_VERSION, type GameState } from './state.ts';
+
+/** The part of localStorage we use. Tests pass a fake one. */
+export interface KeyValueStore {
+  readonly length: number;
+  key(index: number): string | null;
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export type SaveKind = 'auto' | 'prestige' | 'keep';
+
+export interface SaveInfo {
+  key: string;
+  kind: SaveKind;
+  savedAt: number;
+  prestiges: number;
+  territories: number;
+  ok: boolean;
+}
+
+const PREFIX = 'one-guy-one-rock/';
+const CODE_PREFIX = 'GUY';
+
+// ---------------------------------------------------------------- text and checksums
+
+function checksum(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return (hash >>> 0).toString(36);
+}
+
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+/** Base64 for plain ASCII, written by hand because the engine may not use browser functions. */
+function encodeBase64(ascii: string): string {
+  let out = '';
+  for (let i = 0; i < ascii.length; i += 3) {
+    const left = ascii.length - i;
+    const bits =
+      (ascii.charCodeAt(i) << 16) |
+      ((left > 1 ? ascii.charCodeAt(i + 1) : 0) << 8) |
+      (left > 2 ? ascii.charCodeAt(i + 2) : 0);
+    out += B64[bits >> 18] + B64[(bits >> 12) & 63];
+    if (left > 1) out += B64[(bits >> 6) & 63];
+    if (left > 2) out += B64[bits & 63];
+  }
+  return out;
+}
+
+function decodeBase64(text: string): string {
+  let out = '';
+  for (let i = 0; i < text.length; i += 4) {
+    const chunk = [...text.slice(i, i + 4)].map((char) => B64.indexOf(char));
+    if (chunk.includes(-1) || chunk.length === 1) throw new Error('not a backup code');
+    const bits = (chunk[0] << 18) | (chunk[1] << 12) | ((chunk[2] ?? 0) << 6) | (chunk[3] ?? 0);
+    out += String.fromCharCode(bits >> 16);
+    if (chunk.length > 2) out += String.fromCharCode((bits >> 8) & 255);
+    if (chunk.length > 3) out += String.fromCharCode(bits & 255);
+  }
+  return out;
+}
+
+/** JSON without any non-ASCII letters, so it survives base64 and copy-paste. */
+function toJson(state: GameState): string {
+  return JSON.stringify(state).replace(
+    /[\u0080-\uffff]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
+}
+
+function withChecksum(json: string): string {
+  return `${checksum(json)}:${json}`;
+}
+
+function withoutChecksum(text: string): string {
+  const split = text.indexOf(':');
+  const json = text.slice(split + 1);
+  if (split < 1 || checksum(json) !== text.slice(0, split)) throw new Error('the save is damaged');
+  return json;
+}
+
+// ---------------------------------------------------------------- versions
+
+type RawSave = Record<string, unknown> & { version: number };
+
+/** migrations[n] turns a version n save into version n + 1. Version 1 is the first, so there are none yet. */
+const migrations: Record<number, (save: RawSave) => RawSave> = {};
+
+/** Upgrade an old save to the current version, then check every field. Throws if it can not be trusted. */
+export function migrate(raw: unknown): GameState {
+  if (typeof raw !== 'object' || raw === null) throw new Error('the save is empty');
+  let save = raw as RawSave;
+  if (!Number.isInteger(save.version) || save.version < 1) throw new Error('the save has no version');
+  if (save.version > SAVE_VERSION) throw new Error('the save is from a newer version of the game');
+  while (save.version < SAVE_VERSION) {
+    const version = save.version;
+    save = migrations[version](save);
+    save.version = version + 1;
+  }
+  return checked(save);
+}
+
+type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+
+/**
+ * Copy `value` into the shape of `model`. Fields that are missing get the model's value, so small additions
+ * do not need a migration. Fields of the wrong type mean the save is broken.
+ */
+function fit(model: Json, value: Json | undefined, path: string): Json {
+  if (value === undefined) return model;
+  if (model === null) return value; // checked by hand in `checked`
+  if (Array.isArray(model)) {
+    if (!Array.isArray(value)) throw new Error(`${path} is not a list`);
+    if (model.length === 0) return value;
+    return model.map((item, i) => fit(item, value[i], `${path}[${i}]`));
+  }
+  if (typeof model === 'object' && model !== null) {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error(`${path} is missing`);
+    const out: { [key: string]: Json } = {};
+    for (const key of Object.keys(model)) out[key] = fit(model[key], value[key], `${path}.${key}`);
+    return out;
+  }
+  if (typeof model === 'number') {
+    if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`${path} is not a number`);
+    return value;
+  }
+  if (typeof value !== typeof model) throw new Error(`${path} has the wrong type`);
+  return value;
+}
+
+function checked(raw: RawSave): GameState {
+  const levelId = String(raw.levelId);
+  const level = LEVELS[levelId];
+  if (!level) throw new Error('the save is from an unknown level');
+  const model = newGame(0, 0, levelId);
+  const source = raw as unknown as GameState;
+  const state = fit(model as unknown as Json, raw as unknown as Json, 'save') as unknown as GameState;
+
+  // These can be null or have free-form keys, so `fit` can not check them.
+  const { run, progress } = state;
+  const numberOrNull = (value: unknown, path: string): number | null => {
+    if (value === null || value === undefined) return null;
+    if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`${path} is not a number`);
+    return value;
+  };
+  run.dropIn = numberOrNull(source.run.dropIn, 'run.dropIn');
+  run.siege = source.run.siege
+    ? (fit({ damage: 0, left: 0, total: 1, bonks: 0 }, source.run.siege as unknown as Json, 'siege') as unknown as typeof run.siege)
+    : null;
+  run.drop = source.run.drop
+    ? (fit({ prize: 'crate', goose: false, clicks: 0, left: 0, age: 0 }, source.run.drop as unknown as Json, 'drop') as unknown as typeof run.drop)
+    : null;
+  if (run.drop && run.drop.left > MAX_DROP_SECONDS) run.drop = null;
+  progress.unlocked = { ...source.progress.unlocked };
+  progress.notesDone = { ...source.progress.notesDone };
+
+  const territories = level.numbers.territoryHealth.length;
+  const wholeInRange = (value: number, max: number, path: string): void => {
+    if (!Number.isInteger(value) || value < 0 || value > max) throw new Error(`${path} is out of range`);
+  };
+  wholeInRange(run.conquered, territories, 'run.conquered');
+  wholeInRange(run.bonkUpgrades, level.numbers.bonkUpgradeCosts.length, 'run.bonkUpgrades');
+  wholeInRange(run.armyUpgrades, level.numbers.armyUpgradeCosts.length, 'run.armyUpgrades');
+  run.owned.forEach((count, i) => wholeInRange(count, 1e6, `run.owned[${i}]`));
+  run.upgrades.forEach((count, i) => wholeInRange(count, level.numbers.upgradeAt.length, `run.upgrades[${i}]`));
+  if (run.loot < 0 || run.earned < 0) throw new Error('run.loot is negative');
+  return state;
+}
+
+// ---------------------------------------------------------------- backup codes
+
+export function toCode(state: GameState): string {
+  return `${CODE_PREFIX}${state.version}.${encodeBase64(withChecksum(toJson(state)))}`;
+}
+
+/** Read a backup code. Throws a readable error if it is not a good one. */
+export function fromCode(code: string): GameState {
+  const clean = code.replace(/\s+/g, '');
+  const match = /^GUY\d+\.([A-Za-z0-9_-]+)$/.exec(clean);
+  if (!match) throw new Error('That does not look like a backup code.');
+  try {
+    return migrate(JSON.parse(withoutChecksum(decodeBase64(match[1]))));
+  } catch (error) {
+    const reason = error instanceof Error && error.message.includes('newer') ? error.message : 'part of it is missing';
+    throw new Error(`That code does not work: ${reason}.`);
+  }
+}
+
+// ---------------------------------------------------------------- the save folder
+
+export interface LoadResult {
+  state: GameState | null;
+  /** Saves that were tried and did not load. They are left alone. */
+  failed: number;
+}
+
+interface Entry {
+  key: string;
+  kind: SaveKind;
+  order: number;
+}
+
+export class SaveFolder {
+  private readonly store: KeyValueStore;
+  /** Keys that failed to load. They are never touched. */
+  private readonly broken = new Set<string>();
+  private lastOrder = 0;
+
+  constructor(store: KeyValueStore) {
+    this.store = store;
+  }
+
+  private entries(): Entry[] {
+    const found: Entry[] = [];
+    for (let i = 0; i < this.store.length; i++) {
+      const key = this.store.key(i);
+      const match = key?.startsWith(PREFIX) ? /^(auto|prestige|keep)\/(\d+)$/.exec(key.slice(PREFIX.length)) : null;
+      if (key && match) found.push({ key, kind: match[1] as SaveKind, order: Number(match[2]) });
+    }
+    return found.sort((a, b) => b.order - a.order);
+  }
+
+  private read(key: string): GameState | null {
+    try {
+      const text = this.store.getItem(key);
+      if (text === null) return null;
+      return migrate(JSON.parse(withoutChecksum(text)));
+    } catch {
+      this.broken.add(key);
+      return null;
+    }
+  }
+
+  /** Newest save that works. Broken ones are skipped, counted and kept. */
+  load(): LoadResult {
+    let failed = 0;
+    // Normal saves first. A "keep" copy is from before a restore or an erase, so it is never loaded by itself.
+    for (const entry of this.entries().filter((e) => e.kind !== 'keep')) {
+      const state = this.read(entry.key);
+      if (state) return { state, failed };
+      failed += 1;
+    }
+    return { state: null, failed };
+  }
+
+  /** Write a new save. Throws if the browser refuses, and then every older save is still there. */
+  save(state: GameState, now: number, kind: SaveKind = 'auto'): void {
+    const known = this.entries();
+    state.savedAt = now;
+    // Always a newer number than every save in the folder, even if the clock went backwards.
+    this.lastOrder = Math.max(Math.floor(now), this.lastOrder + 1, (known[0]?.order ?? 0) + 1);
+    const key = `${PREFIX}${kind}/${this.lastOrder}`;
+    const text = withChecksum(toJson(state));
+    this.store.setItem(key, text);
+    if (this.store.getItem(key) !== text) throw new Error('the browser did not keep the save');
+
+    const keep = { auto: RULES.save.keep, prestige: 1, keep: RULES.save.keepBeforeRisky }[kind];
+    const older = known.filter((entry) => entry.kind === kind);
+    // Broken saves do not count towards the limit and are never removed.
+    const good = older.filter((entry) => !this.broken.has(entry.key) && this.isReadable(entry.key));
+    const newest = good[0];
+    if (kind === 'auto' && newest && now - newest.order < RULES.save.sameMomentSeconds * 1000) {
+      this.store.removeItem(newest.key);
+      good.shift();
+    }
+    for (const entry of good.slice(keep - 1)) this.store.removeItem(entry.key);
+  }
+
+  private isReadable(key: string): boolean {
+    return this.broken.has(key) ? false : this.read(key) !== null;
+  }
+
+  list(): SaveInfo[] {
+    return this.entries().map(({ key, kind, order }) => {
+      const state = this.read(key);
+      return {
+        key,
+        kind,
+        savedAt: state?.savedAt ?? order,
+        prestiges: state?.progress.prestiges ?? 0,
+        territories: state?.run.conquered ?? 0,
+        ok: state !== null,
+      };
+    });
+  }
+
+  open(key: string): GameState | null {
+    return this.read(key);
+  }
+
+  /** Start over. The current game is kept as a backup, and every other good save goes away. */
+  erase(current: GameState, now: number): void {
+    this.save(current, now, 'keep');
+    for (const entry of this.entries()) {
+      if (entry.kind !== 'keep' && !this.broken.has(entry.key)) this.store.removeItem(entry.key);
+    }
+  }
+}
