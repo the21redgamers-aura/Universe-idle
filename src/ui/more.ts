@@ -161,7 +161,7 @@ function statRows(state: GameState): [string, string][] {
     rows.push(['Medals earned', n(progress.medalsEarned)], ['Guys retired', n(progress.prestiges)],
       ['Most territories in one run', `${Math.max(progress.recordTerritories, run.conquered)} of ${conquestOrder(state).length}`]);
   }
-  if (stats.fastestLevel > 0) rows.push([`Fastest ${levelOf(state).name}`, formatTime(stats.fastestLevel)]);
+  if (state.progress.fastest > 0) rows.push([`Fastest ${levelOf(state).name}`, formatTime(state.progress.fastest)]);
   return rows;
 }
 

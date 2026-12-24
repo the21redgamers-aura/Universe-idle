@@ -7,6 +7,9 @@ import { EARTH_CAPTAIN_LINES, EARTH_NEWS } from './earth-news.ts';
 export const EARTH: LevelDef = {
   id: 'earth',
   name: 'Earth',
+  placeWord: ['territory', 'territories'],
+  medalWord: ['medal', 'medals'],
+  next: 'solar',
   numbers: {
     costGrowth: 1.15,
     weaponBaseCost: [10, 72, 530, 4100, 32000, 2.6e5, 2.2e6, 1.9e7, 1.7e8, 1.5e9, 1.4e10, 1.3e11, 1.3e12, 1.3e13, 1.3e14, 1.4e15, 1.4e16, 1.6e17, 1.7e18, 2e19],

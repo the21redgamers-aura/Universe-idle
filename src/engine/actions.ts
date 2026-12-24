@@ -1,14 +1,15 @@
 /** Everything a player (or a captain) can do. Each action returns false or 0 if it was not possible. */
+import type { Stance } from '../data/types.ts';
 import { doFeat } from './achievements.ts';
 import { RULES } from '../data/rules.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import {
-  atCapital, bonkValue, buyCount, canPrestige, chanceHelps, conquestMult, crateMult, currentTarget, feverMult, fullWall,
-  levelIsDone, medalsFor, medalsToSpend, might, nukeReady, offers, perkTotals, siegeSeconds, special, unitGains, weaponCost, weaponCostMult,
+  atCapital, bonkValue, buyCount, canPrestige, chanceHelps, conquestMult, crateMult, currentTarget, feverMult, fullWall, landingGift, landingTarget,
+  levelIsDone, medalsFor, medalsToSpend, might, nukeReady, offers, perkTotals, retakeHealth, siegeSeconds, special, stanceOf, unitGains, weaponCost, weaponCostMult,
   weakSpotDamage, weaponUnlocked, type BuyMode, type Offer,
 } from './formulas.ts';
 import { between, type Rng } from './rng.ts';
-import { levelOf, newRun, type DropPrize, type GameState } from './state.ts';
+import { generationOf, levelOf, newRun, type DropPrize, type GameState } from './state.ts';
 
 // ---------------------------------------------------------------- loot and damage
 
@@ -24,6 +25,18 @@ export function dealDamage(state: GameState, amount: number, emit: EventSink = i
   const { run } = state;
   let left = amount;
   while (left > 0) {
+    // First get the lost world back. A siege goes on.
+    if (run.lost >= 0 && !run.siege) {
+      const needed = retakeHealth(state) - run.retakeDamage;
+      run.retakeDamage += Math.min(left, needed);
+      if (left < needed) return;
+      left -= needed;
+      emit({ type: 'worldRetaken', position: run.lost });
+      run.lost = -1;
+      run.retakeDamage = 0;
+      state.stats.worldsRetaken += 1;
+      continue;
+    }
     const target = currentTarget(state);
     if (!target) return;
     if (target.capital) {
@@ -64,9 +77,7 @@ export function capture(state: GameState, how: 'army' | 'siege' | 'nuke', emit: 
   stats.territoriesEver += 1;
   if (capital) progress.firstCapitalDone = true;
   arriveAtTarget(state);
-  if (levelIsDone(state) && (stats.fastestLevel === 0 || run.time < stats.fastestLevel)) {
-    stats.fastestLevel = run.time;
-  }
+  if (levelIsDone(state) && (progress.fastest === 0 || run.time < progress.fastest)) progress.fastest = run.time;
   emit({ type: 'captured', position, capital, how });
 }
 
@@ -114,6 +125,48 @@ export function nuke(state: GameState, emit: EventSink = ignoreEvents): boolean 
   capture(state, 'nuke', emit);
   doFeat(state, 'redHanded', emit);
   return true;
+}
+
+// ---------------------------------------------------------------- invaders
+
+export function setStance(state: GameState, stance: Stance): void {
+  state.run.stance = stance;
+  // Choosing by hand is final: Auto-Defend does not switch back.
+  state.run.stanceBefore = '';
+}
+
+/** Someone set off towards the last world you took. */
+export function warnOfLanding(state: GameState, emit: EventSink = ignoreEvents): void {
+  const { run } = state;
+  run.landingIn = -1;
+  run.landingOn = landingTarget(state);
+  run.landingLeft = levelOf(state).invaders!.warnSeconds;
+  emit({ type: 'landingWarning', position: run.landingOn });
+  if (perkTotals(state).autoDefend && run.stance !== 'defend') {
+    run.stanceBefore = run.stance;
+    run.stance = 'defend';
+  }
+}
+
+export function land(state: GameState, emit: EventSink = ignoreEvents): void {
+  const { run, stats } = state;
+  const position = run.landingOn;
+  run.landingLeft = 0;
+  run.landingOn = -1;
+  if (stanceOf(state)?.blocks) {
+    const loot = landingGift(state);
+    gainLoot(state, loot);
+    stats.landingsBlocked += 1;
+    emit({ type: 'landingBlocked', position, loot });
+  } else {
+    run.lost = position;
+    run.retakeDamage = 0;
+    emit({ type: 'worldLost', position });
+  }
+  if (run.stanceBefore) {
+    run.stance = run.stanceBefore;
+    run.stanceBefore = '';
+  }
 }
 
 // ---------------------------------------------------------------- buying
@@ -308,7 +361,7 @@ export function prestige(state: GameState, start: string, rng: Rng): number {
   const { progress, run, stats } = state;
   const medals = medalsFor(state);
   progress.family.push({
-    generation: progress.prestiges + 1,
+    generation: generationOf(state),
     seed: progress.guySeed,
     medals,
     territories: run.conquered,
@@ -321,9 +374,10 @@ export function prestige(state: GameState, start: string, rng: Rng): number {
   progress.guySeed = Math.floor(rng.next() * 2 ** 31);
   stats.runBonks = 0;
 
-  const { captainOn } = run;
+  const { captainOn, stance, stanceBefore } = run;
   state.run = newRun(level, level.starts.some((s) => s.id === start) ? start : level.starts[0].id);
   state.run.captainOn = captainOn;
+  state.run.stance = stanceBefore || stance;
   if (progress.firstDropDone || progress.unlocked.captains) {
     state.run.dropIn = progress.firstDropDone ? dropWait(state, rng) : RULES.drops.firstDelaySeconds;
   }

@@ -21,7 +21,8 @@ export function newsFits(state: GameState, news: NewsDef): boolean {
     && stats.bonks >= (news.bonks ?? 0)
     && progress.prestiges >= (news.prestiges ?? 0)
     && stats.siegesLost >= (news.siegesLost ?? 0)
-    && stats.geeseCaught >= (news.geese ?? 0);
+    && stats.geeseCaught >= (news.geese ?? 0)
+    && stats.landingsBlocked >= (news.landingsBlocked ?? 0);
 }
 
 const pick = <T>(rng: Rng, list: T[]): T => list[Math.min(list.length - 1, Math.floor(rng.next() * list.length))];

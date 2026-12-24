@@ -7,6 +7,7 @@ interface Job {
   player: Player;
   seed: number;
   start: string;
+  levelId: string;
 }
 
 function playInWorker(job: Job): Promise<SimResult> {
@@ -18,8 +19,8 @@ function playInWorker(job: Job): Promise<SimResult> {
 }
 
 /** One summary per player and start, each the average of all seeds. */
-export async function simulate(players: Player[], starts: string[]): Promise<Summary[]> {
-  const jobs: Job[] = players.flatMap((player) => starts.flatMap((start) => SEEDS.map((seed) => ({ player, seed, start }))));
+export async function simulate(players: Player[], starts: string[], levelId = 'earth'): Promise<Summary[]> {
+  const jobs: Job[] = players.flatMap((player) => starts.flatMap((start) => SEEDS.map((seed) => ({ player, seed, start, levelId }))));
   const results: SimResult[] = Array(jobs.length);
   let next = 0;
   const lane = async (): Promise<void> => {

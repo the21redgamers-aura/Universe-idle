@@ -1,4 +1,6 @@
 import type { LevelDef } from '../types.ts';
 import { EARTH } from './earth.ts';
+import { SOLAR } from './solar.ts';
 
-export const LEVELS: Record<string, LevelDef> = { earth: EARTH };
+/** Every level, in the order they are visited. */
+export const LEVELS: Record<string, LevelDef> = { earth: EARTH, solar: SOLAR };

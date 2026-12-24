@@ -55,6 +55,31 @@ export interface WeaponDef {
   special?: SpecialDef;
 }
 
+export type Stance = 'attack' | 'defend' | 'loot';
+
+export interface StanceDef {
+  name: string;
+  text: string;
+  /** Damage to worlds and walls for each bit of loot earned. */
+  conquestMult: number;
+  lootMult: number;
+  /** Stops landings. */
+  blocks?: boolean;
+}
+
+/** A level where the other side fights back: now and then they land on a world you took. */
+export interface InvaderDef {
+  name: string;
+  /** [shortest, longest] time between landings while someone is playing. */
+  everySeconds: [number, number];
+  warnSeconds: number;
+  /** Share of the world's health it takes to get it back. */
+  retakeShare: number;
+  /** A blocked landing pays this many seconds of income. */
+  giftIncomeSeconds: number;
+  stances: Record<Stance, StanceDef>;
+}
+
 export interface TerritoryDef {
   id: string;
   name: string;
@@ -91,6 +116,7 @@ export interface PerkEffect {
   dropRateMult?: number;
   extraDropSeconds?: number;
   offlineHours?: number;
+  autoDefend?: boolean;
 }
 
 export interface PerkDef {
@@ -117,6 +143,7 @@ export interface NewsDef {
   prestiges?: number;
   siegesLost?: number;
   geese?: number;
+  landingsBlocked?: number;
   /** Shows up far less often. */
   rare?: boolean;
 }
@@ -150,6 +177,8 @@ export interface AchievementNeed {
   perks?: number;
   dark?: boolean;
   headlinesSkipped?: number;
+  landingsBlocked?: number;
+  worldsRetaken?: number;
   /** Loot in hand, in seconds of income. */
   savedSeconds?: number;
 }
@@ -166,6 +195,12 @@ export interface AchievementDef {
 export interface LevelDef {
   id: string;
   name: string;
+  /** What one place on the map is called, and what medals are called: [one, many]. */
+  placeWord: [string, string];
+  medalWord: [string, string];
+  /** The level that opens once this one is done. */
+  next?: string;
+  invaders?: InvaderDef;
   numbers: LevelNumbers;
   weapons: WeaponDef[];
   teamUpNames: string[];

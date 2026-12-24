@@ -6,7 +6,7 @@
  */
 import { RULES } from '../data/rules.ts';
 import { LEVELS } from '../data/levels/index.ts';
-import { MAX_DROP_SECONDS, newGame, SAVE_VERSION, type GameState } from './state.ts';
+import { MAX_DROP_SECONDS, newGame, SAVE_VERSION, type GameState, type Parked } from './state.ts';
 
 /** The part of localStorage we use. Tests pass a fake one. */
 export interface KeyValueStore {
@@ -25,6 +25,8 @@ export interface SaveInfo {
   savedAt: number;
   prestiges: number;
   territories: number;
+  /** Name of the level that was open. */
+  level: string;
   ok: boolean;
 }
 
@@ -140,17 +142,42 @@ function fit(model: Json, value: Json | undefined, path: string): Json {
 
 function checked(raw: RawSave): GameState {
   const levelId = String(raw.levelId);
-  const level = LEVELS[levelId];
-  if (!level) throw new Error('the save is from an unknown level');
-  const model = newGame(0, 0, levelId);
+  const model = modelOf(levelId);
   const source = raw as unknown as GameState;
   const state = fit(model as unknown as Json, raw as unknown as Json, 'save') as unknown as GameState;
+  finishLevel(levelId, state, source, 'save');
 
-  // These can be null or have free-form keys, so `fit` can not check them.
+  // The levels the player is not looking at get the same checks.
+  state.parked = {};
+  for (const [id, away] of Object.entries(source.parked ?? {})) {
+    if (id === levelId) continue;
+    const { run, progress } = modelOf(id);
+    const level = fit({ run, progress, since: 0 } as unknown as Json, away as unknown as Json, `parked.${id}`) as unknown as Parked;
+    finishLevel(id, level, away, `parked.${id}`);
+    state.parked[id] = level;
+  }
+
+  // Every id counts for loot, so only real ones, and each of them once.
+  const real = Object.values(LEVELS).flatMap((level) => level.achievements.map((a) => a.id));
+  state.achievements = [...new Set(state.achievements)].filter((id) => real.includes(id));
+  if (levelId === 'earth' && state.progress.fastest === 0) state.progress.fastest = state.stats.fastestLevel;
+  return state;
+}
+
+function modelOf(levelId: string): GameState {
+  if (!LEVELS[levelId]) throw new Error('the save is from an unknown level');
+  return newGame(0, 0, levelId);
+}
+
+type PlayedLevel = Pick<GameState, 'run' | 'progress'>;
+
+/** The parts of a level that can be null or have free-form keys, so `fit` can not check them. */
+function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, path: string): void {
+  const { numbers, invaders } = LEVELS[levelId];
   const { run, progress } = state;
-  const numberOrNull = (value: unknown, path: string): number | null => {
+  const numberOrNull = (value: unknown, name: string): number | null => {
     if (value === null || value === undefined) return null;
-    if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`${path} is not a number`);
+    if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`${path}.${name} is not a number`);
     return value;
   };
   run.dropIn = numberOrNull(source.run.dropIn, 'run.dropIn');
@@ -161,22 +188,25 @@ function checked(raw: RawSave): GameState {
     ? (fit({ prize: 'crate', goose: false, clicks: 0, left: 0, age: 0 }, source.run.drop as unknown as Json, 'drop') as unknown as typeof run.drop)
     : null;
   if (run.drop && run.drop.left > MAX_DROP_SECONDS) run.drop = null;
-  // Every id counts for loot, so only real ones, and each of them once.
-  state.achievements = [...new Set(state.achievements)].filter((id) => level.achievements.some((a) => a.id === id));
   progress.unlocked = { ...source.progress.unlocked };
   progress.notesDone = { ...source.progress.notesDone };
 
-  const territories = level.numbers.territoryHealth.length;
-  const wholeInRange = (value: number, max: number, path: string): void => {
-    if (!Number.isInteger(value) || value < 0 || value > max) throw new Error(`${path} is out of range`);
+  const wholeInRange = (value: number, max: number, name: string, min = 0): void => {
+    if (!Number.isInteger(value) || value < min || value > max) throw new Error(`${path}.${name} is out of range`);
   };
-  wholeInRange(run.conquered, territories, 'run.conquered');
-  wholeInRange(run.bonkUpgrades, level.numbers.bonkUpgradeCosts.length, 'run.bonkUpgrades');
-  wholeInRange(run.armyUpgrades, level.numbers.armyUpgradeCosts.length, 'run.armyUpgrades');
+  wholeInRange(run.conquered, numbers.territoryHealth.length, 'run.conquered');
+  wholeInRange(run.bonkUpgrades, numbers.bonkUpgradeCosts.length, 'run.bonkUpgrades');
+  wholeInRange(run.armyUpgrades, numbers.armyUpgradeCosts.length, 'run.armyUpgrades');
   run.owned.forEach((count, i) => wholeInRange(count, 1e6, `run.owned[${i}]`));
-  run.upgrades.forEach((count, i) => wholeInRange(count, level.numbers.upgradeAt.length, `run.upgrades[${i}]`));
-  if (run.loot < 0 || run.earned < 0) throw new Error('run.loot is negative');
-  return state;
+  run.upgrades.forEach((count, i) => wholeInRange(count, numbers.upgradeAt.length, `run.upgrades[${i}]`));
+  if (run.loot < 0 || run.earned < 0) throw new Error(`${path}.run.loot is negative`);
+  const stances = ['attack', 'defend', 'loot'];
+  if (!stances.includes(run.stance)) run.stance = 'attack';
+  if (!stances.includes(run.stanceBefore)) run.stanceBefore = '';
+  for (const name of ['lost', 'landingOn'] as const) {
+    wholeInRange(run[name], run.conquered - 1, `run.${name}`, -1);
+    if (!invaders) run[name] = -1;
+  }
 }
 
 // ---------------------------------------------------------------- backup codes
@@ -292,6 +322,7 @@ export class SaveFolder {
         savedAt: state?.savedAt ?? order,
         prestiges: state?.progress.prestiges ?? 0,
         territories: state?.run.conquered ?? 0,
+        level: state ? LEVELS[state.levelId].name : '',
         ok: state !== null,
       };
     });

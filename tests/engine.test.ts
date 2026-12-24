@@ -580,7 +580,7 @@ describe('unlocks', () => {
     s.run.time = 500;
     capture(s, 'siege');
     expect(s.run.conquered).toBe(25);
-    expect(s.stats.fastestLevel).toBe(500);
+    expect(s.progress.fastest).toBe(500);
     run(s, 5);
     expect(s.progress.unlocked.world).toBe(true);
     expect(s.run.conquered).toBe(25);

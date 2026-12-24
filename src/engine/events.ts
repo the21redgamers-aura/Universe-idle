@@ -13,6 +13,10 @@ export type GameEvent =
   | { type: 'dropMissed' }
   | { type: 'dropClaimed'; prize: DropPrize; goose: boolean; loot: number; seconds: number }
   | { type: 'achieved'; id: string }
+  | { type: 'landingWarning'; position: number }
+  | { type: 'landingBlocked'; position: number; loot: number }
+  | { type: 'worldLost'; position: number }
+  | { type: 'worldRetaken'; position: number }
   | { type: 'unlocked'; id: UnlockId };
 
 export type EventSink = (event: GameEvent) => void;

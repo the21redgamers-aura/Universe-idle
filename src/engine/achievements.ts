@@ -52,6 +52,8 @@ export function isEarned(state: GameState, { need }: AchievementDef): boolean {
     && progress.perks.length >= (need.perks ?? 0)
     && (!need.dark || settings.dark)
     && stats.headlinesSkipped >= (need.headlinesSkipped ?? 0)
+    && stats.landingsBlocked >= (need.landingsBlocked ?? 0)
+    && stats.worldsRetaken >= (need.worldsRetaken ?? 0)
     && (!need.savedSeconds || (Boolean(progress.unlocked.rates) && run.loot >= lootPerSec(state) * need.savedSeconds));
 }
 

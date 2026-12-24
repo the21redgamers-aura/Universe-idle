@@ -1,4 +1,4 @@
-import type { LevelDef } from '../data/types.ts';
+import type { LevelDef, Stance } from '../data/types.ts';
 import type { NumberStyle } from './num.ts';
 import { LEVELS } from '../data/levels/index.ts';
 import { RULES } from '../data/rules.ts';
@@ -8,6 +8,7 @@ export const SAVE_VERSION = 1;
 /** Systems that stay completely hidden until they unlock (section 14). */
 export const UNLOCKS = [
   'loot', 'shop', 'rates', 'upgrades', 'map', 'captains', 'siege', 'drops', 'legends', 'perks', 'world',
+  'stance',
 ] as const;
 export type UnlockId = (typeof UNLOCKS)[number];
 
@@ -65,6 +66,17 @@ export interface RunState {
   /** Seconds until the enemy drops their guard, and seconds left to hit that spot (0 means no spot). */
   chanceIn: number;
   chanceLeft: number;
+  stance: Stance;
+  /** The stance to go back to after Auto-Defend, or '' when it did not step in. */
+  stanceBefore: Stance | '';
+  /** Seconds until the invaders set off, or -1 while nothing is planned. */
+  landingIn: number;
+  /** Seconds until they land on world `landingOn`. 0 means nobody is on the way. */
+  landingLeft: number;
+  landingOn: number;
+  /** The world they hold, or -1, and the damage done to get it back. */
+  lost: number;
+  retakeDamage: number;
 }
 
 export interface Ancestor {
@@ -96,6 +108,16 @@ export interface Progress {
   notesDone: Record<string, boolean>;
   firstCapitalDone: boolean;
   firstDropDone: boolean;
+  /** Shortest run that took the whole level, in seconds. 0 means not yet. */
+  fastest: number;
+}
+
+/** A level the player is not looking at right now. It gets its missed time when they come back. */
+export interface Parked {
+  run: RunState;
+  progress: Progress;
+  /** When the player left, in milliseconds. */
+  since: number;
 }
 
 export interface Stats {
@@ -104,7 +126,7 @@ export interface Stats {
   playTime: number;
   lootEver: number;
   bestMight: number;
-  /** Shortest run that took the whole level, in seconds. 0 means not yet. */
+  /** Shortest run that took all of Earth, from before every level kept its own. */
   fastestLevel: number;
   territoriesEver: number;
   siegesWon: number;
@@ -113,6 +135,8 @@ export interface Stats {
   geeseCaught: number;
   headlinesSkipped: number;
   chancesHit: number;
+  landingsBlocked: number;
+  worldsRetaken: number;
 }
 
 export interface Settings {
@@ -144,6 +168,8 @@ export interface GameState {
   settings: Settings;
   /** Ids of everything achieved, in order. Kept through everything. */
   achievements: string[];
+  /** The other levels, by id. */
+  parked: Record<string, Parked>;
 }
 
 export function levelOf(state: GameState): LevelDef {
@@ -178,6 +204,13 @@ export function newRun(level: LevelDef, start: string): RunState {
     nukeCooldown: 0,
     chanceIn: RULES.chance.everySeconds,
     chanceLeft: 0,
+    stance: 'attack',
+    stanceBefore: '',
+    landingIn: -1,
+    landingLeft: 0,
+    landingOn: -1,
+    lost: -1,
+    retakeDamage: 0,
   };
 }
 
@@ -199,6 +232,36 @@ export function newSettings(): Settings {
   };
 }
 
+export function newProgress(level: LevelDef, guySeed: number): Progress {
+  return {
+    medalsEarned: 0,
+    medalsSpent: 0,
+    perks: [],
+    hiredEver: Array(level.weapons.length).fill(false),
+    prestiges: 0,
+    recordTerritories: 0,
+    family: [],
+    guySeed,
+    collection: [],
+    cardsRead: Array(level.weapons.length).fill(false),
+    unlocked: {},
+    notesDone: {},
+    firstCapitalDone: false,
+    firstDropDone: false,
+    fastest: 0,
+  };
+}
+
+/** Every Guy who ever retired, on any level, oldest first. */
+export function wholeFamily(state: GameState): Ancestor[] {
+  return [state, ...Object.values(state.parked)].flatMap((level) => level.progress.family).sort((a, b) => a.generation - b.generation);
+}
+
+/** Which Guy this is: the first one is 1. */
+export function generationOf(state: GameState): number {
+  return wholeFamily(state).length + 1;
+}
+
 export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
   const level = LEVELS[levelId];
   return {
@@ -208,22 +271,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
     createdAt: now,
     savedAt: now,
     run: newRun(level, level.starts[0].id),
-    progress: {
-      medalsEarned: 0,
-      medalsSpent: 0,
-      perks: [],
-      hiredEver: Array(level.weapons.length).fill(false),
-      prestiges: 0,
-      recordTerritories: 0,
-      family: [],
-      guySeed: seed,
-      collection: [],
-      cardsRead: Array(level.weapons.length).fill(false),
-      unlocked: {},
-      notesDone: {},
-      firstCapitalDone: false,
-      firstDropDone: false,
-    },
+    progress: newProgress(level, seed),
     stats: {
       bonks: 0,
       runBonks: 0,
@@ -238,9 +286,12 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       geeseCaught: 0,
       headlinesSkipped: 0,
       chancesHit: 0,
+      landingsBlocked: 0,
+      worldsRetaken: 0,
     },
     settings: newSettings(),
     achievements: [],
+    parked: {},
   };
 }
 

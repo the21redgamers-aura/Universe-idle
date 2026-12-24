@@ -1,10 +1,10 @@
 import { RULES } from '../data/rules.ts';
-import { autoBuy, claimDrop, dealDamage, dropWait, gainLoot, spawnDrop, startSiege } from './actions.ts';
+import { autoBuy, claimDrop, dealDamage, dropWait, gainLoot, land, spawnDrop, startSiege, warnOfLanding } from './actions.ts';
 import { checkAchievements, doFeat } from './achievements.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import { armySiegeShare, atCapital, canPrestige, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, special } from './formulas.ts';
 import { pow } from './num.ts';
-import type { Rng } from './rng.ts';
+import { between, type Rng } from './rng.ts';
 import { levelOf, type GameState, type UnlockId } from './state.ts';
 
 export interface TickOptions {
@@ -43,6 +43,7 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
   if (!options.offline) {
     tickDrops(state, dt, rng, emit);
     tickChance(state, dt);
+    tickInvaders(state, dt, rng, emit);
   }
   checkUnlocks(state, emit);
   // Once a second is plenty.
@@ -127,6 +128,21 @@ function tickChance(state: GameState, dt: number): void {
   if (run.chanceIn === 0 && chanceHelps(state)) run.chanceLeft = RULES.chance.staySeconds;
 }
 
+/** Landings only happen while someone is playing, and never more than one world at a time. */
+function tickInvaders(state: GameState, dt: number, rng: Rng, emit: EventSink): void {
+  const { invaders, numbers } = levelOf(state);
+  const { run } = state;
+  if (!invaders || run.lost >= 0 || run.conquered <= numbers.capitals[0] || levelIsDone(state)) return;
+  if (run.landingLeft > 0) {
+    run.landingLeft -= dt;
+    if (run.landingLeft <= 1e-9) land(state, emit);
+    return;
+  }
+  if (run.landingIn < 0) run.landingIn = between(rng, ...invaders.everySeconds);
+  run.landingIn -= dt;
+  if (run.landingIn <= 0) warnOfLanding(state, emit);
+}
+
 function checkUnlocks(state: GameState, emit: EventSink): void {
   const { run, progress, stats } = state;
   const { numbers } = levelOf(state);
@@ -150,4 +166,5 @@ function checkUnlocks(state: GameState, emit: EventSink): void {
   unlock('legends', () => canPrestige(state));
   unlock('perks', () => progress.prestiges > 0);
   unlock('world', () => levelIsDone(state));
+  unlock('stance', () => levelOf(state).invaders !== undefined && run.conquered > numbers.capitals[0]);
 }

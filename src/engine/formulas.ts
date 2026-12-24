@@ -1,5 +1,5 @@
 /** Every formula from section 4. Pure functions: nothing in here changes the state. */
-import type { PerkEffect, SpecialDef, SpecialKind, StartDef, TerritoryDef } from '../data/types.ts';
+import type { PerkEffect, SpecialDef, SpecialKind, StanceDef, StartDef, TerritoryDef } from '../data/types.ts';
 import { RULES } from '../data/rules.ts';
 import { geometricAffordable, geometricCost, pow } from './num.ts';
 import { levelOf, type GameState, type RunState } from './state.ts';
@@ -17,6 +17,7 @@ export interface PerkTotals {
   dropRateMult: number;
   extraDropSeconds: number;
   offlineHours: number;
+  autoDefend: boolean;
 }
 
 /** Totals only change when a perk is added, so remember them per perk list. */
@@ -43,6 +44,7 @@ function addUpPerks(state: GameState): PerkTotals {
     dropRateMult: 1,
     extraDropSeconds: 0,
     offlineHours: RULES.offline.baseHours,
+    autoDefend: false,
   };
   for (const perk of levelOf(state).perks) {
     if (!state.progress.perks.includes(perk.id)) continue;
@@ -55,6 +57,7 @@ function addUpPerks(state: GameState): PerkTotals {
     totals.startTerritories = Math.max(totals.startTerritories, effect.startTerritories ?? 0);
     totals.offlineHours = Math.max(totals.offlineHours, effect.offlineHours ?? 0);
     totals.loyalCaptains ||= effect.loyalCaptains ?? false;
+    totals.autoDefend ||= effect.autoDefend ?? false;
     totals.quartermaster ||= effect.quartermaster ?? false;
     effect.startOwned?.forEach((count, i) => {
       totals.startOwned[i] = Math.max(totals.startOwned[i] ?? 0, count);
@@ -129,7 +132,35 @@ export function capitalsTaken(state: GameState, conquered = state.run.conquered)
 export function territoryMult(state: GameState): number {
   const { normalTerritoryBonus, capitalBonus } = levelOf(state).numbers;
   const capitals = capitalsTaken(state);
-  return 1 + normalTerritoryBonus * (state.run.conquered - capitals) + capitalBonus * capitals;
+  // A world the invaders hold gives nothing until you take it back. They never land on a capital.
+  const held = state.run.lost >= 0 ? 1 : 0;
+  return 1 + normalTerritoryBonus * (state.run.conquered - capitals - held) + capitalBonus * capitals;
+}
+
+// ---------------------------------------------------------------- invaders and stances
+
+/** The stance you fight in, or null on a level (or at a time) without invaders. */
+export function stanceOf(state: GameState): StanceDef | null {
+  const { invaders } = levelOf(state);
+  return invaders && state.progress.unlocked.stance ? invaders.stances[state.run.stance] : null;
+}
+
+/** Damage it takes to get the lost world back. */
+export function retakeHealth(state: GameState): number {
+  const level = levelOf(state);
+  return state.run.lost >= 0 ? level.numbers.territoryHealth[state.run.lost] * level.invaders!.retakeShare : 0;
+}
+
+/** The last normal world you took: that is where they land. -1 if there is none. */
+export function landingTarget(state: GameState): number {
+  const { capitals } = levelOf(state).numbers;
+  for (let position = state.run.conquered - 1; position >= 0; position--) if (!capitals.includes(position)) return position;
+  return -1;
+}
+
+/** What a blocked landing pays. */
+export function landingGift(state: GameState): number {
+  return might(state) * (levelOf(state).invaders?.giftIncomeSeconds ?? 0);
 }
 
 // ---------------------------------------------------------------- costs
@@ -205,6 +236,7 @@ export function globalMult(state: GameState, run: RunState = state.run): number 
     pow(levelOf(state).numbers.armyUpgradeMult, run.armyUpgrades) *
     perkTotals(state).lootMult *
     startOf(state).lootMult *
+    (stanceOf(state)?.lootMult ?? 1) *
     moraleMult(state)
   );
 }
@@ -315,7 +347,7 @@ export function nukeReady(state: GameState): boolean {
 
 /** Damage done to the current territory or wall by each bit of loot earned. */
 export function conquestMult(state: GameState): number {
-  return startOf(state).conquestMult * wallMult(state);
+  return startOf(state).conquestMult * wallMult(state) * (stanceOf(state)?.conquestMult ?? 1);
 }
 
 export function siegeSeconds(state: GameState): number {

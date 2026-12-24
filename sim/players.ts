@@ -1,7 +1,9 @@
 /** Fake players from section 21. They play the real engine, so this is how we know the game is not boring. */
 import {
-  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, nuke, prestige, startSiege,
+  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, nuke, prestige, setStance, startSiege,
 } from '../src/engine/actions.ts';
+import { LEVELS } from '../src/data/levels/index.ts';
+import type { PerkDef } from '../src/data/types.ts';
 import type { EventSink } from '../src/engine/events.ts';
 import {
   armySiegeDamage, atCapital, bonkValue, canPrestige, conquestMult, isGoodTimeToRetire, levelIsDone,
@@ -18,6 +20,7 @@ export interface Player {
   openingSeconds: number;
   laterBonks: number;
   siegeBonks: number;
+  /** Share of drops this player catches, and of landings where they switch to Defend in time. */
   catchesDrops: number;
   /** Share of the open spots this player hits. */
   hitsChances: number;
@@ -67,7 +70,9 @@ export interface SimResult {
 }
 
 /** Perks the reference model leaves out: they only help real people. */
-const PERKS_NOT_IN_MODEL = ['powerNap', 'gooseWhistle', 'hibernate'];
+const inModel = ({ effect }: PerkDef): boolean => !effect.offlineHours && !effect.extraDropSeconds;
+/** Achievements a player has by the time they leave for the second level. */
+const ACHIEVEMENTS_BY_THEN = 35;
 const STEP = 0.25;
 const GIVE_UP_HOURS = 40;
 
@@ -114,8 +119,12 @@ function best(state: GameState, player: Player, bonksPerSecond: number, emit: Ev
   return pick;
 }
 
-export function play(player: Player, seed: number, start = 'rome'): SimResult {
-  const state = newGame(seed);
+export function play(player: Player, seed: number, start = 'rome', levelId = 'earth'): SimResult {
+  const state = newGame(seed, 0, levelId);
+  if (levelId !== 'earth') {
+    state.achievements = LEVELS.earth.achievements.slice(0, ACHIEVEMENTS_BY_THEN).map((a) => a.id);
+    state.progress.firstCapitalDone = state.progress.firstDropDone = true;
+  }
   state.run.start = start;
   const rng = rngFor(state);
   // The player's own luck is separate, so it does not change what the game rolls.
@@ -132,6 +141,7 @@ export function play(player: Player, seed: number, start = 'rome'): SimResult {
   let bonkDebt = 0;
   let willCatch: boolean | null = null;
   let willHit: boolean | null = null;
+  let willDefend: boolean | null = null;
   let firstOwned: (number | null)[] = [];
 
   const emit: EventSink = (event) => {
@@ -167,7 +177,7 @@ export function play(player: Player, seed: number, start = 'rome'): SimResult {
         if (state.progress.prestiges === 0) result.firstPrestigeMinutes = now / 60;
         prestige(state, start, rng);
         for (const perk of levelOf(state).perks) {
-          if (!PERKS_NOT_IN_MODEL.includes(perk.id)) buyPerk(state, perk.id);
+          if (inModel(perk)) buyPerk(state, perk.id);
         }
         continue;
       }
@@ -199,6 +209,14 @@ export function play(player: Player, seed: number, start = 'rome'): SimResult {
       willHit ??= luck.next() < player.hitsChances;
       if (willHit) hitChance(state, emit);
     } else willHit = null;
+
+    if (run.landingLeft > 0) {
+      willDefend ??= luck.next() < player.catchesDrops;
+      if (willDefend) setStance(state, 'defend');
+    } else {
+      if (willDefend) setStance(state, 'attack');
+      willDefend = null;
+    }
 
     tick(state, STEP, rng, { emit });
     now += STEP;
