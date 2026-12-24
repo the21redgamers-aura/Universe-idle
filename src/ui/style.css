@@ -77,7 +77,7 @@ b { font-weight: 400; color: var(--blue); }
 .target-name { color: var(--red); font-size: 19px; line-height: 1.1; }
 .target .bar { margin: 3px 0 2px auto; }
 .target-status { font-size: 16px; font-variant-numeric: tabular-nums; }
-.target-name, .target-status, .siege-estimate { text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper); }
+.target-name, .target-status, .siege-estimate { text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper); text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper), 0 0 5px var(--paper); }
 .siege-button { pointer-events: auto; margin: 4px 0 0 2px; background: var(--paper); font-size: 24px; color: var(--red); border-color: var(--red); }
 .siege-estimate { padding-left: 4px; font-size: 15px; line-height: 1.15; }
 .red-button { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; min-height: 44px; padding: 2px 12px 2px 6px; background: var(--paper); border: 2.5px solid var(--red); border-radius: var(--wonky); color: var(--red); cursor: pointer; font-variant-numeric: tabular-nums; }

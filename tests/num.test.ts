@@ -50,6 +50,8 @@ describe('other helpers', () => {
     expect(formatPercent(0.742)).toBe('74%');
     expect(formatPercent(0.0123)).toBe('1.2%');
     expect(formatPercent(0)).toBe('0%');
+    expect(formatPercent(0.0004)).toBe('under 0.1%');
+    expect(formatPercent(0.001)).toBe('0.1%');
   });
 
   it('knows what a stack of things costs', () => {
