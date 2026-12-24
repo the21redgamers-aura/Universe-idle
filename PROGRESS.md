@@ -178,6 +178,8 @@ In this order. Tick off here when it was used in a real browser.
 - **Dares** (`src/data/dares.ts`, `src/engine/dares.ts`): for the slow stretch before a first retirement. From the third place of a run, about every 80 seconds without one, somebody dares Guy to do one small thing. Failing is free. The winner picks loot (45 s), 5% of the place, or fresh Moves. Holding the button gives 5 bonks a second, so the 45 bonks need real clicking. The simulated players do not take dares, so the pacing numbers are for someone who ignores them.
 - **Raids** (`src/data/raids.ts`, `src/engine/raids.ts`, drawn in `battlefield.ts`): for long waits. From the third place of a run, while a place needs over 20 seconds, the yellow Raid! button (or R) opens the pantry: 15 seconds of snacks in the air over the army. Click them, or Space takes the lowest one. Rows of 6 and 14 count 2x and 3x, boots and misses break the row. Each point is 1.1 seconds of the army as loot and as damage, or 0.1% of a wall. Then the pantry fills up for 90 seconds.
 - **Souvenirs** (`src/data/souvenirs.ts`, `src/engine/souvenirs.ts`, `src/ui/souvenirs.ts`): one of three after every capital, kept until Guy retires. The shelf always has one that helps loot or the army, and it is the same after a reload. The carried ones lie at the bottom left of the fight.
+- **Music** (`src/data/music.ts`, `src/ui/composer.ts` decides the notes, `src/ui/music.ts` plays them): one band per level, made up while it plays. More instruments join in the more of the level is yours, a siege or a raid is faster with all of them. It has its own slider in Settings, the sound button mutes it too, and it stops while the tab is hidden. Nobody has listened to it here: only the notes, the loudness (about -28 dB) and the time it costs were checked.
+- **Flying lunch** (`RULES.lunch`, `returnLunch`, `drawLunch`): in a siege the ruler throws food at Guy every 4.5 seconds. A fresh bonk while the ring is yellow sends it into the wall for 8 bonks and 0.9 seconds of the army. Missing costs nothing. The fake players do not do this.
 - The three fake players of the plan use neither raids nor souvenirs, so their pacing is for someone who ignores both. `KEEN` in `sim/players.ts` uses all of them, and `tests/pacing.keen.test.ts` checks that the game does not fall apart in their hands.
 - **A view behind every fight** (`src/ui/art/scenery.ts`): one per territory, all 73, in every look. It holds still and is faded, so the fight stays in front. A new territory needs one: `tests/scenery.test.ts` fails without it.
 - Whoever looks over a wall stands on the wall's real height, and the wall shrinks until the head fits under the text (`ruler` in battlefield.ts).
@@ -203,7 +205,6 @@ In this order. Tick off here when it was used in a real browser.
 
 
 Phase 2:
-- There is no music and so no music slider. Music comes last in the plan, and a slider that does nothing is a stub.
 - Taking the last territory opens a "The world is yours" dialog. The Telescope is Phase 5 and is not hinted at.
 - A Stick needs one recruited Rock first. Guy's own rock does not count, so the first shop shows one card, as section 14
   asks. The simulator results did not change.

@@ -1,7 +1,9 @@
 /** Every sound is made in code with Web Audio. Nothing plays before the first click, because browsers forbid it. */
 
+import { Band } from './music.ts';
+
 export type SoundName =
-  | 'bonk' | 'weak' | 'buy' | 'upgrade' | 'paper' | 'fanfare' | 'goose' | 'drop' | 'claim' | 'lose' | 'poof' | 'siege';
+  | 'bonk' | 'weak' | 'buy' | 'upgrade' | 'paper' | 'fanfare' | 'goose' | 'drop' | 'claim' | 'lose' | 'poof' | 'siege' | 'return';
 
 /** Shortest time between two of the same sound, so nothing turns into a buzz. */
 const GAP_MS: Partial<Record<SoundName, number>> = { bonk: 45, weak: 45, buy: 60, paper: 200, fanfare: 600 };
@@ -15,6 +17,9 @@ export class Sound {
   private readonly lastPlayed = new Map<SoundName, number>();
   private on = true;
   private volume = 0.4;
+  private music = 0;
+  private band: Band | null = null;
+  private hidden = false;
 
   constructor() {
     const wake = (): void => {
@@ -23,12 +28,28 @@ export class Sound {
     };
     window.addEventListener('pointerdown', wake, { capture: true });
     window.addEventListener('keydown', wake, { capture: true });
+    // Nobody wants to search all tabs for the one that plays a ukulele.
+    document.addEventListener('visibilitychange', () => {
+      this.hidden = document.hidden;
+      this.setBand();
+    });
   }
 
-  set(on: boolean, volume: number): void {
+  set(on: boolean, volume: number, music = this.music): void {
     this.on = on;
+    this.music = music;
+    this.setBand();
     this.volume = volume;
     if (this.out) this.out.gain.value = on ? volume * LOUDEST : 0;
+  }
+
+  private setBand(): void {
+    this.band?.setVolume(this.on && !this.hidden ? this.music * LOUDEST : 0);
+  }
+
+  /** What the band should play: see `Band.follow`. */
+  follow(levelId: string, energy: number, siege: boolean): void {
+    this.band?.follow(levelId, energy, siege);
   }
 
   private start(): void {
@@ -40,6 +61,7 @@ export class Sound {
     this.noise = this.context.createBuffer(1, this.context.sampleRate, this.context.sampleRate);
     const samples = this.noise.getChannelData(0);
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    this.band = new Band(this.context, this.noise, limiter);
     this.set(this.on, this.volume);
   }
 
@@ -128,6 +150,12 @@ export class Sound {
         break;
       case 'siege':
         [196, 262, 330].forEach((pitch, i) => this.kazoo(pitch, i * 0.12, 0.14));
+        break;
+      case 'return':
+        // A home run.
+        this.tone('sine', 520, 180, 0, 0.14, 0.5);
+        this.tone('triangle', 500, 1500, 0.04, 0.28, 0.16);
+        this.hiss(700, 0.8, 0.3, 0.18, 0.4);
         break;
       case 'lose':
         [330, 311, 294, 247].forEach((pitch, i) => this.kazoo(pitch, i * 0.2, i === 3 ? 0.5 : 0.18));

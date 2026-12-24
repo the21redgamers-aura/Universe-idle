@@ -14,6 +14,17 @@ export const RULES = {
     weakSpotArmySeconds: 0.15,
   },
 
+  /** In a siege the ruler throws lunch at Guy. A bonk at the right moment sends it back into the wall. */
+  lunch: {
+    firstAfter: 3.5,
+    everySeconds: 4.5,
+    flightSeconds: 1.6,
+    /** A bonk counts during this last part of the flight. */
+    window: 0.32,
+    armySeconds: 0.9,
+    bonks: 8,
+  },
+
   autoBuy: {
     /** Captains and the Quartermaster only spend up to this share of the loot, until the player picks another one. */
     maxShareOfLoot: 0.25,

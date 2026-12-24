@@ -884,6 +884,26 @@ const CHECKS = {
     await wait(800);
     is((await page.locator('.bag-thing').count()) === 1, 'the souvenir is gone');
   }],
+  'the ruler throws lunch, and a bonk sends it back': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    Object.assign(s.run, { conquered: 7, wall: 5e7 });
+    s.progress.firstCapitalDone = true;
+    return s;
+  }, async (page) => {
+    await page.locator('.siege-button').click();
+    for (let i = 0; i < 110; i++) {
+      await page.keyboard.press(' ');
+      await wait(100);
+    }
+    is((await hideThen(page)).stats.lunches > 0, 'no lunch went back');
+  }],
+  'the music slider is kept, and the band plays without errors': [WIDE, () => MOMENTS.late.state(), async (page) => {
+    await tab(page, 'More');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.locator('.volume.music').fill('70');
+    await wait(1500);
+    is((await hideThen(page)).settings.music === 0.7, 'the slider did not stick');
+  }],
   'Buy all buys every yellow upgrade': [WIDE, () => MOMENTS.spaceLate.state(), async (page) => {
     const ready = page.locator('.offer.ready:not(.gone)');
     is((await ready.count()) > 2, 'too little to buy for this check');

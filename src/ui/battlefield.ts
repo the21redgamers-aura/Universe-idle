@@ -1,9 +1,9 @@
 /** The canvas: Guy, his army, the defenders, sieges, drops, and above all the bonk. */
 import { RULES } from '../data/rules.ts';
 import type { GameEvent } from '../engine/events.ts';
-import { atCapital, conquestOrder, currentTarget, enemyHand, might, retakeHealth, type Territory } from '../engine/formulas.ts';
+import { atCapital, conquestOrder, currentTarget, enemyHand, might, retakeHealth, ruleOf, type Territory } from '../engine/formulas.ts';
 import { guardAt } from '../engine/guards.ts';
-import { format } from '../engine/num.ts';
+import { format, formatPercent } from '../engine/num.ts';
 import { generationOf, levelOf, type GameState } from '../engine/state.ts';
 import { defenderArt, friendArt, guardArt } from './art/defenders.ts';
 import { COLORS, WOBBLE_FRAMES, wobbleFrame, type Doodle } from './art/pen.ts';
@@ -13,7 +13,7 @@ import {
 } from './art/scene.ts';
 import { handArt } from './art/icons.ts';
 import { bitArt } from './art/bits.ts';
-import { RAID } from '../data/raids.ts';
+import { NOT_SNACKS, RAID, SNACKS } from '../data/raids.ts';
 import type { Catch, Raid, Snack } from '../engine/raids.ts';
 import { saucerArt, visitorArt } from './art/space.ts';
 import { gagArt, wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
@@ -104,6 +104,8 @@ export interface BattlefieldHooks {
   /** Returns the loot, or null if it did not count. */
   bonk(weakSpot: boolean): number | null;
   claimDrop(): void;
+  /** The ruler's lunch goes back. Returns the share of the wall it broke. */
+  returnLunch(): number;
   /** Something was caught in a raid. Returns the loot. */
   caught(points: number): number;
   raidOver(raid: Raid): void;
@@ -164,6 +166,9 @@ export class Battlefield {
   private saucerHit = { i: 0, at: -1e9 };
 
   raid: Raid | null = null;
+  /** What the ruler threw, and what happened to it: 0 is still coming, or when Guy hit it. */
+  private lunch: { art: Doodle; born: number; back: number; spin: number } | null = null;
+  private nextLunch = 0;
 
   private held: { id: number; x: number; y: number } | null = null;
   private nextHold = 0;
@@ -180,6 +185,7 @@ export class Battlefield {
       const box = canvas.getBoundingClientRect();
       this.held = { id: event.pointerId, x: event.clientX - box.left, y: event.clientY - box.top };
       this.nextHold = performance.now() + 1000 / RULES.bonk.holdPerSecond;
+      this.swat();
       this.press(this.held.x, this.held.y);
     });
     canvas.addEventListener('pointermove', (event) => {
@@ -351,9 +357,7 @@ export class Battlefield {
     for (const snack of raid.snacks) {
       const { x, y } = this.snackPlace(snack, room);
       const art = bitArt(snack.ref);
-      const [left, top, right, bottom] = art.box;
       const size = clamp(this.height * RAID.size, 40, 96);
-      const scale = size / Math.max(right - left, bottom - top);
       if (snack.kind === 'gold') {
         ctx.strokeStyle = COLORS.yellow;
         ctx.lineWidth = 4;
@@ -362,9 +366,7 @@ export class Battlefield {
         ctx.stroke();
       }
       const turn = this.motion.still ? 0 : snack.turn * snack.age * 0.5;
-      // Turn around the middle, not around the feet.
-      const [mx, my] = [((left + right) / 2) * scale, ((top + bottom) / 2) * scale];
-      this.put(art, x - mx * Math.cos(turn) + my * Math.sin(turn), y - mx * Math.sin(turn) - my * Math.cos(turn), scale, frame, { turn });
+      this.drawBit(art, x, y, size, turn, frame);
     }
   }
 
@@ -393,6 +395,93 @@ export class Battlefield {
     this.lastBonk = now;
     this.punch = 0.3;
     this.swing = !this.swing;
+  }
+
+  // ---- the ruler throws lunch
+
+  /** How far the lunch has come, from 0 to 1 at Guy. */
+  private lunchAt(): number {
+    return this.lunch ? (this.now - this.lunch.born) / 1000 / RULES.lunch.flightSeconds : 0;
+  }
+
+  /** A fresh press, not a held one: that is what makes it a matter of timing. */
+  swat(): void {
+    const { lunch } = this;
+    if (!lunch || lunch.back > 0 || this.lunchAt() < 1 - RULES.lunch.window) return;
+    const share = this.hooks.returnLunch();
+    if (share <= 0) return;
+    lunch.back = this.now;
+    const { x, y } = this.lunchPlace();
+    this.addStars(x, y, 6);
+    this.effects = this.effects.filter((effect) => effect.kind !== 'word');
+    this.lastWord = performance.now();
+    this.add({ kind: 'word', text: 'RETURN TO SENDER!', x: clamp(x, 150, this.width - 150), y: y - this.guyUnit() * 0.7, vx: 0, vy: -26, size: clamp(this.height * 0.08, 20, 38), turn: -0.05, life: 900, color: COLORS.red });
+    this.add({ kind: 'number', text: `-${formatPercent(share)} wall`, x: this.wallPlace().x, y: this.height * GROUND * 0.5, vx: 0, vy: -40, size: clamp(this.height * 0.06, 18, 28), turn: 0, life: 1300, color: COLORS.green });
+  }
+
+  private lunchPlace(): { x: number; y: number } {
+    const { lunch } = this;
+    const { x, scale } = this.wallPlace();
+    const top = this.height * GROUND - (WALL_HEIGHT + 20) * scale;
+    const [guyX, guyY] = [this.guyX + this.guyUnit() * 0.25, this.height * GROUND - this.guyUnit() * 0.55];
+    if (lunch!.back > 0) {
+      const t = clamp((this.now - lunch!.back) / 320, 0, 1);
+      return { x: guyX + (x - guyX) * t, y: guyY + (this.height * GROUND - WALL_HEIGHT * 0.5 * scale - guyY) * t };
+    }
+    const t = clamp(this.lunchAt(), 0, 1);
+    return { x: x + (guyX - x) * t, y: top + (guyY - top) * t - Math.sin(t * Math.PI) * Math.min(this.height * 0.2, Math.max(0, top - 30)) };
+  }
+
+  private drawLunch(frame: number): void {
+    const { siege } = this.state.run;
+    const { lunch, ctx } = this;
+    if (!siege) {
+      this.lunch = null;
+      return;
+    }
+    if (!lunch) {
+      const since = siege.total - siege.left;
+      if (since < 0.5) this.nextLunch = this.now + RULES.lunch.firstAfter * 1000;
+      if (this.now < this.nextLunch || since < RULES.lunch.firstAfter || siege.left < RULES.lunch.flightSeconds || !this.playsLunch()) return;
+      const foods = [...SNACKS[this.state.levelId], ...NOT_SNACKS];
+      this.lunch = { art: bitArt(foods[Math.floor(Math.random() * foods.length)]), born: this.now, back: 0, spin: random(-5, 5) };
+      this.nextLunch = this.now + RULES.lunch.everySeconds * 1000;
+      return;
+    }
+    const { x, y } = this.lunchPlace();
+    const at = this.lunchAt();
+    if (lunch.back > 0 ? this.now - lunch.back >= 320 : at >= 1) {
+      this.add({ kind: 'burst', x, y, vx: 0, vy: 0, size: this.guyUnit() * (lunch.back > 0 ? 1.2 : 0.6), turn: random(0, 1), life: 160 });
+      if (lunch.back > 0) this.addStars(x, y, 6);
+      else this.add({ kind: 'word', text: 'SPLAT!', x, y: y - this.guyUnit() * 0.5, vx: 0, vy: -20, size: clamp(this.height * 0.07, 18, 32), turn: 0.1, life: 600, color: COLORS.blue });
+      this.lunch = null;
+      return;
+    }
+    const size = clamp(this.height * 0.14, 38, 90);
+    if (lunch.back === 0) {
+      // The ring closes in on it. Once it is yellow, a bonk counts.
+      const near = 1 - RULES.lunch.window;
+      const ready = at >= near;
+      ctx.strokeStyle = ready ? COLORS.yellow : COLORS.red;
+      ctx.lineWidth = ready ? 6 : 3;
+      ctx.beginPath();
+      ctx.arc(x, y, size * (ready ? 0.66 : 0.66 + 0.9 * (1 - at / near)), 0, TAU);
+      ctx.stroke();
+    }
+    this.drawBit(lunch.art, x, y, size, this.motion.still ? 0 : lunch.spin * at, frame);
+  }
+
+  /** A small picture around its middle instead of its feet. */
+  private drawBit(art: Doodle, x: number, y: number, size: number, turn: number, frame: number): void {
+    const [left, top, right, bottom] = art.box;
+    const scale = size / Math.max(right - left, bottom - top);
+    const [mx, my] = [((left + right) / 2) * scale, ((top + bottom) / 2) * scale];
+    this.put(art, x - mx * Math.cos(turn) + my * Math.sin(turn), y - mx * Math.sin(turn) - my * Math.cos(turn), scale, frame, { turn });
+  }
+
+  /** Nobody throws at someone with their hands in their pockets. */
+  private playsLunch(): boolean {
+    return !ruleOf(this.state).noBonking;
   }
 
   /** The letter that hits the weak spot right now, for keyboard players. */
@@ -602,6 +691,7 @@ export class Battlefield {
     this.drawGuy(frame);
     if (started) this.drawShots(frame);
     this.drawSaucers(frame);
+    if (started) this.drawLunch(frame);
     this.drawDrop(frame);
     this.drawRaid(frame, dt);
     this.drawEffects(frame, dt);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/data/levels/index.ts';
 import { NOT_SNACKS, GOLD_SNACK, RAID, SNACKS } from '../src/data/raids.ts';
-import { arriveAtTarget, startSiege } from '../src/engine/actions.ts';
+import { arriveAtTarget, returnLunch, startSiege } from '../src/engine/actions.ts';
 import { currentTarget } from '../src/engine/formulas.ts';
 import { Raid, raidCatch, raidGift, raidPossible, snacksOf, startRaid } from '../src/engine/raids.ts';
 import { rngFor } from '../src/engine/rng.ts';
@@ -103,5 +103,17 @@ describe('raids', () => {
     const back = fromCode(toCode(s)).run;
     expect(back.raidLeft).toBe(RAID.seconds);
     expect(back.raidIn).toBe(0);
+  });
+});
+
+describe('the lunch of a ruler', () => {
+  it('breaks some of the wall, only in a siege and only with bonking allowed', () => {
+    const s = slow(N.capitals[1]);
+    expect(returnLunch(s)).toBe(0);
+    startSiege(s);
+    const damage = returnLunch(s);
+    expect(damage).toBeGreaterThan(0);
+    expect(s.run.siege!.damage).toBeCloseTo(damage);
+    expect(s.stats.lunches).toBe(1);
   });
 });

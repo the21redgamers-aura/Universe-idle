@@ -6,7 +6,7 @@ import { ignoreEvents, type EventSink } from './events.ts';
 import {
   atCapital, bonkValue, bribeCost, canCrush, crushGift, buyCount, canPrestige, challengeOf, chanceHelps, conquestOrder, conquestMult, crateMult, currentTarget, feverMult, fullWall, ideasLeft, landingGift, landingTarget, levelIsDone, medalMult, ruleOf, scoutGift, trophyTotals,
   lootPerSec, medalsFor, medalsToSpend, might, moveReady, nextTopic, nukeReady, offers, perkTotals, pockets, retakeHealth, siegeSeconds, special, stanceOf, trainingCost, unitGains, weaponCost, weaponCostMult,
-  weakSpotDamage, weaponUnlocked, type BuyMode, type Offer,
+  weakSpotDamage, lunchDamage, weaponUnlocked, type BuyMode, type Offer,
 } from './formulas.ts';
 import { guardAt } from './guards.ts';
 import { between, rngFor, type Rng } from './rng.ts';
@@ -123,6 +123,15 @@ export function bonk(state: GameState, weakSpot = false, emit: EventSink = ignor
   }
   dealDamage(state, siege && weakSpot ? weakSpotDamage(state, feverMult(state)) : loot * conquestMult(state), emit);
   return loot;
+}
+
+/** Guy bonked the ruler's lunch right back into the wall. Returns the damage. */
+export function returnLunch(state: GameState, emit: EventSink = ignoreEvents): number {
+  if (!state.run.siege || ruleOf(state).noBonking) return 0;
+  const damage = lunchDamage(state);
+  state.stats.lunches += 1;
+  dealDamage(state, damage, emit);
+  return damage;
 }
 
 /** Hit the spot where the enemy dropped their guard. */

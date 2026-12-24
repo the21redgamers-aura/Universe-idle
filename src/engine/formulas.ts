@@ -627,6 +627,12 @@ export function weakSpotDamage(state: GameState, fever = 1): number {
   return (bonkValue(state) * weakSpotMult * fever + lootPerSec(state) * weakSpotArmySeconds) * conquestMult(state) * perkTotals(state).spotMult;
 }
 
+/** What the ruler's lunch does to their own wall. */
+export function lunchDamage(state: GameState): number {
+  const { bonks, armySeconds } = RULES.lunch;
+  return (bonkValue(state) * bonks + lootPerSec(state) * armySeconds) * conquestMult(state);
+}
+
 /** True while there is a wait that a player on the page can shorten by hitting an open spot. */
 export function chanceHelps(state: GameState): boolean {
   const { run, progress } = state;

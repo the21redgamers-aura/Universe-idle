@@ -159,6 +159,7 @@ function statRows(state: GameState): [string, string][] {
   const { medalWord, placeWord, invaders } = levelOf(state);
   if (unlocked.map) rows.push(['Places ever taken', n(stats.territoriesEver)]);
   if (unlocked.siege) rows.push(['Sieges won', n(stats.siegesWon)], ['Sieges lost', n(stats.siegesLost)]);
+  if (stats.lunches > 0) rows.push(['Lunches returned to sender', n(stats.lunches)]);
   if (stats.raids > 0) rows.push(['Pantries raided', n(stats.raids)], ['Snacks caught', n(stats.snacksCaught)], ['Best raid', `${n(stats.bestRaid)} points`]);
   if (unlocked.drops) rows.push(['Supply drops caught', n(stats.dropsCaught)], ['Geese caught', n(stats.geeseCaught)]);
   if (progress.prestiges > 0) {
@@ -232,6 +233,13 @@ function createSettings(ui: Ui, applySettings: () => void): Part {
   volume.addEventListener('input', () => change((s) => (s.settings.volume = Number(volume.value) / 100)));
   volume.addEventListener('change', () => ui.sound.play('bonk'));
   const volumeRow = el('div', 'setting', el('b', '', 'Volume'), volume);
+  const music = el('input', 'volume music');
+  music.type = 'range';
+  music.min = '0';
+  music.max = '100';
+  music.setAttribute('aria-label', 'Music volume');
+  music.addEventListener('input', () => change((s) => (s.settings.music = Number(music.value) / 100)));
+  const musicRow = el('div', 'setting', el('div', '', el('b', '', 'Music'), el('div', 'about', 'Every level has its own band. More of them join in the more of it is yours.')), music);
 
   const styles = (['short', 'scientific'] as const).map((style) => ({
     style,
@@ -248,7 +256,7 @@ function createSettings(ui: Ui, applySettings: () => void): Part {
   const savedAt = el('p');
   const keys = el('p', 'about');
   const root = el('div', 'settings',
-    toggles[0].row, volumeRow, lookRow, numberRow, penRow, ...toggles.slice(1).map((t) => t.row),
+    toggles[0].row, volumeRow, musicRow, lookRow, numberRow, penRow, ...toggles.slice(1).map((t) => t.row),
     el('h2', '', 'Your save'), savedAt,
     el('div', 'button-row',
       button('big', () => openBackupDialog(ui), 'Copy a backup code'),
@@ -270,10 +278,11 @@ function createSettings(ui: Ui, applySettings: () => void): Part {
       }
       setHidden(penRow, state.pages === 0);
       if (document.activeElement !== volume) volume.value = String(Math.round(settings.volume * 100));
+      if (document.activeElement !== music) music.value = String(Math.round(settings.music * 100));
       for (const { look, element } of looks) element.setAttribute('aria-pressed', String(lookNow() === look));
       for (const { style, element } of styles) element.setAttribute('aria-pressed', String(settings.numberStyle === style));
       const { unlocked } = state.progress;
-      setText(keys, `Keys: Space bonks${unlocked.drops ? ', C catches supply drops' : ''}${unlocked.siege ? ', and in a siege the letter on the glowing spot hits it' : ''}.`);
+      setText(keys, `Keys: Space bonks${unlocked.drops ? ', C catches supply drops' : ''}${state.stats.movesUsed > 0 ? ', the numbers start your Moves' : ''}${state.stats.raids > 0 ? ', R raids the pantry' : ''}${unlocked.siege ? ', and in a siege the letter on the glowing spot hits it' : ''}.`);
       const ago = Math.max(0, (Date.now() - state.savedAt) / 1000);
       setText(savedAt, ui.game.notices.has('blocked') || ui.game.notices.has('full')
         ? 'This browser is not letting the game save. Copy a backup code before you go.'

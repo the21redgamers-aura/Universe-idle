@@ -4,7 +4,7 @@ import './ui/looks.css';
 import { DARES } from './data/dares.ts';
 import { RULES } from './data/rules.ts';
 import { raidCatch } from './engine/raids.ts';
-import { bonk, claimDrop, hitChance, hitSaucer, ruleNotebook, endChallenge, startChallenge, wantsToRetire } from './engine/actions.ts';
+import { bonk, claimDrop, returnLunch, hitChance, hitSaucer, ruleNotebook, endChallenge, startChallenge, wantsToRetire } from './engine/actions.ts';
 import { PENS } from './data/pens.ts';
 import type { Ending } from './data/types.ts';
 import { LEVELS } from './data/levels/index.ts';
@@ -70,6 +70,12 @@ const battlefield = new Battlefield(el('canvas', 'battlefield'), {
     return bonk(game.state, weakSpot, game.emit);
   },
   claimDrop: () => claim(),
+  returnLunch() {
+    const { wall } = game.state.run;
+    const damage = returnLunch(game.state, game.emit);
+    if (damage > 0) sound.play('return');
+    return Math.min(1, damage / wall);
+  },
   caught(points) {
     sound.play(points === 0 ? 'goose' : points > 2 ? 'upgrade' : 'buy');
     return raidCatch(game.state, points, game.emit);
@@ -173,7 +179,7 @@ canvas.setAttribute('aria-label', 'Bonk');
 function applySettings(): void {
   const { settings } = game.state;
   const still = settings.reducedMotion || calm.matches;
-  sound.set(settings.sound, settings.volume);
+  sound.set(settings.sound, settings.volume, settings.music);
   battlefield.motion = { still, shake: settings.screenShake, words: settings.bonkWords };
   setClass(document.documentElement, 'still', still);
   const own: Paper = lookOf(game.state.levelId).paper ?? (settings.dark ? 'dark' : 'light');
@@ -242,6 +248,8 @@ function updateNotices(): void {
 
 function refresh(): void {
   const { state } = game;
+  // The square root lets the band fill up early in a run.
+  sound.follow(state.levelId, Math.sqrt(state.run.conquered / (conquestOrder(state).length - 1)), state.run.siege !== null || battlefield.raid !== null);
   if (state.levelId !== shownLevel) {
     shownLevel = state.levelId;
     const old = parts;
@@ -635,6 +643,7 @@ window.addEventListener('keydown', (event) => {
     if (usesSpace(focus)) return;
     event.preventDefault();
     if (event.repeat || field.stopNeedle() || battlefield.grabLowest()) return;
+    battlefield.swat();
     holdingSpace = true;
     nextHold = performance.now() + 1000 / RULES.bonk.holdPerSecond;
     battlefield.bonk();

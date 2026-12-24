@@ -205,6 +205,8 @@ export interface Stats {
   raids: number;
   snacksCaught: number;
   bestRaid: number;
+  /** Lunches sent back to a ruler. */
+  lunches: number;
 }
 
 export const LOOKS = ['notebook', 'blocks', 'poly', 'real'] as const;
@@ -213,6 +215,8 @@ export type Look = (typeof LOOKS)[number];
 export interface Settings {
   sound: boolean;
   volume: number;
+  /** How loud the band plays. 0 sends it home. The sound switch turns it off too. */
+  music: number;
   numberStyle: NumberStyle;
   reducedMotion: boolean;
   screenShake: boolean;
@@ -336,6 +340,7 @@ export function newSettings(): Settings {
   return {
     sound: true,
     volume: 0.4,
+    music: 0.35,
     numberStyle: 'short',
     reducedMotion: false,
     screenShake: true,
@@ -431,6 +436,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       raids: 0,
       snacksCaught: 0,
       bestRaid: 0,
+      lunches: 0,
     },
     settings: newSettings(),
     achievements: [],

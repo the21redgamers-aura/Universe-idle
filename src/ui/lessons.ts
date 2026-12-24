@@ -129,6 +129,12 @@ export const LESSONS: Lesson[] = [
     more: (s) => `A capital has a wall instead of a health bar. Your army and your bonks have ${levelOf(s).numbers.siegeSeconds} seconds to break it. If your army can win alone, it starts by itself. You can switch that off in Settings.`,
   },
   {
+    id: 'lunch', title: 'Flying lunch',
+    ready: (s) => s.run.siege !== null && s.progress.firstCapitalDone, used: (s) => s.stats.lunches > 0, stays: true,
+    note: () => 'The ruler throws lunch at Guy! Bonk just when the ring around it turns yellow, and it flies right back.',
+    more: () => `During a siege the ruler throws something about every ${RULES.lunch.everySeconds} seconds. A bonk while the ring is yellow sends it back into the wall for ${RULES.lunch.bonks} bonks plus ${RULES.lunch.armySeconds} seconds of your whole army. Holding the button down does not count, you need a fresh press. If you miss, only your hat gets dirty.`,
+  },
+  {
     id: 'weakSpot', title: 'The glowing spot',
     ready: (s) => s.run.siege !== null, used: (s) => s.progress.firstCapitalDone, urgent: true, stays: true,
     note: (_, c) => `Hit the glowing circle on the wall! It does ${RULES.bonk.weakSpotMult}x damage and the whole army joins in${c.keyboard ? ', and its letter works too' : ''}.`,
