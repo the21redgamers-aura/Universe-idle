@@ -17,7 +17,7 @@ import { gagArt, wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
 import { finaleArt, lookOf, projectileArt, weaponArt } from './art/looks.ts';
 import { figureCounts, formation, ROW_STEP, type Formation, type Slot } from './formation.ts';
 import { drawDiorama } from './diorama.ts';
-import { isSolid, Sprites } from './sprites.ts';
+import { lookNow, Sprites } from './sprites.ts';
 
 const TAU = Math.PI * 2;
 const GROUND = 0.88;
@@ -421,9 +421,10 @@ export class Battlefield {
     }
     this.sprites.floor = this.height * GROUND - 3;
     const outside = Boolean(state.progress.unlocked.shop);
-    if (isSolid() && outside) drawDiorama(this.ctx, this.width, this.height, GROUND, state.levelId, Boolean(lookOf(state.levelId).space));
+    const look = lookNow();
+    if (look !== 'notebook' && outside) drawDiorama(this.ctx, this.width, this.height, GROUND, state.levelId, Boolean(lookOf(state.levelId).space), look);
     if (lookOf(state.levelId).space) this.drawStars();
-    if (!isSolid() || !outside) this.drawGround(frame);
+    if (look === 'notebook' || !outside) this.drawGround(frame);
     const started = Boolean(state.progress.unlocked.shop);
     if (started) this.drawEnemies(frame);
     this.drawArmy(frame);

@@ -277,6 +277,9 @@ export function usePaper(paper: Paper): void {
 }
 
 const paths = new WeakMap<PathPart, Path2D>();
+/** The first wobble of a drawing, piece by piece. */
+export const pathsOf = (drawing: Doodle): (Omit<PathPart, 'd'> & { path: Path2D })[] =>
+  drawing.frames[0].map(({ d, ...part }) => ({ ...part, path: new Path2D(d) }));
 
 export function paint(ctx: CanvasRenderingContext2D, drawing: Doodle, frame: number, solid?: string): void {
   ctx.lineCap = 'round';

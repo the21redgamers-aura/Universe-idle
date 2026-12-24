@@ -1,5 +1,7 @@
 /** Drawings turned into small pictures, so 150 figures cost almost nothing to draw. */
 import { COLORS, paint, toSvg, type Doodle } from './art/pen.ts';
+import { LOOKS, type Look } from '../engine/state.ts';
+import { BLOCK_ROOM, paintBlocks } from './art/blocks.ts';
 import { paintSolid, SOLID_ROOM } from './art/solid.ts';
 
 interface Sprite {
@@ -10,20 +12,25 @@ interface Sprite {
   room: number;
 }
 
-/** The 3D look, for every picture on a canvas. Pictures made before have to be made again. */
-let solid = false;
-export function useSolid(on: boolean): void {
-  solid = on;
+/** The style of every picture on a canvas. Pictures made before have to be made again. */
+let look: Look = 'notebook';
+export function useLook(next: Look): void {
+  look = LOOKS.includes(next) ? next : 'notebook';
+  if (look !== picturesIn) {
+    picturesIn = look;
+    pictures = new WeakMap();
+  }
 }
-export const isSolid = (): boolean => solid;
+export const lookNow = (): Look => look;
 
 /** Pixels per drawing unit for pictures on the page. */
 const PICTURE_SCALE = 2;
-const pictures = new WeakMap<Doodle, string>();
+let pictures = new WeakMap<Doodle, string>();
+let picturesIn: Look = 'notebook';
 
 /** A drawing for the page: a doodle, or its model in the 3D look. */
 export function toPicture(art: Doodle): string {
-  if (!solid) return toSvg(art);
+  if (look === 'notebook') return toSvg(art);
   let html = pictures.get(art);
   if (!html) {
     const { canvas, room } = render(art, PICTURE_SCALE, 0, 0);
@@ -59,10 +66,10 @@ export class Sprites {
     options: { fade?: number; flip?: boolean; turn?: number; stretch?: number } = {},
   ): void {
     const { fade = 0, flip = false, turn = 0, stretch = 1 } = options;
-    const sprite = this.get(art, scale * pixelsPerUnit(ctx), solid ? 0 : frame, Math.min(FADE_LEVELS, fade));
+    const sprite = this.get(art, scale * pixelsPerUnit(ctx), look === 'notebook' ? frame : 0, Math.min(FADE_LEVELS, fade));
     const [left, top] = art.box;
     const size = scale / sprite.scale;
-    if (solid && y > this.floor && !turn && Math.abs(art.box[3]) < 12) {
+    if (look !== 'notebook' && y > this.floor && !turn && Math.abs(art.box[3]) < 12) {
       const wide = ((art.box[2] - left) * scale) / 2;
       ctx.fillStyle = SHADOW;
       ctx.beginPath();
@@ -93,7 +100,7 @@ export class Sprites {
 }
 
 function render(art: Doodle, scale: number, frame: number, fade: number): Sprite {
-  const room = solid ? SOLID_ROOM : 0;
+  const room = { notebook: 0, poly: SOLID_ROOM, blocks: BLOCK_ROOM }[look];
   const left = art.box[0] - room;
   const top = art.box[1] - room;
   const right = art.box[2] + room;
@@ -103,7 +110,8 @@ function render(art: Doodle, scale: number, frame: number, fade: number): Sprite
   canvas.height = Math.max(1, Math.ceil((bottom - top) * scale));
   const ctx = canvas.getContext('2d')!;
   ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
-  if (solid) paintSolid(ctx, art);
+  if (look === 'poly') paintSolid(ctx, art);
+  else if (look === 'blocks') paintBlocks(ctx, art);
   else paint(ctx, art, frame);
   if (fade > 0) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);

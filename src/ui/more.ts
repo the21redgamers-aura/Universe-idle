@@ -3,7 +3,8 @@ import { RULES } from '../data/rules.ts';
 import { globalMult, might, moraleMult, weaponMight } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import type { SaveInfo } from '../engine/save.ts';
-import { generationOf, levelOf, type GameState } from '../engine/state.ts';
+import { LOOKS, type Look, generationOf, levelOf, type GameState } from '../engine/state.ts';
+import { lookNow } from './sprites.ts';
 import { toSvg } from './art/pen.ts';
 import { cheererArt, stampArt } from './art/scene.ts';
 import { lessonContext, replayTutorial } from './coach.ts';
@@ -193,11 +194,11 @@ function createStats(ui: Ui): Part {
 
 // ---------------------------------------------------------------- settings
 
-type Toggle = 'sound' | 'reducedMotion' | 'screenShake' | 'bonkWords' | 'dark' | 'solid' | 'tutorial' | 'autoSiege' | 'showTimes' | 'showBestDeal';
+const LOOK_NAMES: Record<Look, string> = { notebook: 'Notebook', poly: 'Low-poly', blocks: 'Blocks' };
+type Toggle = 'sound' | 'reducedMotion' | 'screenShake' | 'bonkWords' | 'dark' | 'tutorial' | 'autoSiege' | 'showTimes' | 'showBestDeal';
 const TOGGLES: { key: Toggle; label: string; about: string; when?: (state: GameState) => boolean }[] = [
   { key: 'sound', label: 'Sound', about: '' },
   { key: 'dark', label: 'Dark mode', about: 'Chalk on a blackboard. Same doodles.' },
-  { key: 'solid', label: '3D look', about: 'Everybody in the fight turns into a little low-poly model.' },
   { key: 'reducedMotion', label: 'Reduced motion', about: 'Stops the wobbling and most of the hopping.' },
   { key: 'screenShake', label: 'Screen shake', about: 'A tiny nudge when you bonk.' },
   { key: 'bonkWords', label: 'Bonk words', about: 'BONK, THWACK and BOP.' },
@@ -237,13 +238,16 @@ function createSettings(ui: Ui, applySettings: () => void): Part {
   }));
   const numberRow = el('div', 'setting', el('b', '', 'Big numbers'), el('div', 'modes', ...styles.map((s) => s.element)));
 
+  const looks = LOOKS.map((look) => ({ look, element: button('mode', () => change((s) => (s.settings.look = look)), LOOK_NAMES[look]) }));
+  const lookRow = el('div', 'setting', el('div', '', el('b', '', 'Graphics'), el('div', 'about', 'Doodles, little 3D models, or everything made of blocks.')), el('div', 'modes', ...looks.map((l) => l.element)));
+
   const pens = penButtons((id) => change((s) => (s.pen = id)), () => ui.game.state.pen);
   const penRow = el('div', 'setting', el('div', '', el('b', '', 'Pen'), el('div', 'about', 'The color of your side.')), pens);
 
   const savedAt = el('p');
   const keys = el('p', 'about');
   const root = el('div', 'settings',
-    toggles[0].row, volumeRow, numberRow, penRow, ...toggles.slice(1).map((t) => t.row),
+    toggles[0].row, volumeRow, lookRow, numberRow, penRow, ...toggles.slice(1).map((t) => t.row),
     el('h2', '', 'Your save'), savedAt,
     el('div', 'button-row',
       button('big', () => openBackupDialog(ui), 'Copy a backup code'),
@@ -265,6 +269,7 @@ function createSettings(ui: Ui, applySettings: () => void): Part {
       }
       setHidden(penRow, state.pages === 0);
       if (document.activeElement !== volume) volume.value = String(Math.round(settings.volume * 100));
+      for (const { look, element } of looks) element.setAttribute('aria-pressed', String(lookNow() === look));
       for (const { style, element } of styles) element.setAttribute('aria-pressed', String(settings.numberStyle === style));
       const { unlocked } = state.progress;
       setText(keys, `Keys: Space bonks${unlocked.drops ? ', C catches supply drops' : ''}${unlocked.siege ? ', and in a siege the letter on the glowing spot hits it' : ''}.`);

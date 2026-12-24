@@ -184,6 +184,9 @@ export interface Stats {
   postcardsPlayed: number;
 }
 
+export const LOOKS = ['notebook', 'poly', 'blocks'] as const;
+export type Look = (typeof LOOKS)[number];
+
 export interface Settings {
   sound: boolean;
   volume: number;
@@ -192,8 +195,8 @@ export interface Settings {
   screenShake: boolean;
   bonkWords: boolean;
   dark: boolean;
-  /** Little low-poly models instead of doodles. */
-  solid: boolean;
+  /** Doodles, little low-poly models, or models made of cubes. */
+  look: Look;
   tutorial: boolean;
   autoSiege: boolean;
   captainsOn: boolean;
@@ -306,7 +309,7 @@ export function newSettings(): Settings {
     screenShake: true,
     bonkWords: true,
     dark: false,
-    solid: false,
+    look: 'notebook',
     tutorial: true,
     autoSiege: true,
     captainsOn: true,

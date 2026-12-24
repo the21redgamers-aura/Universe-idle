@@ -40,13 +40,13 @@ describe('the 3D look', () => {
     expect(lit([100, 120, 140], 9)).toBe('rgb(255,255,255)');
   });
 
-  it('is off in a new game and in an old save, and a save remembers it', () => {
+  it('a new game and an old save start with doodles, and a save remembers another look', () => {
     const s = newGame(5, 0);
-    expect(s.settings.solid).toBe(false);
-    s.settings.solid = true;
-    expect(fromCode(toCode(s)).settings.solid).toBe(true);
+    expect(s.settings.look).toBe('notebook');
+    s.settings.look = 'blocks';
+    expect(fromCode(toCode(s)).settings.look).toBe('blocks');
     const old = JSON.parse(JSON.stringify(s));
-    delete old.settings.solid;
-    expect(fromCode(toCode(old)).settings.solid).toBe(false);
+    delete old.settings.look;
+    expect(fromCode(toCode(old)).settings.look).toBe('notebook');
   });
 });

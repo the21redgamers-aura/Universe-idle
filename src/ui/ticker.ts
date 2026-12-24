@@ -5,7 +5,7 @@ import { nextHeadline } from '../engine/news.ts';
 import type { Rng } from '../engine/rng.ts';
 import { levelOf } from '../engine/state.ts';
 import { captainArt } from './art/looks.ts';
-import { isSolid, toPicture } from './sprites.ts';
+import { lookNow, toPicture } from './sprites.ts';
 import { button, el, setHidden, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
 
@@ -25,9 +25,9 @@ export function createTicker(ui: Ui): Part {
 
   /** Who is talking, and if the picture is a model. */
   let speaker: number | undefined;
-  let models = false;
+  let models = lookNow();
   function drawFace(): void {
-    models = isSolid();
+    models = lookNow();
     if (speaker !== undefined) face.innerHTML = toPicture(captainArt(ui.game.state.levelId, speaker));
   }
 
@@ -57,7 +57,7 @@ export function createTicker(ui: Ui): Part {
       const shown = Boolean(ui.game.state.progress.unlocked.rates);
       setHidden(root, !shown);
       if (shown && performance.now() >= changeAt) next();
-      else if (isSolid() !== models) drawFace();
+      else if (lookNow() !== models) drawFace();
     },
   };
 }

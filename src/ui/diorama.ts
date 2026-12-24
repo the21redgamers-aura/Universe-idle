@@ -1,5 +1,6 @@
 /** The place behind the fight in the 3D look: a tinted sky, faceted hills and a faceted floor. Drawn once per size and level. */
 import { COLORS } from './art/pen.ts';
+import type { Look } from '../engine/state.ts';
 import { lit } from './art/solid.ts';
 
 type Rgb = [number, number, number];
@@ -19,14 +20,14 @@ const noise = (seed: number): number => Math.abs(Math.sin(seed * 78.233 + 1.7) *
 
 let kept: { key: string; canvas: HTMLCanvasElement } | null = null;
 
-export function drawDiorama(ctx: CanvasRenderingContext2D, width: number, height: number, ground: number, level: string, space: boolean): void {
+export function drawDiorama(ctx: CanvasRenderingContext2D, width: number, height: number, ground: number, level: string, space: boolean, look: Look): void {
   const pixels = ctx.getTransform().a;
-  const key = [width, height, pixels.toFixed(2), level, COLORS.paper].join();
-  if (kept?.key !== key) kept = { key, canvas: build(width, height, pixels, ground, level, space) };
+  const key = [width, height, pixels.toFixed(2), level, COLORS.paper, look].join();
+  if (kept?.key !== key) kept = { key, canvas: build(width, height, pixels, ground, level, space, look) };
   ctx.drawImage(kept.canvas, 0, 0, width, height);
 }
 
-function build(width: number, height: number, pixels: number, ground: number, level: string, space: boolean): HTMLCanvasElement {
+function build(width: number, height: number, pixels: number, ground: number, level: string, space: boolean, look: Look): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(width * pixels));
   canvas.height = Math.max(1, Math.round(height * pixels));
@@ -55,6 +56,30 @@ function build(width: number, height: number, pixels: number, ground: number, le
     ctx.fill();
     ctx.stroke();
   };
+  if (look === 'blocks') {
+    // Hills in steps, and a floor of tiles with a lit edge.
+    const cube = Math.max(14, Math.round(height / 22));
+    const across = Math.ceil(width / cube) + 1;
+    const stack = (own: Rgb, tall: number, wave: number, salt: number): void => {
+      for (let x = 0; x < across; x++) {
+        const up = Math.max(1, Math.round((height * tall * (0.55 + 0.45 * Math.sin(x / wave + salt) * Math.sin(x / (wave * 2.3) + salt * 2))) / cube + noise(x + salt) * 0.8));
+        for (let y = 1; y <= up; y++) {
+          const [a, b] = [x * cube, horizon - y * cube];
+          facet([[a, b], [a + cube, b], [a + cube, b + cube], [a, b + cube]], lit(own, (y === up ? 1.1 : 0.94) + (noise(x * 13 + y * 7 + salt) - 0.5) * 0.09));
+        }
+      }
+    };
+    stack(color(place.far, 0.45), 0.3, 3.2, 1);
+    stack(color(place.near), 0.13, 2.1, 5);
+    const tiles = color(place.floor, 0.12);
+    for (let y = 0, at = horizon - 2; at < height; at += cube, y++) {
+      for (let x = 0; x < across; x++) {
+        const a = x * cube;
+        facet([[a, at], [a + cube, at], [a + cube, at + cube], [a, at + cube]], lit(tiles, (y === 0 ? 1.12 : 0.92 - y * 0.06) + (noise(x * 11 + y * 29) - 0.5) * 0.12));
+      }
+    }
+    return canvas;
+  }
   const hills = (own: Rgb, tall: number, step: number, salt: number): void => {
     for (let x = -step, i = 0; x < width + step; x += step, i++) {
       const top: Point = [x + step * (0.3 + noise(i + salt) * 0.4), horizon - height * tall * (0.45 + noise(i * 3 + salt) * 0.55)];
