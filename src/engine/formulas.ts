@@ -193,13 +193,19 @@ export function medalMult(state: GameState, medalsEarned = state.progress.medals
   return 1 + levelOf(state).numbers.medalBonus * medalsEarned;
 }
 
+/** Extra loot from achievements. */
+export function moraleMult(state: GameState): number {
+  return 1 + RULES.achievements.morale * state.achievements.length;
+}
+
 export function globalMult(state: GameState, run: RunState = state.run): number {
   return (
     medalMult(state) *
     territoryMult(state) *
     pow(levelOf(state).numbers.armyUpgradeMult, run.armyUpgrades) *
     perkTotals(state).lootMult *
-    startOf(state).lootMult
+    startOf(state).lootMult *
+    moraleMult(state)
   );
 }
 
@@ -243,6 +249,22 @@ export function unitGains(state: GameState): number[] {
     gains[older] += ((run.owned[newer] * each[newer]) / (1 + step * run.owned[older])) * step;
   });
   return gains.map((gain) => gain * global);
+}
+
+/** The weapon that gives the most might for its price, or -1 while there is nothing to compare. */
+export function bestDeal(state: GameState): number {
+  const gains = unitGains(state);
+  const mult = weaponCostMult(state);
+  let best = -1;
+  let bestPrice = Infinity;
+  let choices = 0;
+  gains.forEach((gain, i) => {
+    if (!weaponUnlocked(state, i)) return;
+    choices += 1;
+    const price = weaponCost(state, i, 1, mult) / gain;
+    if (price < bestPrice) [best, bestPrice] = [i, price];
+  });
+  return choices >= RULES.bestDealFrom ? best : -1;
 }
 
 /** How much more might you would have after buying `count` of weapon `i`. */
@@ -317,7 +339,19 @@ export function secondsToCapture(state: GameState): number {
   const target = currentTarget(state);
   if (!target || target.capital) return Infinity;
   const perSecond = lootPerSec(state) * conquestMult(state);
-  return perSecond > 0 ? (target.health - state.run.territoryDamage) / perSecond : Infinity;
+  let left = target.health - state.run.territoryDamage;
+  const elephants = special(state, 'trample');
+  if (!elephants) return perSecond > 0 ? left / perSecond : Infinity;
+  // Stampedes take a bite of the full health every so often, and late in a run they do most of the work.
+  let time = 0;
+  let next = elephants.everySeconds - state.run.trampleTimer;
+  for (;;) {
+    if (left <= perSecond * (next - time)) return time + left / perSecond;
+    left -= perSecond * (next - time) + target.health * elephants.healthShare;
+    time = next;
+    if (left <= 0) return time;
+    next += elephants.everySeconds;
+  }
 }
 
 // ---------------------------------------------------------------- one-time upgrades

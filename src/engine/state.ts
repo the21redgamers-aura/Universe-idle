@@ -86,6 +86,8 @@ export interface Progress {
   guySeed: number;
   /** One-time upgrades ever bought, so their jokes can be reread. */
   collection: string[];
+  /** Weapons whose card was opened. */
+  cardsRead: boolean[];
   unlocked: Partial<Record<UnlockId, boolean>>;
   /** Lessons of the tutorial the player has already used or closed. */
   notesDone: Record<string, boolean>;
@@ -106,6 +108,7 @@ export interface Stats {
   siegesLost: number;
   dropsCaught: number;
   geeseCaught: number;
+  headlinesSkipped: number;
 }
 
 export interface Settings {
@@ -133,6 +136,8 @@ export interface GameState {
   progress: Progress;
   stats: Stats;
   settings: Settings;
+  /** Ids of everything achieved, in order. Kept through everything. */
+  achievements: string[];
 }
 
 export function levelOf(state: GameState): LevelDef {
@@ -204,6 +209,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       family: [],
       guySeed: seed,
       collection: [],
+      cardsRead: Array(level.weapons.length).fill(false),
       unlocked: {},
       notesDone: {},
       firstCapitalDone: false,
@@ -221,8 +227,10 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       siegesLost: 0,
       dropsCaught: 0,
       geeseCaught: 0,
+      headlinesSkipped: 0,
     },
     settings: newSettings(),
+    achievements: [],
   };
 }
 

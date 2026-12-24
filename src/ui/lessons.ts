@@ -94,6 +94,12 @@ export const LESSONS: Lesson[] = [
     more: () => 'Each point of might earns 1 loot a second and does the same damage to the enemy. More might means faster everything. Bonking still helps.',
   },
   {
+    id: 'buyModes', title: 'Buying more at once',
+    ready: (s) => has(s, 'rates') && s.run.owned.some((count) => count >= 10), point: ['.controls .modes', '.tab-army'],
+    note: () => 'These choose how many you recruit at once. "To next upgrade" stops right when a new upgrade unlocks.',
+    more: () => 'Pick 1, 10 or "To next upgrade" above the weapons. The Recruit buttons show the price for that many.',
+  },
+  {
     id: 'mystery', title: 'The ??? cards',
     ready: (s) => has(s, 'rates') && s.run.owned[1] > 0, point: ['.mystery'], used: (s) => s.run.owned[3] > 0,
     note: () => 'The ??? cards below are better weapons. Recruit your newest weapon to reveal the next.',
@@ -121,7 +127,7 @@ export const LESSONS: Lesson[] = [
     id: 'siegeCamp', title: 'Lost a siege?',
     ready: (s) => s.stats.siegesLost > 0, used: (s) => !atCapital(s), point: ['.siege-estimate', '.siege-button'],
     note: () => 'Losing a siege costs nothing. The crew with the spoons digs all day, so the wall keeps getting weaker.',
-    more: (s) => `The spoon crew takes ${formatPercent(1 - levelOf(s).numbers.siegeCampKeepPerMinute)} off the wall every minute, even while you are away. Recruit, upgrade, and try again when the button turns yellow.`,
+    more: (s) => `The two guys with spoons take ${formatPercent(1 - levelOf(s).numbers.siegeCampKeepPerMinute)} off the wall every minute, even while you are away. Recruit, upgrade, and try again when the button turns yellow.`,
   },
   {
     id: 'captains', title: 'Captains',
@@ -150,6 +156,24 @@ export const LESSONS: Lesson[] = [
     ready: (s) => s.run.drop !== null, used: (s) => s.stats.dropsCaught > 0, urgent: true, stays: true,
     note: (_, c) => `A supply drop! ${c.keyboard ? 'Click it, or press C,' : 'Tap it'} before it floats away.`,
     more: (s) => `A crate floats by every ${levelOf(s).numbers.dropSeconds.map((t) => t / 60).join(' to ')} minutes. It holds ${RULES.drops.frenzyMult}x loot for ${formatTime(RULES.drops.frenzySeconds)}, a pile of loot, or super strong bonks. If a goose is carrying it, catch it ${RULES.drops.gooseClicks} times.`,
+  },
+  {
+    id: 'buffs', title: 'War Frenzy and Bonk Fever',
+    ready: (s) => s.run.frenzy > 0 || s.run.fever > 0 || s.stats.dropsCaught > 1, used: (s) => s.run.frenzy <= 0 && s.run.fever <= 0 && s.stats.dropsCaught > 3, urgent: true, point: ['.buffs .tag'],
+    note: (s) => (s.run.fever > 0 ? `Bonk Fever! Your bonks count ${RULES.drops.feverMult}x until the timer runs out.` : `War Frenzy! Your army earns and fights ${RULES.drops.frenzyMult}x as fast until the timer runs out.`),
+    more: () => `War Frenzy makes your army ${RULES.drops.frenzyMult}x as fast for a while. Bonk Fever makes every bonk count ${RULES.drops.feverMult}x, so bonk like mad. Both come from supply drops.`,
+  },
+  {
+    id: 'autoSiege', title: 'Sieges that start alone',
+    ready: (s) => s.progress.firstCapitalDone && s.stats.siegesWon > 0, used: (s) => !s.settings.autoSiege,
+    note: () => 'Wall down! From now on, a siege your army can win alone starts by itself.',
+    more: () => 'When your army is strong enough to break a wall alone, it goes ahead without asking. Want to press Siege! yourself? Switch off "Auto-siege" under More, Settings.',
+  },
+  {
+    id: 'morale', title: 'Achievements and Morale',
+    ready: (s) => s.achievements.length > 0 && has(s, 'captains'), used: (_, c) => c.tab === 'more', point: ['.tab-more'],
+    note: () => 'You earned an achievement! Each one makes all loot a bit bigger, forever. See them all under More.',
+    more: (s) => `There are ${levelOf(s).achievements.length}, and each gives ${formatPercent(RULES.achievements.morale)} more loot, even after you retire. That bonus is called Morale. The secret ones only give you a hint.`,
   },
   {
     id: 'legends', title: 'Retiring',

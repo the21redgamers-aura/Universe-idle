@@ -1,0 +1,73 @@
+import type { AchievementDef } from '../types.ts';
+
+/** Weapon numbers follow the shop order. Lines with a hint are secret until they are earned. */
+export const EARTH_ACHIEVEMENTS: AchievementDef[] = [
+  // ---- bonking
+  { id: 'warmingUp', name: 'Warming Up', text: 'Bonk 100 times.', need: { bonks: 100 } },
+  { id: 'soreElbow', name: 'Sore Elbow', text: 'Bonk 1,000 times.', need: { bonks: 1000 } },
+  { id: 'seeADoctor', name: 'See a Doctor', text: 'Bonk 10,000 times.', need: { bonks: 10000 } },
+  { id: 'elbowOfLegend', name: 'Elbow of Legend', text: 'Bonk 25,000 times.', need: { bonks: 25000 } },
+  // ---- weapons
+  { id: 'geologist', name: 'Geologist', text: 'Own 100 Rocks.', need: { weapon: [0, 100] } },
+  { id: 'actualQuarry', name: 'Actual Quarry', text: 'Own 200 Rocks.', need: { weapon: [0, 200] } },
+  { id: 'fullKnifeBlock', name: 'Full Knife Block', text: 'Own 50 Knives.', need: { weapon: [3, 50] } },
+  { id: 'sorryTrees', name: 'Sorry, Trees', text: 'Own 100 Axes.', need: { weapon: [5, 100] } },
+  { id: 'peanutBudget', name: 'Peanut Budget', text: 'Own 25 War Elephants.', need: { weapon: [8, 25] } },
+  { id: 'pianoTeacher', name: "Piano Teacher's Bad Day", text: 'Own 50 Catapults.', need: { weapon: [9, 50] } },
+  { id: 'pardon', name: 'Pardon?', text: 'Own 50 Cannons.', need: { weapon: [10, 50] } },
+  { id: 'noParking', name: 'No Parking', text: 'Own 25 Tanks.', need: { weapon: [13, 25] } },
+  { id: 'bathTime', name: 'Bath Time', text: 'Own 10 Battleships.', need: { weapon: [14, 10] } },
+  { id: 'frequentFlyer', name: 'Frequent Flyer', text: 'Own 25 Fighter Jets.', need: { weapon: [15, 25] } },
+  { id: 'kevinsBigBreak', name: "Kevin's Big Break", text: 'Recruit a Drone Swarm.', need: { weapon: [17, 1] } },
+  { id: 'veryRed', name: 'Very Red', text: 'Recruit a Nuke.', need: { weapon: [18, 1] } },
+  { id: 'bigMetalFriend', name: 'Big Metal Friend', text: 'Recruit a Giant Robot.', need: { weapon: [19, 1] } },
+  { id: 'robotBookClub', name: 'Robot Book Club', text: 'Own 10 Giant Robots.', need: { weapon: [19, 10] } },
+  { id: 'balancedDiet', name: 'Balanced Diet', text: 'Own 25 of all 20 weapons at once.', need: { allWeapons: 25 } },
+  // ---- captains and upgrades
+  { id: 'delegating', name: 'Delegating', text: 'Hire a captain.', need: { captains: 1 } },
+  { id: 'fullMeetingRoom', name: 'Full Meeting Room', text: 'Have all 20 captains at once.', need: { captains: 20 } },
+  { id: 'punchlineExpert', name: 'Punchline Expert', text: 'Find 100 upgrades for the Collection.', need: { collection: 100 } },
+  { id: 'readTheManual', name: 'Read the Manual', text: 'Open the card of every weapon.', need: { allCardsRead: true } },
+  // ---- places
+  { id: 'carbLoading', name: 'Carb Loading', text: 'Take Italy.', need: { taken: 'italy' } },
+  { id: 'garysBigDay', name: "Gary's Big Day", text: 'Take Belgium.', need: { taken: 'belgium' } },
+  { id: 'crumbsEverywhere', name: 'Crumbs Everywhere', text: 'Take France.', need: { taken: 'france' } },
+  { id: 'notATable', name: 'Not a Table', text: 'Take South Africa.', need: { taken: 'southAfrica' } },
+  { id: 'prettyGreat', name: 'Pretty Great', text: 'Take China.', need: { taken: 'china' } },
+  { id: 'friesWithThat', name: 'Fries With That', text: 'Take the United States.', need: { taken: 'unitedStates' } },
+  { id: 'offTheGrill', name: 'Off the Grill', text: 'Take Argentina.', need: { taken: 'argentina' } },
+  { id: 'itBitUs', name: 'It Bit Us', text: 'Take Australia.', need: { taken: 'australia' } },
+  { id: 'coldFeet', name: 'Cold Feet', text: 'Beat Emperor Gregory in Antarctica.', need: { taken: 'penguinEmpire' } },
+  { id: 'doubleDigits', name: 'Double Digits', text: 'Hold 10 territories in one run.', need: { conquered: 10 } },
+  { id: 'speedrun', name: 'Speedrun', text: 'Reach Antarctica in the first 6 minutes of a run.', need: { conquered: 24, within: 360 } },
+  // ---- walls
+  { id: 'knockKnock', name: 'Knock Knock', text: 'Break a capital wall.', need: { siegesWon: 1 } },
+  { id: 'wallCollector', name: 'Wall Collector', text: 'Break 10 capital walls.', need: { siegesWon: 10 } },
+  { id: 'thatWasPractice', name: 'That Was Practice', text: 'Lose a siege.', need: { siegesLost: 1 } },
+  { id: 'noHands', name: 'No Hands', text: 'Break a wall without a single bonk.', need: { feat: 'noHands' } },
+  { id: 'downToTheWire', name: 'Down to the Wire', text: 'Break a wall with less than 1 second left.', need: { feat: 'downToTheWire' } },
+  // ---- drops
+  { id: 'specialDelivery', name: 'Special Delivery', text: 'Catch a supply drop.', need: { drops: 1 } },
+  { id: 'frequentCustomer', name: 'Frequent Customer', text: 'Catch 25 supply drops.', need: { drops: 25 } },
+  { id: 'gooseChase', name: 'Goose Chase', text: 'Catch a goose.', need: { geese: 1 } },
+  { id: 'gooseEnthusiast', name: 'Goose Enthusiast', text: 'Catch 25 geese.', need: { geese: 25 } },
+  // ---- the family
+  { id: 'goldWatch', name: 'Gold Watch', text: 'Retire for the first time.', need: { prestiges: 1 } },
+  { id: 'familyTradition', name: 'Family Tradition', text: 'Retire 3 times.', need: { prestiges: 3 } },
+  { id: 'dynasty', name: 'Dynasty', text: 'Retire 10 times.', need: { prestiges: 10 } },
+  { id: 'biggerDrawer', name: 'Needs a Bigger Drawer', text: 'Earn 1,000 medals.', need: { medals: 1000 } },
+  { id: 'niceCorkboard', name: 'Nice Corkboard', text: 'Pin up 5 perks.', need: { perks: 5 } },
+  { id: 'outOfPins', name: 'Out of Pins', text: 'Pin up 10 perks.', need: { perks: 10 } },
+  { id: 'goOutside', name: 'Go Outside', text: 'Come back after 8 hours away.', need: { feat: 'goOutside' } },
+  // ---- secret
+  { id: 'lightsOut', name: 'Lights Out', text: 'Switch on dark mode.', hint: 'Some doodles look nice in chalk.', need: { dark: true } },
+  { id: 'newsHound', name: 'News Hound', text: 'Skip 30 headlines.', hint: 'Someone keeps poking the newspaper.', need: { headlinesSkipped: 30 } },
+  { id: 'slowNewsDay', name: 'Slow News Day', text: 'See one of the rare headlines.', hint: 'Sometimes nothing happens, and they print it anyway.', need: { feat: 'slowNewsDay' } },
+  { id: 'soClose', name: 'So Close', text: 'Lose a siege with at least 95% of the wall gone.', hint: 'Almost. Really almost.', need: { feat: 'soClose' } },
+  { id: 'overkill', name: 'Overkill', text: 'Break a wall with more than 25 seconds left.', hint: 'That wall never had a chance.', need: { feat: 'overkill' } },
+  { id: 'coffeeBreak', name: 'Coffee Break', text: 'Give 5 or more captains a break at once.', hint: 'Everyone needs one. Even Gary.', need: { captainsResting: 5 } },
+  { id: 'piggyBank', name: 'Piggy Bank', text: 'Save up 10 minutes of loot.', hint: 'What are you saving for?', need: { savedSeconds: 600 } },
+  { id: 'matchingSet', name: 'Matching Set', text: 'Own the same number, 10 or more, of 5 weapons in a row.', hint: 'Neat rows. Very neat rows.', need: { matching: [5, 10] } },
+  { id: 'redHanded', name: 'Red Handed', text: 'Press the Big Red Button.', hint: 'You know you want to.', need: { feat: 'redHanded' } },
+  { id: 'crowdedDinner', name: 'Crowded Dinner', text: 'Fill the family wall with 7 portraits.', hint: 'The family needs a longer table.', need: { prestiges: 6 } },
+];

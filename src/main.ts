@@ -3,7 +3,7 @@ import './ui/style.css';
 import { RULES } from './data/rules.ts';
 import { bonk, claimDrop } from './engine/actions.ts';
 import { conquestOrder, medalsToSpend } from './engine/formulas.ts';
-import { formatTime, guyName } from './engine/num.ts';
+import { formatPercent, formatTime, guyName } from './engine/num.ts';
 import { levelOf, type GameState } from './engine/state.ts';
 import { Game, type Notice } from './game.ts';
 import { useDarkColors, wobbleFrame } from './ui/art/pen.ts';
@@ -190,6 +190,7 @@ function refresh(): void {
   field.update();
   refreshCard();
   updateNotices();
+  announceAchievements();
   if (!dialogOpen() && !game.handedOver && !sceneOpen()) {
     if (game.awayReport) {
       const report = game.awayReport;
@@ -217,6 +218,17 @@ function openVictory(): void {
 }
 
 // ---------------------------------------------------------------- things that happen
+
+/** An old save can earn a whole pile at once, so they are announced together. */
+const newAchievements: string[] = [];
+function announceAchievements(): void {
+  if (newAchievements.length === 0) return;
+  const ids = newAchievements.splice(0);
+  const [{ name }] = levelOf(game.state).achievements.filter((a) => a.id === ids[0]);
+  sound.play('upgrade');
+  const morale = formatPercent(RULES.achievements.morale * ids.length);
+  ui.say(ids.length === 1 ? `Achievement: ${name}! +${morale} loot, forever.` : `${ids.length} achievements at once! +${morale} loot, forever.`);
+}
 
 game.onEvent((event) => {
   battlefield.onEvent(event);
@@ -258,6 +270,9 @@ game.onEvent((event) => {
     case 'unlocked':
       if (event.id === 'map') sound.play('paper');
       if (event.id === 'legends') sound.play('upgrade');
+      break;
+    case 'achieved':
+      newAchievements.push(event.id);
       break;
     case 'dropMissed':
     case 'trampled':

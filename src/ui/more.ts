@@ -1,20 +1,23 @@
 /** The More tab: the Collection of jokes, the stats, and the settings. */
-import { conquestOrder, globalMult, might, weaponMight } from '../engine/formulas.ts';
+import { RULES } from '../data/rules.ts';
+import { conquestOrder, globalMult, might, moraleMult, weaponMight } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import type { SaveInfo } from '../engine/save.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { toSvg } from './art/pen.ts';
+import { cheererArt, stampArt } from './art/scene.ts';
 import { lessonContext, replayTutorial } from './coach.ts';
 import { closeDialog, openDialog } from './dialog.ts';
 import { button, el, setHidden, setHtml, setText } from './dom.ts';
 import { knownLessons } from './lessons.ts';
 import { offerArt } from './shop.ts';
 import type { Part, Ui } from './ui.ts';
-import { number, offerEffect, offerName, parseOffer } from './words.ts';
+import { achievementLines, number, offerEffect, offerName, parseOffer } from './words.ts';
 
-type Page = 'help' | 'collection' | 'stats' | 'settings';
+type Page = 'help' | 'achievements' | 'collection' | 'stats' | 'settings';
 const PAGES: { id: Page; label: string }[] = [
   { id: 'help', label: 'How to play' },
+  { id: 'achievements', label: 'Achievements' },
   { id: 'collection', label: 'Collection' },
   { id: 'stats', label: 'Stats' },
   { id: 'settings', label: 'Settings' },
@@ -24,6 +27,7 @@ export function createMore(ui: Ui, applySettings: () => void): Part {
   let page: Page = 'help';
   const pages: Record<Page, Part> = {
     help: createHelp(ui),
+    achievements: createAchievements(ui),
     collection: createCollection(ui),
     stats: createStats(ui),
     settings: createSettings(ui, applySettings),
@@ -40,12 +44,14 @@ export function createMore(ui: Ui, applySettings: () => void): Part {
   return {
     root,
     update() {
-      const { progress } = ui.game.state;
-      // The Collection stays hidden until there is something in it.
-      if (page === 'collection' && progress.collection.length === 0) page = 'help';
+      const { progress, achievements } = ui.game.state;
+      // Pages stay hidden until there is something in them.
+      const empty = (id: Page): boolean =>
+        (id === 'collection' && progress.collection.length === 0) || (id === 'achievements' && achievements.length === 0);
+      if (empty(page)) page = 'help';
       for (const { id, element } of tabs) {
         element.setAttribute('aria-pressed', String(id === page));
-        setHidden(element, id === 'collection' && progress.collection.length === 0);
+        setHidden(element, empty(id));
         setHidden(pages[id].root, id !== page);
       }
       pages[page].update();
@@ -93,6 +99,43 @@ function createCollection(ui: Ui): Part {
         const picture = el('span', 'offer-art');
         picture.innerHTML = toSvg(offerArt(ui, offer));
         return el('li', '', picture, el('div', '', el('b', '', offerName(state, offer)), el('div', '', offerEffect(state, offer))));
+      }));
+    },
+  };
+}
+
+// ---------------------------------------------------------------- achievements
+
+function createAchievements(ui: Ui): Part {
+  const count = el('p');
+  const army = el('div', 'morale-army');
+  const words = el('div', 'morale-words');
+  const list = el('ul', 'collection achievements');
+  let shown = '';
+  return {
+    root: el('div', '', el('div', 'morale', army, words), count, list),
+    update() {
+      const { state } = ui.game;
+      const { achievements: all } = levelOf(state);
+      const lines = all.map((def) => achievementLines(state, def));
+      const key = JSON.stringify(lines);
+      if (key === shown) return;
+      shown = key;
+      const done = state.achievements.length;
+      const cheering = Math.round((done / all.length) * RULES.achievements.cheerers);
+      army.innerHTML = Array.from({ length: RULES.achievements.cheerers }, (_, i) =>
+        toSvg(cheererArt(i < cheering ? (i % 2 ? 'jump' : 'cheer') : 'stand'))).join('');
+      setText(words, `Morale: +${Math.round((moraleMult(state) - 1) * 100)}% loot`);
+      setText(count, `${done} of ${all.length} found. Each one makes all loot ${formatPercent(RULES.achievements.morale)} bigger, forever. The more you find, the harder they cheer.`);
+      // Done ones first, newest on top.
+      const order = [...lines.keys()].sort((a, b) =>
+        state.achievements.indexOf(all[b].id) - state.achievements.indexOf(all[a].id));
+      list.replaceChildren(...order.map((i) => {
+        const picture = el('span', 'offer-art');
+        picture.innerHTML = toSvg(stampArt(lines[i].done));
+        const entry = el('li', lines[i].done ? 'done' : '', picture, el('div', '', el('b', '', lines[i].name), el('div', '', lines[i].text)));
+        if (lines[i].done) entry.title = 'Done';
+        return entry;
       }));
     },
   };

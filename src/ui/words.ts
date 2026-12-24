@@ -1,7 +1,9 @@
 /** Turns game state into sentences with real numbers. No DOM, so it can be tested in Node. */
+import type { AchievementDef } from '../data/types.ts';
+import { hasAchievement, isSpoiler } from '../engine/achievements.ts';
 import { RULES } from '../data/rules.ts';
 import {
-  armySiegeShare, atCapital, bonkValue, canPrestige, conquestMult, globalMult, isGoodTimeToRetire, lootPerSec, medalsFor, might, mightGain, nextMilestone, runWithOffer,
+  armySiegeShare, atCapital, bestDeal, bonkValue, canPrestige, conquestMult, globalMult, isGoodTimeToRetire, levelIsDone, lootPerSec, medalMult, medalsFor, might, mightGain, nextMilestone, runWithOffer, secondsToCapture,
   siegeSeconds, weaponCost, weaponMight, weaponUnlocked, type Offer, type OfferKind,
 } from '../engine/formulas.ts';
 import { format, formatPercent, formatTime, type Rounding } from '../engine/num.ts';
@@ -24,6 +26,17 @@ export interface OfferId {
   index: number;
   tier: number;
 }
+
+/** What the Achievements page shows for one of them. */
+export function achievementLines(state: GameState, def: AchievementDef): { name: string; text: string; done: boolean } {
+  if (hasAchievement(state, def.id)) return { name: def.name, text: def.text, done: true };
+  if (def.hint) return { name: '???', text: `Secret. ${def.hint}`, done: false };
+  if (isSpoiler(state, def)) return { name: '???', text: 'About a weapon you have not met yet.', done: false };
+  return { name: def.name, text: def.text, done: false };
+}
+
+/** "1 medal", "12 medals". */
+export const count = (state: GameState, value: number, one: string, many = `${one}s`): string => `${number(state, value)} ${value === 1 ? one : many}`;
 
 /** Offer ids are also what the Collection page remembers. */
 export function parseOffer(id: string): OfferId {
@@ -115,6 +128,7 @@ export function weaponLines(state: GameState, i: number, count: number): string[
     lines.push(`At ${at} owned: ${things.join(' and ') || 'something new'}.`);
   }
   if (weapon.special) lines.push(`${bold(`${weapon.special.name}:`)} ${weapon.special.text}`);
+  if (bestDeal(state) === i) lines.push('Best deal: right now, nothing else gives you more might for your loot.');
   lines.push(priceLine(state, weaponCost(state, i, count)));
   return lines;
 }
@@ -122,6 +136,21 @@ export function weaponLines(state: GameState, i: number, count: number): string[
 // ---------------------------------------------------------------- sieges
 
 /** An honest guess at whether a siege works out, with the real number of bonks it would take. */
+/** Seconds until the army breaks the wall alone at today's strength, thanks to the crew with the spoons. */
+export function secondsToWall(state: GameState): number {
+  const share = armySiegeShare(state);
+  if (share >= 1) return 0;
+  return share > 0 ? (Math.log(share) / Math.log(levelOf(state).numbers.siegeCampKeepPerMinute)) * 60 : Infinity;
+}
+
+/** Retiring is the way out when the next territory is far off and it would make you a lot stronger. */
+function stuckLine(state: GameState): string | null {
+  const wait = atCapital(state) ? secondsToWall(state) : secondsToCapture(state);
+  if (levelIsDone(state) || wait < RULES.goals.stuckSeconds || !canPrestige(state)) return null;
+  const ratio = medalMult(state, state.progress.medalsEarned + medalsFor(state)) / medalMult(state);
+  return ratio >= RULES.goals.stuckRetireMult ? `Stuck? Retiring makes everything ${number(state, ratio)}x stronger. See Legends.` : null;
+}
+
 export function siegeEstimate(state: GameState): string {
   const { run, settings } = state;
   const share = armySiegeShare(state);
@@ -130,24 +159,24 @@ export function siegeEstimate(state: GameState): string {
       ? 'Your army can do this alone.'
       : 'Your army can do this alone. Go on, start it.';
   }
-  const start = `Your army can do ${percentDown(share)} alone.`;
-  const seconds = siegeSeconds(state);
-  const perBonk = bonkValue(state) * conquestMult(state) * RULES.bonk.weakSpotMult;
-  const needed = ((1 - share) * run.wall) / perBonk / seconds;
-  const wait = Math.log(share) / Math.log(levelOf(state).numbers.siegeCampKeepPerMinute);
-  if (needed <= 2) return `${start} Bonk the glowing spot and you can win this.`;
-  if (needed <= 6) return `${start} You'd need to bonk hard: about ${Math.ceil(needed)} weak spot hits a second.`;
-  const waiting = share > 0 ? ` The spoon crew alone gets you there in about ${formatTime(wait * 60)}.` : '';
-  const stronger = share > 0 ? ` You need ${number(state, 1 / share, 'up')}x your might.` : '';
-  return `${start}${stronger || ' Too early for bonking to save you.'}${waiting}`;
+  const start = percentDown(share) === '0%' ? 'Your army alone barely scratches it.' : `Your army can do ${percentDown(share)} alone.`;
+  const perHit = bonkValue(state) * conquestMult(state) * RULES.bonk.weakSpotMult;
+  const needed = ((1 - share) * run.wall) / perHit / siegeSeconds(state);
+  if (needed <= 2) return `${start} Hit the glowing spot and you can win this!`;
+  if (needed <= 5) return `${start} You'd need to bonk hard: about ${Math.ceil(needed)} hits a second on the glowing spot.`;
+  const wait = secondsToWall(state);
+  const stronger = `Get ${number(state, 1 / share, 'up')}x stronger`;
+  return Number.isFinite(wait) ? `${start} ${stronger}, or wait about ${formatTime(wait)}: the guys with spoons are digging.` : start;
 }
 
 /** The one thing worth aiming for now, or nothing while the battlefield already says it. */
 export function nextGoal(state: GameState): string | null {
   const { run, progress } = state;
   const { weapons, numbers } = levelOf(state);
-  if (!progress.unlocked.rates || atCapital(state)) return null;
+  if (!progress.unlocked.rates) return null;
   if (isGoodTimeToRetire(state)) return 'Next up: retiring! It is a good time. See Legends.';
+  const stuck = stuckLine(state);
+  if (stuck || atCapital(state)) return stuck;
 
   // The first captain, once one is near.
   const most = run.owned.reduce((best, count, i) => (count > run.owned[best] ? i : best), 0);
@@ -175,7 +204,7 @@ export function nextGoal(state: GameState): string | null {
 export function siegeLostLine(share: number): string {
   const percent = percentDown(Math.min(share, 0.999));
   if (share >= 0.9) return `So close! ${percent} of the wall was gone. You lost nothing.`;
-  if (share >= 0.5) return `${percent} of the wall was gone. You lost nothing, and the spoon crew keeps digging.`;
+  if (share >= 0.5) return `${percent} of the wall was gone. You lost nothing, and the guys with spoons keep digging.`;
   return `${percent} of the wall was gone. Nothing lost. Come back with more friends.`;
 }
 

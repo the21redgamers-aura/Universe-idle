@@ -49,7 +49,9 @@ describe('siege words', () => {
   });
   it('gives the share the army can do, rounded down, and what is missing', () => {
     expect(siegeEstimate(atItaly(150))).toMatch(/^Your army can do \d+% alone\. /);
-    expect(siegeEstimate(atItaly(1))).toMatch(/You need [\d.]+K?x your might\. The spoon crew/);
+    expect(siegeEstimate(atItaly(1))).toMatch(/^Your army can do 0\.\d% alone\. Get [\d.]+K?x stronger, or wait about .+: the guys with spoons are digging\.$/);
+    const hopeless = siegeEstimate({ ...atItaly(1), run: { ...atItaly(1).run, wall: 1e12 } });
+    expect(hopeless).toMatch(/^Your army alone barely scratches it\. Get /);
   });
   it('never rounds a lost siege up to 100%', () => {
     expect(siegeLostLine(0.99999)).toMatch(/^So close! 9\d/);

@@ -17,6 +17,9 @@ export const RULES = {
     maxShareOfLoot: 0.25,
   },
 
+  /** The shop marks the best deal once there are this many weapons to choose from. */
+  bestDealFrom: 3,
+
   teamUpNeedsOwned: 10,
   /** Bonk and army upgrades show up once a run has earned this share of their cost. */
   revealAtShareOfCost: 0.5,
@@ -24,7 +27,15 @@ export const RULES = {
 
   siege: {
     /** The very first capital waits this long for the player before the normal auto-win rule applies. */
-    firstGuidedWaitSeconds: 25,
+    firstGuidedWaitSeconds: 45,
+  },
+
+  achievements: {
+    /** Extra loot for each one, added up. */
+    morale: 0.01,
+    /** Stickmen on the Morale banner. */
+    cheerers: 12,
+    feats: { wireSeconds: 1, overkillSeconds: 25, soCloseShare: 0.95, awayHours: 8 },
   },
 
   /** When the "Next up" line starts to mention something. */
@@ -34,6 +45,9 @@ export const RULES = {
     /** Things further away than this are not worth saving for yet. */
     farSeconds: 900,
     medalsNear: 4,
+    /** Waiting longer than this for a wall or a territory counts as stuck, if retiring makes you this much stronger. */
+    stuckSeconds: 420,
+    stuckRetireMult: 1.5,
   },
 
   /** How long the retirement scene takes, the first time and later. */
@@ -52,6 +66,8 @@ export const RULES = {
   drops: {
     firstDelaySeconds: 90,
     staySeconds: 15,
+    /** The very first one gives people time to wonder what it is. */
+    firstStaySeconds: 40,
     frenzyMult: 7,
     frenzySeconds: 45,
     feverMult: 20,

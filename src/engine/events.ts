@@ -11,6 +11,7 @@ export type GameEvent =
   | { type: 'dropAppeared'; goose: boolean }
   | { type: 'dropMissed' }
   | { type: 'dropClaimed'; prize: DropPrize; goose: boolean; loot: number; seconds: number }
+  | { type: 'achieved'; id: string }
   | { type: 'unlocked'; id: UnlockId };
 
 export type EventSink = (event: GameEvent) => void;

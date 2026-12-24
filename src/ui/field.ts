@@ -15,6 +15,9 @@ import type { Part, Ui } from './ui.ts';
 import { nextGoal, number, siegeEstimate } from './words.ts';
 
 const MESSAGE_MS = 5200;
+/** With more messages waiting, each one still stays this long: enough to read a joke. */
+const BUSY_MESSAGE_MS = 2600;
+const MOST_WAITING = 4;
 
 export interface Field extends Part {
   say(text: string, kind?: 'good' | 'bad'): void;
@@ -64,16 +67,35 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   const root = el('section', 'field', battlefield.canvas, target, corner, buffs, bonkButton);
   root.setAttribute('aria-label', 'Battlefield');
 
+  const waiting: { text: string; kind: string }[] = [];
+  const shown: { element: HTMLElement; since: number }[] = [];
+  function showMessages(): void {
+    const now = performance.now();
+    const room = root.clientWidth < 480 ? 1 : 2;
+    while (shown.length > 0 && now - shown[0].since > (waiting.length > 0 && shown.length >= room ? BUSY_MESSAGE_MS : MESSAGE_MS)) {
+      shown.shift()!.element.remove();
+    }
+    while (waiting.length > 0 && shown.length < room) {
+      const { text, kind } = waiting.shift()!;
+      const element = el('div', `message ${kind}`, text);
+      shown.push({ element, since: now });
+      messages.append(element);
+    }
+  }
+
   return {
     root,
     say(text, kind = 'good') {
-      const message = el('div', `message ${kind}`, text);
-      messages.append(message);
-      while (messages.children.length > (root.clientWidth < 480 ? 1 : 2)) messages.firstElementChild!.remove();
-      setTimeout(() => message.remove(), MESSAGE_MS);
+      waiting.push({ text, kind });
+      if (waiting.length > MOST_WAITING) waiting.shift();
+      showMessages();
     },
-    clearMessages: () => messages.replaceChildren(),
+    clearMessages() {
+      waiting.length = shown.length = 0;
+      messages.replaceChildren();
+    },
     update() {
+      showMessages();
       const { state } = ui.game;
       const { run, progress } = state;
       const { unlocked } = progress;
@@ -90,7 +112,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
             ? `${formatTime(run.siege.left)} left, ${formatPercent(Math.floor((run.siege.damage / run.wall) * 100) / 100)} broken`
             : `Wall: ${number(state, run.wall)}${run.bestTry > 0 ? `. Best try: ${formatPercent(Math.floor(run.bestTry * 100) / 100)}` : ''}`);
         } else {
-          bar.set(run.territoryDamage / current.health);
+          bar.set(1 - run.territoryDamage / current.health);
           const seconds = secondsToCapture(state);
           setText(status, unlocked.rates && Number.isFinite(seconds) ? `falls in ${formatTime(seconds)}` : `${number(state, current.health - run.territoryDamage, 'up')} health left`);
         }

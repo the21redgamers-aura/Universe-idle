@@ -360,6 +360,31 @@ const CHECKS = {
     is(await page.locator('.has-shop').count(), 'it does not save');
     is(requests.length === 0, `it uses the network: ${requests}`);
   }],
+  'achievements and the best deal': [WIDE, { weapons: [60, 52, 45, 38, 30, 22, 12, 3], conquered: 6, captains: 4, loot: 1e5 }, async (page) => {
+    await wait(1500);
+    is((await page.locator('.messages').innerText()).includes('achievements at once'), 'a pile of achievements is not announced');
+    is(await page.locator('.best-deal:visible').count() === 1, 'the best deal is not marked once');
+    await tab(page, 'More');
+    await page.getByRole('button', { name: 'Achievements' }).click();
+    await wait(200);
+    is(await page.locator('.achievements li').count() === 60, 'there are not 60 achievements');
+    const before = await page.locator('.achievements .done').count();
+    is(before > 0 && (await page.locator('.morale-words').innerText()).includes(`+${before}% loot`), 'Morale does not match');
+    is((await page.locator('.achievements').innerText()).includes('Some doodles look nice in chalk.'), 'a secret has no hint');
+    // Find that secret one, and see that it lasts.
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: /^Dark mode/ }).click();
+    await wait(1300);
+    await page.getByRole('button', { name: 'Achievements' }).click();
+    await wait(200);
+    is((await page.locator('.achievements .done').allInnerTexts()).some((t) => t.includes('Lights Out')), 'dark mode earned nothing');
+    await page.reload();
+    await wait(500);
+    await tab(page, 'More');
+    await page.getByRole('button', { name: 'Achievements' }).click();
+    await wait(200);
+    is(await page.locator('.achievements .done').count() > before, 'achievements are not saved');
+  }],
   'text and button sizes on a phone': [PHONE, LATE, async (page) => {
     for (const name of ['Army', 'Map', 'Legends', 'More']) {
       await tab(page, name);

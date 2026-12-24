@@ -120,10 +120,10 @@ function targetLine(ui: Ui): string {
   if (!target) return '';
   if (target.capital) {
     if (run.siege) return `Siege! ${formatTime(run.siege.left)} left.`;
-    return `${target.wall}: ${number(state, run.wall)} wall health left. The spoon crew is digging.`;
+    return `${target.wall}: ${number(state, run.wall)} wall health left. The guys with spoons are digging.`;
   }
   const left = `${number(state, target.health - run.territoryDamage, 'up')} health left`;
   const seconds = secondsToCapture(state);
   const place = `${run.conquered + 1} of ${conquestOrder(state).length}`;
-  return Number.isFinite(seconds) ? `${left}, about ${formatTime(seconds)}. Number ${place}, from ${startOf(state).name}.` : `${left}. Number ${place}.`;
+  return Number.isFinite(seconds) ? `${left}, about ${formatTime(seconds)}. Number ${place}${state.progress.prestiges > 0 ? `, starting from ${startOf(state).name}` : ''}.` : `${left}. Number ${place}.`;
 }

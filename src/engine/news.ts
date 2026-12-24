@@ -9,6 +9,7 @@ export interface Headline {
   text: string;
   /** Weapon number of the captain who says it. */
   captain?: number;
+  rare?: boolean;
 }
 
 export function newsFits(state: GameState, news: NewsDef): boolean {
@@ -33,7 +34,7 @@ export function nextHeadline(state: GameState, recent: string[], rng: Rng): Head
   if (said.length > 0 && rng.next() < RULES.news.captainShare) return pick(rng, said);
   const fitting = news.filter((n) => fresh(n.text) && newsFits(state, n));
   const rare = fitting.filter((n) => n.rare);
-  if (rare.length > 0 && rng.next() < RULES.news.rareShare) return pick(rng, rare);
+  if (rare.length > 0 && rng.next() < RULES.news.rareShare) return { text: pick(rng, rare).text, rare: true };
   const common = fitting.filter((n) => !n.rare);
   const yours = common.filter((n) => Object.keys(n).length > 1);
   return pick(rng, yours.length > 0 && rng.next() < RULES.news.yoursShare ? yours : common);

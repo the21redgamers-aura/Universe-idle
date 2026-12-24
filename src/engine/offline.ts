@@ -1,3 +1,4 @@
+import { doFeat } from './achievements.ts';
 import { RULES } from '../data/rules.ts';
 import type { EventSink } from './events.ts';
 import { perkTotals } from './formulas.ts';
@@ -16,6 +17,7 @@ export interface AwayReport {
   /** Captain purchases per weapon. */
   bought: number[];
   upgrades: string[];
+  achievements: string[];
 }
 
 export function offlineLimitSeconds(state: GameState): number {
@@ -34,14 +36,16 @@ export function catchUp(state: GameState, secondsAway: number): AwayReport {
     territories: [],
     bought: state.run.owned.map(() => 0),
     upgrades: [],
+    achievements: [],
   };
-  if (worked <= 0) return report;
-
   const emit: EventSink = (event) => {
     if (event.type === 'captured') report.territories.push(event.position);
     else if (event.type === 'bought') report.bought[event.weapon] += event.count;
     else if (event.type === 'upgraded') report.upgrades.push(event.id);
+    else if (event.type === 'achieved') report.achievements.push(event.id);
   };
+  if (away >= RULES.achievements.feats.awayHours * 3600) doFeat(state, 'goOutside', emit);
+  if (worked <= 0) return report;
   const steps = Math.min(RULES.offline.maxSteps, Math.ceil(worked * RULES.ticksPerSecond));
   const dt = worked / steps;
   const earnedBefore = state.run.earned;

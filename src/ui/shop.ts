@@ -2,7 +2,7 @@
 import { buyOffer, buyWeaponMode } from '../engine/actions.ts';
 import { RULES } from '../data/rules.ts';
 import {
-  buyCount, globalMult, mightGain, might, nextMilestone, offers, perkTotals, weaponCost, weaponMight, weaponUnlocked,
+  buyCount, globalMult, mightGain, bestDeal, might, nextMilestone, offers, perkTotals, weaponCost, weaponMight, weaponUnlocked,
   type BuyMode, type Offer,
 } from '../engine/formulas.ts';
 import { formatPercent } from '../engine/num.ts';
@@ -118,6 +118,7 @@ export function createShop(ui: Ui): Part {
 
       offerRow.update(settled);
       const total = might(state);
+      const best = progress.unlocked.rates ? bestDeal(state) : -1;
       let shown = 0;
       for (let i = 0; i < weapons.length; i++) {
         const visible = weaponUnlocked(state, i);
@@ -127,7 +128,7 @@ export function createShop(ui: Ui): Part {
             cards[i] = new WeaponCard(ui, i, () => mode);
             list.append(cards[i]!.root);
           }
-          cards[i]!.update(total, buyCount(state, i, mode));
+          cards[i]!.update(total, buyCount(state, i, mode), i === best);
         }
         if (cards[i]) setHidden(cards[i]!.root, !visible);
       }
@@ -144,6 +145,7 @@ function setSwitch(element: HTMLElement, label: string, on: boolean): void {
 class WeaponCard {
   readonly root: HTMLElement;
   private readonly owned = el('span', 'owned');
+  private readonly best = el('span', 'best-deal', 'best deal');
   private readonly share = el('div', 'weapon-share');
   private readonly buy: HTMLButtonElement;
   private readonly buyCountText = el('span', 'buy-count');
@@ -162,7 +164,7 @@ class WeaponCard {
     const weapon = levelOf(ui.game.state).weapons[i];
     const picture = el('div', 'weapon-icon');
     picture.innerHTML = toSvg(weaponArt(i, 'item'));
-    const info = el('div', 'weapon-info', el('div', 'weapon-name', weapon.name), this.owned, this.share);
+    const info = el('div', 'weapon-info', el('div', 'weapon-name', weapon.name), this.owned, this.best, this.share);
     const about = el('div', 'weapon-about', picture, info);
     about.tabIndex = 0;
     about.setAttribute('role', 'group');
@@ -202,17 +204,22 @@ class WeaponCard {
       title: weapon.name,
       lines: weaponLines(ui.game.state, i, buyCount(ui.game.state, i, mode())),
     });
-    withCard(about, content);
-    withCard(this.buy, content, false);
+    const read = () => {
+      ui.game.state.progress.cardsRead[i] = true;
+      return content();
+    };
+    withCard(about, read);
+    withCard(this.buy, read, false);
   }
 
-  update(total: number, count: number): void {
+  update(total: number, count: number, best: boolean): void {
     const { state } = this.ui.game;
     const { run } = state;
     const { i } = this;
     const price = weaponCost(state, i, count);
     const owned = run.owned[i];
     setText(this.owned, `${owned} owned`);
+    setHidden(this.best, !best);
     const mine = weaponMight(state, i) * globalMult(state);
     setText(this.share, state.progress.unlocked.rates && owned > 0 && total > 0 ? `${formatPercent(mine / total)} of might` : '');
     setText(this.buyCountText, `Recruit${count > 1 ? ` ${count}` : ''}`);

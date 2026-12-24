@@ -14,6 +14,10 @@ function everything(): GameState {
   state.run.conquered = 3;
   state.stats.bonks = 5;
   state.stats.siegesLost = 1;
+  state.stats.siegesWon = 1;
+  state.progress.firstCapitalDone = true;
+  state.run.frenzy = 10;
+  state.achievements = ['geologist'];
   state.progress.prestiges = 1;
   state.progress.perks = ['quartermaster'];
   state.run.siege = { damage: 0, left: 10, total: 30, bonks: 0 };

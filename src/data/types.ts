@@ -121,6 +121,48 @@ export interface NewsDef {
   rare?: boolean;
 }
 
+/** Things that count the moment they happen. */
+export type Feat = 'noHands' | 'downToTheWire' | 'overkill' | 'soClose' | 'redHanded' | 'goOutside' | 'slowNewsDay';
+
+/** What an achievement asks for. Everything it lists must be true at the same time. */
+export interface AchievementNeed {
+  feat?: Feat;
+  bonks?: number;
+  /** Weapon number, and how many to own. */
+  weapon?: [number, number];
+  allWeapons?: number;
+  /** This many weapons in a row with the same count, of at least that many. */
+  matching?: [number, number];
+  captains?: number;
+  captainsResting?: number;
+  collection?: number;
+  allCardsRead?: boolean;
+  taken?: string;
+  conquered?: number;
+  /** Seconds since the run began, at most. */
+  within?: number;
+  siegesWon?: number;
+  siegesLost?: number;
+  drops?: number;
+  geese?: number;
+  prestiges?: number;
+  medals?: number;
+  perks?: number;
+  dark?: boolean;
+  headlinesSkipped?: number;
+  /** Loot in hand, in seconds of income. */
+  savedSeconds?: number;
+}
+
+export interface AchievementDef {
+  id: string;
+  name: string;
+  text: string;
+  /** Secret ones show only this until they are earned. */
+  hint?: string;
+  need: AchievementNeed;
+}
+
 export interface LevelDef {
   id: string;
   name: string;
@@ -132,6 +174,7 @@ export interface LevelDef {
   continents: ContinentDef[];
   starts: StartDef[];
   perks: PerkDef[];
+  achievements: AchievementDef[];
   news: NewsDef[];
   /** Three short lines for each captain, in weapon order. */
   captainLines: [string, string, string][];

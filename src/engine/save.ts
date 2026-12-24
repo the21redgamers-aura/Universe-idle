@@ -161,6 +161,8 @@ function checked(raw: RawSave): GameState {
     ? (fit({ prize: 'crate', goose: false, clicks: 0, left: 0, age: 0 }, source.run.drop as unknown as Json, 'drop') as unknown as typeof run.drop)
     : null;
   if (run.drop && run.drop.left > MAX_DROP_SECONDS) run.drop = null;
+  // Every id counts for loot, so only real ones, and each of them once.
+  state.achievements = [...new Set(state.achievements)].filter((id) => level.achievements.some((a) => a.id === id));
   progress.unlocked = { ...source.progress.unlocked };
   progress.notesDone = { ...source.progress.notesDone };
 

@@ -11,7 +11,7 @@ import { withCard } from './cards.ts';
 import { openDialog } from './dialog.ts';
 import { button, el, setClass, setHidden, setOff, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
-import { number } from './words.ts';
+import { count, number } from './words.ts';
 
 /** "2.3x", or "4%" when the step is too small to see as a multiplier. */
 function stronger(state: GameState, ratio: number): string {
@@ -143,8 +143,8 @@ export function createLegends(ui: Ui): Part {
       setClass(retire, 'ready', ready);
       setHidden(star, !isGoodTimeToRetire(state));
       setText(retireText, ready
-        ? `Retire now for ${number(state, medals)} medals. Everything gets ${stronger(state, medalMult(state, progress.medalsEarned + medals) / medalMult(state))} stronger, for good.`
-        : `You would get ${number(state, medals)} medals. ${guyName(progress.prestiges + 1)} can retire at ${RULES.prestige.minMedals}.`);
+        ? `Retire now for ${count(state, medals, 'medal')}. Everything gets ${stronger(state, medalMult(state, progress.medalsEarned + medals) / medalMult(state))} stronger, for good.`
+        : `You would get ${count(state, medals, 'medal')}. ${guyName(progress.prestiges + 1)} can retire at ${RULES.prestige.minMedals}.`);
       setText(retireHint, progress.prestiges > 0
         ? `This run: ${run.conquered} taken. Family record: ${progress.recordTerritories}.`
         : 'Medals grow with all the loot you earn in one run.');
@@ -202,7 +202,9 @@ export function openRetireDialog(ui: Ui, retire: (start: string) => void): void 
   openDialog('Retire as a Legend?', [
     el('p', '', `${guyName(progress.prestiges + 1)} walks into the sunset, and ${kid} picks up a rock.`),
     facts,
-    el('p', '', 'Loot, weapons, upgrades, captains and territories start over. Medals, perks, stats and the Collection stay.'),
+    el('p', '', progress.prestiges > 0
+      ? 'Loot, weapons, upgrades, captains and territories start over. Medals, perks, achievements, stats and the Collection stay.'
+      : 'Loot, weapons, upgrades, captains and territories start over. Medals stay forever, and you can spend them on perks.'),
     el('h3', '', `Where does ${kid} start?`),
     starts,
   ], [

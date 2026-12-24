@@ -1,5 +1,6 @@
 /** The news along the bottom of the page. A click skips to the next headline. */
 import { RULES } from '../data/rules.ts';
+import { doFeat } from '../engine/achievements.ts';
 import { nextHeadline } from '../engine/news.ts';
 import type { Rng } from '../engine/rng.ts';
 import { levelOf } from '../engine/state.ts';
@@ -16,7 +17,10 @@ export function createTicker(ui: Ui): Part {
   const tag = el('span', 'news-tag', 'News');
   const face = el('span', 'news-face');
   const text = el('span', 'news-text');
-  const root = button('news', () => next(), tag, face, text);
+  const root = button('news', () => {
+    ui.game.state.stats.headlinesSkipped += 1;
+    next();
+  }, tag, face, text);
   root.setAttribute('aria-label', 'News. Press for the next headline.');
 
   function next(): void {
@@ -25,6 +29,7 @@ export function createTicker(ui: Ui): Part {
     recent.push(headline.text);
     if (recent.length > RULES.news.noRepeat) recent.shift();
     changeAt = performance.now() + RULES.news.everySeconds * 1000;
+    if (headline.rare) doFeat(state, 'slowNewsDay', ui.game.emit);
     const { captain } = headline;
     setHidden(tag, captain !== undefined);
     setHidden(face, captain === undefined);

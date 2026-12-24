@@ -52,6 +52,14 @@
 | News ticker (100+ headlines) and 60 captain lines | passing |
 | Retirement scene, family wall, one gag per capital wall | passing |
 
+## Phase 4: depth
+| Feature | State |
+|---|---|
+| 60 achievements (10 secret), Morale banner, +1% loot each | passing |
+| Challenges, rebellions | not started |
+
+Simulator with achievements on (average of 5 seeds): active 1.9 to 2.1 h, casual 2.4 to 2.5 h, check-in 4.3 to 4.5 h. First retirement 21 to 33 min. All inside the Phase 4 row of section 21.
+
 ## Decisions
 - **Captains cooperate (change from the plan).** The plan says each captain buys its weapon whenever one costs 25% or
   less of your loot. Played literally, captains keep spending a quarter of the savings on weak old weapons, so nobody can
@@ -105,6 +113,15 @@ Phase 3:
 - The retirement scene takes 6 seconds the first time and 1 second later. Any press skips it. With reduced motion it is
   one still picture.
 
+Phase 4 and the two test players (both new to the game, one on a laptop size, one on a phone size; fun 7/10 each):
+- "Falls in" now counts elephant stampedes. It used to say "8h" for something that took 10 minutes.
+- A shared "best deal" tag in the shop, because players could not see why captains skip or pick a weapon. Making captains refuse bad deals was tried and taken out: it broke "time away matches playing with the page open".
+- The first supply drop stays 40 s and the first capital waits 45 s before the army takes it alone, so nobody misses either.
+- Messages wait for each other instead of pushing a joke off the screen. A pile of achievements is one message.
+- Stuck for over 7 minutes and retiring gives at least 1.5x: the corner says so.
+- The medal counter shows what you can still spend. The card has the total.
+- Sideways phones get the battlefield on the left and the shop on the right.
+
 ## How it is checked in a browser
 Set `CHROME_PATH`, run `npm run build`, then:
 - `node scripts/check.mjs` uses the built game: keyboard, touch, holding, sieges, drops, saves, codes, erase, two tabs,
@@ -121,4 +138,4 @@ Set `CHROME_PATH`, run `npm run build`, then:
 - Sounds were checked for errors but nobody has listened to them yet.
 
 ## Next step
-Fix what the test players report, then Phase 4 (achievements first) if wanted.
+The 6 challenges, then rebellions (section 18), if wanted. Phase 5 is space.

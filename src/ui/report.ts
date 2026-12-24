@@ -23,6 +23,10 @@ export function openReport(ui: Ui, report: AwayReport): void {
     add(`Recruited: ${bought.map(({ count, weapon }) => `${count} ${count === 1 ? weapon.name : weapon.plural}`).join(', ')}.`);
   }
   if (report.upgrades.length > 0) add(`Upgrades bought: ${report.upgrades.length}.`);
+  if (report.achievements.length > 0) {
+    const names = levelOf(state).achievements.filter((a) => report.achievements.includes(a.id)).map((a) => a.name);
+    add(`Achievements: ${names.join(', ')}.`);
+  }
   openDialog('War Report', [facts, ...reportLines(state, report).map((line) => el('p', 'quote', line))], [
     { label: 'Back to work', main: true },
   ], { surprise: true });

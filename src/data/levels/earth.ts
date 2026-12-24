@@ -1,5 +1,6 @@
 import type { LevelDef } from '../types.ts';
 import { EARTH_PERKS } from '../perks.ts';
+import { EARTH_ACHIEVEMENTS } from './earth-achievements.ts';
 import { EARTH_CAPTAIN_LINES, EARTH_NEWS } from './earth-news.ts';
 
 /** Sections 5 to 8 of GAME_PLAN.md. The numbers were tuned with simulated players. */
@@ -436,6 +437,7 @@ export const EARTH: LevelDef = {
   ],
 
   perks: EARTH_PERKS,
+  achievements: EARTH_ACHIEVEMENTS,
   news: EARTH_NEWS,
   captainLines: EARTH_CAPTAIN_LINES,
 };

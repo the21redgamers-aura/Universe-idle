@@ -139,3 +139,29 @@ export function projectileArt(weapon: number): Doodle {
   return weapon === 16 ? weaponArt(16, 'item') : ballArt();
 }
 
+
+export type Cheer = 'stand' | 'cheer' | 'jump';
+const CHEERS: Record<Cheer, Pose> = {
+  stand: { front: [16, -42], back: [-16, -42], feet: [-9, 9], face: 'calm' },
+  cheer: { front: [22, -112], back: [-22, -110], feet: [-12, 12], face: 'happy' },
+  jump: { front: [26, -104], back: [-14, -118], feet: [-22, 20], lean: 4, face: 'happy' },
+};
+const cheerers = new Map<Cheer, Doodle>();
+/** Someone on the Morale banner. */
+export function cheererArt(mood: Cheer): Doodle {
+  let art = cheerers.get(mood);
+  if (!art) {
+    art = doodle((p) => stickman(p, CHEERS[mood]), mood === 'stand' ? 'gray' : 'blue');
+    cheerers.set(mood, art);
+  }
+  return art;
+}
+
+const goldStar = once(() => doodle((p) => {
+  p.shape([0, -34, 9, -12, 33, -10, 14, 6, 21, 30, 0, 16, -21, 30, -14, 6, -33, -10, -9, -12], { fill: 'yellow' });
+}));
+const emptyStar = once(() => doodle((p) => {
+  p.shape([0, -34, 9, -12, 33, -10, 14, 6, 21, 30, 0, 16, -21, 30, -14, 6, -33, -10, -9, -12], { ink: 'faint' });
+}));
+/** The star next to an achievement. */
+export const stampArt = (done: boolean): Doodle => (done ? goldStar() : emptyStar());

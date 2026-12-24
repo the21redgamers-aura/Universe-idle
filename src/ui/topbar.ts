@@ -7,7 +7,7 @@ import { toSvg } from './art/pen.ts';
 import { withCard } from './cards.ts';
 import { button, el, setHidden, setHtml, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
-import { number } from './words.ts';
+import { count, number } from './words.ts';
 
 export function createTopbar(ui: Ui): Part {
   const loot = el('span', 'big-number');
@@ -50,10 +50,10 @@ export function createTopbar(ui: Ui): Part {
     const { state } = ui.game;
     const { progress } = state;
     return {
-      title: `${number(state, progress.medalsEarned)} medals`,
+      title: `${count(state, medalsToSpend(state), 'medal')} to spend`,
       lines: [
-        `Every medal you ever earned makes everything 10% stronger. Right now that is <b>${number(state, medalMult(state))}x</b>.`.replace('10%', `${Math.round((medalMult(state, 1) - 1) * 100)}%`),
-        `You still have <b>${number(state, medalsToSpend(state))}</b> to spend on perks. Spending them never takes the bonus away.`,
+        `You earned <b>${number(state, progress.medalsEarned)}</b> so far. Every medal ever earned makes everything 10% stronger. Right now that is <b>${number(state, medalMult(state))}x</b>.`.replace('10%', `${Math.round((medalMult(state, 1) - 1) * 100)}%`),
+        'Spend them on perks under Legends. Spending never takes the bonus away.',
       ],
     };
   });
@@ -70,7 +70,7 @@ export function createTopbar(ui: Ui): Part {
       setText(mightNumber, number(state, might(state)));
       setText(rate, `+${number(state, lootPerSec(state))} loot/s`);
       setHidden(medals, progress.prestiges === 0);
-      setHtml(medals, `${toSvg(icon('medal'))}<span>${number(state, progress.medalsEarned)}</span>`);
+      setHtml(medals, `${toSvg(icon('medal'))}<span>${number(state, medalsToSpend(state))}</span>`);
       setHidden(mute, !unlocked.shop);
       setHtml(mute, toSvg(icon(settings.sound ? 'soundOn' : 'soundOff')));
       mute.setAttribute('aria-label', settings.sound ? 'Turn sound off' : 'Turn sound on');

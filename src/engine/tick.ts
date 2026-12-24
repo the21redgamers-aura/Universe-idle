@@ -1,5 +1,6 @@
 import { RULES } from '../data/rules.ts';
 import { autoBuy, claimDrop, dealDamage, dropWait, gainLoot, spawnDrop, startSiege } from './actions.ts';
+import { checkAchievements, doFeat } from './achievements.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import { armySiegeShare, atCapital, canPrestige, conquestMult, currentTarget, levelIsDone, might, offers, special } from './formulas.ts';
 import { pow } from './num.ts';
@@ -41,6 +42,8 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
   autoBuy(state, emit);
   if (!options.offline) tickDrops(state, dt, rng, emit);
   checkUnlocks(state, emit);
+  // Once a second is plenty.
+  if (Math.floor(run.time) !== Math.floor(run.time - dt)) checkAchievements(state, emit);
 }
 
 function fight(state: GameState, dt: number, income: number, offline: boolean, emit: EventSink): void {
@@ -79,6 +82,7 @@ function loseSiege(state: GameState, emit: EventSink): void {
   run.bestTry = Math.max(run.bestTry, share);
   run.siege = null;
   stats.siegesLost += 1;
+  if (share >= RULES.achievements.feats.soCloseShare) doFeat(state, 'soClose', emit);
   emit({ type: 'siegeLost', share });
 }
 

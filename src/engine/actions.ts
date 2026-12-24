@@ -1,4 +1,5 @@
 /** Everything a player (or a captain) can do. Each action returns false or 0 if it was not possible. */
+import { doFeat } from './achievements.ts';
 import { RULES } from '../data/rules.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import {
@@ -31,6 +32,10 @@ export function dealDamage(state: GameState, amount: number, emit: EventSink = i
       if (run.siege.damage < run.wall) return;
       left = run.siege.damage - run.wall;
       state.stats.siegesWon += 1;
+      const { feats } = RULES.achievements;
+      if (run.siege.bonks === 0) doFeat(state, 'noHands', emit);
+      if (run.siege.left < feats.wireSeconds) doFeat(state, 'downToTheWire', emit);
+      if (run.siege.left > feats.overkillSeconds) doFeat(state, 'overkill', emit);
       capture(state, 'siege', emit);
     } else {
       run.territoryDamage += left;
@@ -92,6 +97,7 @@ export function nuke(state: GameState, emit: EventSink = ignoreEvents): boolean 
   if (!nukeReady(state)) return false;
   state.run.nukeCooldown = special(state, 'bigRedButton')!.cooldownSeconds;
   capture(state, 'nuke', emit);
+  doFeat(state, 'redHanded', emit);
   return true;
 }
 
@@ -200,7 +206,7 @@ export function spawnDrop(state: GameState, rng: Rng, emit: EventSink = ignoreEv
     state.progress.firstDropDone = true;
   }
   state.run.dropIn = 0;
-  state.run.drop = { prize, goose, clicks: 0, left: dropStay(state), age: 0 };
+  state.run.drop = { prize, goose, clicks: 0, left: first ? RULES.drops.firstStaySeconds : dropStay(state), age: 0 };
   emit({ type: 'dropAppeared', goose });
 }
 
