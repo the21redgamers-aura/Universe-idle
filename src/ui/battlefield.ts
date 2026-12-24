@@ -33,6 +33,10 @@ const INVADERS = 'invaders';
 const REBELS = 'rebels';
 /** Pixels at the top that the name and health of the target need. */
 const TEXT_ROOM = 70;
+/** The line about rock, paper, scissors under it. */
+const HAND_ROOM = 28;
+/** How big whoever looks over a wall is next to it. */
+const RULER_SIZE = 0.72;
 /** Paper from Earth: War Elephants stampede there. */
 const ELEPHANT = 8;
 
@@ -342,10 +346,21 @@ export class Battlefield {
     return Math.min(clamp(this.unit * 1.05, this.height * 0.22, this.height * 0.34), this.width * 0.17);
   }
 
+  /** Who looks over the wall, and how high their feet are. Some walls are lower than others. */
+  private ruler(territory: Territory): { art: Doodle; feet: number } {
+    const boss = territory.position === conquestOrder(this.state).length - 1;
+    return {
+      art: boss ? lookOf(this.state.levelId).boss() : this.enemyArt(territory),
+      feet: Math.min(WALL_HEIGHT, -wallArt(territory.id).box[1]) - 12,
+    };
+  }
+
   private wallPlace(): { x: number; left: number; scale: number } {
     // Room for the ruler on top and for the target text above that.
-    const room = this.height * GROUND - TEXT_ROOM;
-    const scale = Math.max(0.35, Math.min(room / (WALL_HEIGHT + 52), (this.width * 0.36) / WALL_WIDTH));
+    const room = this.height * GROUND - TEXT_ROOM - (levelOf(this.state).hands ? HAND_ROOM : 0);
+    const ruler = this.squad && this.ruler(this.squad.territory);
+    const tall = ruler ? ruler.feet - ruler.art.box[1] * RULER_SIZE : 0;
+    const scale = Math.max(0.35, Math.min(room / Math.max(WALL_HEIGHT + 52, tall), (this.width * 0.36) / WALL_WIDTH));
     const x = this.width * 0.78;
     return { x, left: x - (WALL_WIDTH / 2) * scale, scale };
   }
@@ -791,9 +806,9 @@ export class Battlefield {
     const wallY = groundY + (1 - rise) * WALL_HEIGHT * scale;
 
     // The ruler peeks over the top. For the last one that is Emperor Gregory himself.
-    const boss = territory.position === conquestOrder(this.state).length - 1;
+    const ruler = this.ruler(territory);
     const peek = this.motion.still ? 0 : Math.sin(this.now / 700) * 5;
-    this.sprites.draw(ctx, boss ? lookOf(this.state.levelId).boss() : this.enemyArt(territory), x + jolt, wallY - (WALL_HEIGHT - 12) * scale + peek * scale, scale * 0.72, frame, { flip: true });
+    this.sprites.draw(ctx, ruler.art, x + jolt, wallY - ruler.feet * scale + peek * scale, scale * RULER_SIZE, frame, { flip: true });
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, this.width, groundY + 2);

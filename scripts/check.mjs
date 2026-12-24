@@ -829,6 +829,16 @@ const CHECKS = {
     await tab(page, 'Army');
     is((await page.locator('.page svg.doodle image').count()) === 0, 'the models stayed');
   }],
+  'a bonus next to three big buttons does not push the tools onto the shop': [WIDE, () => {
+    const s = moment({ level: 'solar', weapons: [120, 100, 90, 80, 70, 60, 50, 40, 30, 20], conquered: 9, captains: 6 });
+    s.run.frenzy = 30;
+    s.run.fever = 30;
+    return s;
+  }, async (page) => {
+    const [field, ...tools] = await page.evaluate(() => [document.querySelector('.field'), ...document.querySelectorAll('.tool')].map((e) => e.getBoundingClientRect().right));
+    is(await page.getByText('War Frenzy').first().isVisible(), 'no bonus on the page');
+    is(tools.length > 0 && tools.every((right) => right <= field + 1), `the tools end at ${tools}, the fight at ${field}`);
+  }],
   'text and button sizes on a phone': [PHONE, LATE, async (page) => {
     for (const name of ['Army', 'Map', 'Legends', 'More']) {
       await tab(page, name);
