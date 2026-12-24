@@ -25,5 +25,5 @@ export function openReport(ui: Ui, report: AwayReport): void {
   if (report.upgrades.length > 0) add(`Upgrades bought: ${report.upgrades.length}.`);
   openDialog('War Report', [facts, ...reportLines(state, report).map((line) => el('p', 'quote', line))], [
     { label: 'Back to work', main: true },
-  ]);
+  ], { surprise: true });
 }

@@ -2,8 +2,8 @@
 import { RULES } from '../data/rules.ts';
 import { buyPerk, canBuyPerk } from '../engine/actions.ts';
 import { canPrestige, isGoodTimeToRetire, medalMult, medalsFor, medalsToSpend } from '../engine/formulas.ts';
-import { formatTime, guyName } from '../engine/num.ts';
-import { levelOf } from '../engine/state.ts';
+import { formatPercent, formatTime, guyName } from '../engine/num.ts';
+import { levelOf, type GameState } from '../engine/state.ts';
 import { hasIcon, icon } from './art/icons.ts';
 import { toSvg } from './art/pen.ts';
 import { withCard } from './cards.ts';
@@ -11,6 +11,11 @@ import { openDialog } from './dialog.ts';
 import { button, el, setClass, setHidden, setOff, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
 import { number } from './words.ts';
+
+/** "2.3x", or "4%" when the step is too small to see as a multiplier. */
+function stronger(state: GameState, ratio: number): string {
+  return ratio < 1.1 ? formatPercent(ratio - 1) : `${number(state, ratio)}x`;
+}
 
 export function createLegends(ui: Ui): Part {
   const retireText = el('div', 'retire-text');
@@ -57,7 +62,7 @@ export function createLegends(ui: Ui): Part {
         lines: [
           perk.text,
           has ? 'Yours forever.' : replaced ? 'You own something better already.'
-            : `Costs <b>${number(now, perk.cost)}</b> medals.${missing > 0 ? ` You need ${number(now, missing)} more.` : ' It helps right away, in this run too.'}`,
+            : `Costs <b>${number(now, perk.cost)}</b> medals.${missing > 0 ? ` You need ${number(now, missing)} more.` : ` ${perk.effect.startTerritories && now.run.conquered >= perk.effect.startTerritories ? 'It helps from the next run on.' : 'It helps right away, in this run too.'}`}`,
         ],
         action: has || replaced ? undefined : { label: 'Pin it up', ready: canBuyPerk(now, perk.id), run: buy },
       };
@@ -70,7 +75,7 @@ export function createLegends(ui: Ui): Part {
   const root = el('section', 'panel legends', el('div', 'retire-box', retire, star, retireText, retireHint), perksBox);
   root.setAttribute('aria-label', 'Legends');
 
-  /** String from pin to pin. It turns around at the end of each row, so it never crosses the text. */
+  /** String from pin to pin. Between rows it runs around the outside and along the gap, so it never crosses the text. */
   const drawStrings = (): void => {
     const box = board.getBoundingClientRect();
     if (box.width === 0) return;
@@ -85,7 +90,9 @@ export function createLegends(ui: Ui): Part {
     strings.innerHTML = `<path d="${points.map(([x, y], i) => {
       if (i === 0) return `M${x} ${y}`;
       const [px, py] = points[i - 1];
-      return py === y ? `Q${(px + x) / 2} ${y + 22} ${x} ${y}` : `L${x} ${y}`;
+      if (py === y) return `Q${(px + x) / 2} ${y + 22} ${x} ${y}`;
+      const side = px + (px > board.clientWidth / 2 ? 1 : -1) * pins[0].element.offsetWidth * 0.72;
+      return `C${side} ${py + 10} ${side} ${y - 24} ${px} ${y - 14}L${x} ${y}`;
     }).join('')}"/>`;
   };
   new ResizeObserver(drawStrings).observe(board);
@@ -101,7 +108,7 @@ export function createLegends(ui: Ui): Part {
       setClass(retire, 'ready', ready);
       setHidden(star, !isGoodTimeToRetire(state));
       setText(retireText, ready
-        ? `Retire now for ${number(state, medals)} medals. Everything gets ${number(state, medalMult(state, progress.medalsEarned + medals) / medalMult(state))}x stronger, for good.`
+        ? `Retire now for ${number(state, medals)} medals. Everything gets ${stronger(state, medalMult(state, progress.medalsEarned + medals) / medalMult(state))} stronger, for good.`
         : `You would get ${number(state, medals)} medals. ${guyName(progress.prestiges + 1)} can retire at ${RULES.prestige.minMedals}.`);
       setText(retireHint, progress.prestiges > 0
         ? `This run: ${run.conquered} taken. Family record: ${progress.recordTerritories}.`

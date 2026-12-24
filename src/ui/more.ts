@@ -4,22 +4,26 @@ import { formatPercent, formatTime } from '../engine/num.ts';
 import type { SaveInfo } from '../engine/save.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { toSvg } from './art/pen.ts';
+import { lessonContext, replayTutorial } from './coach.ts';
 import { closeDialog, openDialog } from './dialog.ts';
 import { button, el, setHidden, setHtml, setText } from './dom.ts';
+import { knownLessons } from './lessons.ts';
 import { offerArt } from './shop.ts';
 import type { Part, Ui } from './ui.ts';
 import { number, offerEffect, offerName, parseOffer } from './words.ts';
 
-type Page = 'collection' | 'stats' | 'settings';
+type Page = 'help' | 'collection' | 'stats' | 'settings';
 const PAGES: { id: Page; label: string }[] = [
+  { id: 'help', label: 'How to play' },
   { id: 'collection', label: 'Collection' },
   { id: 'stats', label: 'Stats' },
   { id: 'settings', label: 'Settings' },
 ];
 
 export function createMore(ui: Ui, applySettings: () => void): Part {
-  let page: Page = 'settings';
+  let page: Page = 'help';
   const pages: Record<Page, Part> = {
+    help: createHelp(ui),
     collection: createCollection(ui),
     stats: createStats(ui),
     settings: createSettings(ui, applySettings),
@@ -38,13 +42,31 @@ export function createMore(ui: Ui, applySettings: () => void): Part {
     update() {
       const { progress } = ui.game.state;
       // The Collection stays hidden until there is something in it.
-      if (page === 'collection' && progress.collection.length === 0) page = 'settings';
+      if (page === 'collection' && progress.collection.length === 0) page = 'help';
       for (const { id, element } of tabs) {
         element.setAttribute('aria-pressed', String(id === page));
         setHidden(element, id === 'collection' && progress.collection.length === 0);
         setHidden(pages[id].root, id !== page);
       }
       pages[page].update();
+    },
+  };
+}
+
+// ---------------------------------------------------------------- How to play
+
+function createHelp(ui: Ui): Part {
+  const list = el('dl', 'help');
+  return {
+    root: el('div', '', el('p', '', 'Everything you have met so far. New things show up here when you find them.'), list,
+      button('big', () => {
+        replayTutorial(ui);
+        ui.openTab('army');
+      }, 'Show me the tutorial again')),
+    update() {
+      const { state } = ui.game;
+      const context = lessonContext(ui);
+      setHtml(list, knownLessons(state).map((l) => `<div><dt>${l.title}</dt><dd>${l.more(state, context)}</dd></div>`).join(''));
     },
   };
 }
@@ -125,12 +147,14 @@ function createStats(ui: Ui): Part {
 
 // ---------------------------------------------------------------- settings
 
-type Toggle = 'sound' | 'reducedMotion' | 'screenShake' | 'bonkWords' | 'autoSiege';
+type Toggle = 'sound' | 'reducedMotion' | 'screenShake' | 'bonkWords' | 'dark' | 'tutorial' | 'autoSiege';
 const TOGGLES: { key: Toggle; label: string; about: string; when?: (state: GameState) => boolean }[] = [
   { key: 'sound', label: 'Sound', about: '' },
+  { key: 'dark', label: 'Dark mode', about: 'Chalk on a blackboard. Same doodles.' },
   { key: 'reducedMotion', label: 'Reduced motion', about: 'Stops the wobbling and most of the hopping.' },
   { key: 'screenShake', label: 'Screen shake', about: 'A tiny nudge when you bonk.' },
   { key: 'bonkWords', label: 'Bonk words', about: 'BONK, THWACK and BOP.' },
+  { key: 'tutorial', label: 'Tutorial', about: 'A note and an arrow whenever something new shows up.' },
   {
     key: 'autoSiege', label: 'Auto-siege', about: 'Starts a siege by itself when your army can win it alone.',
     when: (state) => Boolean(state.progress.unlocked.siege),
@@ -165,6 +189,7 @@ function createSettings(ui: Ui, applySettings: () => void): Part {
   const numberRow = el('div', 'setting', el('b', '', 'Big numbers'), el('div', 'modes', ...styles.map((s) => s.element)));
 
   const savedAt = el('p');
+  const keys = el('p', 'about');
   const root = el('div', 'settings',
     toggles[0].row, volumeRow, numberRow, ...toggles.slice(1).map((t) => t.row),
     el('h2', '', 'Your save'), savedAt,
@@ -173,7 +198,7 @@ function createSettings(ui: Ui, applySettings: () => void): Part {
       button('big', () => openRestoreDialog(ui), 'Restore from a code'),
       button('big', () => openSavesDialog(ui), 'See saves'),
       button('big danger', () => openEraseDialog(ui), 'Erase everything')),
-    el('p', 'about', 'Keys: Space bonks, C catches supply drops, letters hit the glowing spot in a siege.'));
+    keys);
 
   return {
     root,
@@ -188,6 +213,8 @@ function createSettings(ui: Ui, applySettings: () => void): Part {
       }
       if (document.activeElement !== volume) volume.value = String(Math.round(settings.volume * 100));
       for (const { style, element } of styles) element.setAttribute('aria-pressed', String(settings.numberStyle === style));
+      const { unlocked } = state.progress;
+      setText(keys, `Keys: Space bonks${unlocked.drops ? ', C catches supply drops' : ''}${unlocked.siege ? ', and in a siege the letter on the glowing spot hits it' : ''}.`);
       const ago = Math.max(0, (Date.now() - state.savedAt) / 1000);
       setText(savedAt, ui.game.notices.has('blocked') || ui.game.notices.has('full')
         ? 'This browser is not letting the game save. Copy a backup code before you go.'
@@ -230,20 +257,37 @@ export function openBackupDialog(ui: Ui): void {
 
 /** Says what is in a save before it replaces the current one. */
 function askToRestore(ui: Ui, state: GameState): void {
-  const taken = (s: GameState): string => `${s.progress.prestiges} retired, ${s.run.conquered} territories, ${number(s, s.progress.medalsEarned)} medals, saved ${new Date(s.savedAt).toLocaleString()}`;
+  const taken = (s: GameState): string => `${s.progress.prestiges} retired, ${s.run.conquered} territories, ${number(s, s.progress.medalsEarned)} medals, saved ${new Date(s === ui.game.state ? Date.now() : s.savedAt).toLocaleString()}`;
   const current = ui.game.state;
-  current.savedAt = Date.now();
   openDialog('Swap your game for this one?', [
     el('p', '', `This save: ${taken(state)}.`),
     el('p', '', `Your game now: ${taken(current)}.`),
     el('p', '', 'Your game now is kept as a backup. You can find it under "See saves".'),
   ], [
-    { label: 'Restore it', main: true, run: () => ui.game.restore(state) },
+    {
+      label: 'Restore it', main: true,
+      run: () => {
+        if (ui.game.restore(state)) return true;
+        askWithoutBackup(ui, state);
+        return false;
+      },
+    },
     { label: 'Keep my game' },
   ]);
 }
 
-function openRestoreDialog(ui: Ui): void {
+/** The browser is full, so the current game can not be kept. Never drop it without asking. */
+function askWithoutBackup(ui: Ui, state: GameState): void {
+  openDialog('There is no room for a backup', [
+    el('p', '', 'This browser has no space left to keep your game now, so nothing was changed. Copy its backup code first, then restore the other one.'),
+  ], [
+    { label: 'Copy my game first', main: true, run: () => { openBackupDialog(ui); return false; } },
+    { label: 'Restore without a backup', run: () => void ui.game.restore(state, true) },
+    { label: 'Keep my game' },
+  ]);
+}
+
+export function openRestoreDialog(ui: Ui): void {
   const box = el('textarea', 'code');
   box.rows = 5;
   box.setAttribute('aria-label', 'Paste a backup code');
@@ -307,7 +351,10 @@ function openEraseDialog(ui: Ui): void {
       setText(problem, 'Type the word ERASE to go on.');
       return false;
     }
-    ui.game.erase();
+    if (!ui.game.erase()) {
+      setText(problem, 'Nothing was erased: this browser has no space left for the backup. Copy a backup code and free some space first.');
+      return false;
+    }
     ui.refresh();
     return true;
   };

@@ -282,7 +282,7 @@ export const EARTH: LevelDef = {
       ],
       special: {
         kind: 'pickupCrew', name: 'Pickup Crew', afterSeconds: 8,
-        text: 'Supply drops you do not click are collected for you after 8 seconds.',
+        text: 'Supply drops you miss are collected for you after 8 seconds.',
       },
     },
     {

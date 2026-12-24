@@ -64,9 +64,13 @@ const step = () => page.evaluate(() => {
 let lastNote = '';
 let lastTaken = 0;
 let reached = false;
+let noteSince = 0;
 while (Date.now() - started < 170_000 && !reached) {
   const look = await step();
-  if (look.note && look.note !== lastNote) await seen(`note "${(lastNote = look.note)}"`);
+  if (look.note && look.note !== lastNote) {
+    noteSince = Date.now();
+    await seen(`note "${(lastNote = look.note)}"`);
+  } else if (look.note && Date.now() - noteSince > 1500) await page.evaluate(() => document.querySelector('.note-close').click());
   if (look.taken > lastTaken) log.push(`${minutes()} min: ${(lastTaken = look.taken)} taken`);
   if (look.dialog) throw new Error(`unexpected dialog: ${look.dialog}`);
   reached = look.retire;

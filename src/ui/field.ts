@@ -5,49 +5,23 @@ import {
   armySiegeShare, atCapital, currentTarget, nukeReady, secondsToCapture, special,
 } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
-import { levelOf, UNLOCKS, type GameState, type UnlockId } from '../engine/state.ts';
 import { icon } from './art/icons.ts';
 import { toSvg } from './art/pen.ts';
 import type { Battlefield } from './battlefield.ts';
 import { withCard } from './cards.ts';
+import type { Coach } from './coach.ts';
 import { Bar, button, el, setClass, setHidden, setHtml, setOff, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
 import { number, siegeEstimate } from './words.ts';
 
-/** Notes that are only information go away by themselves after this long on screen. */
-const READING_SECONDS = 22;
 const MESSAGE_MS = 5200;
-
-interface Note {
-  text: (state: GameState, keyboard: boolean) => string;
-  /** True once the player used the new thing. */
-  used: (state: GameState, ui: Ui) => boolean;
-  /** Stays until it is used or closed. */
-  stays?: boolean;
-}
-
-const owned = (state: GameState): number => state.run.owned.reduce((sum, count) => sum + count, 0);
-
-/** Taking the whole world gets a proper dialog instead of a note, see main.ts. */
-const NOTES: Record<Exclude<UnlockId, 'world'>, Note> = {
-  loot: { text: () => 'That is loot. Ten of them buys you a friend.', used: (s) => Boolean(s.progress.unlocked.shop) },
-  shop: { text: () => 'Recruit a rock person: they fight and earn loot for you.', used: (s) => owned(s) > 1, stays: true },
-  rates: { text: () => 'Your army now earns loot by itself, but bonking anywhere here still helps.', used: () => false },
-  upgrades: { text: () => 'Upgrades sit above your weapons, and the yellow ones are the ones you can afford.', used: (s) => s.progress.collection.length > 0, stays: true },
-  map: { text: () => 'You took a whole country, so here is a map of all the other ones.', used: (_, ui) => ui.currentTab() === 'map' },
-  captains: { text: (s) => `Own ${levelOf(s).numbers.captainAt} of a weapon and you can hire its captain, who does the shopping for you.`, used: (s) => s.run.captains.some(Boolean), stays: true },
-  siege: { text: (_, keyboard) => `Capitals have a wall: press Siege!, then hit the glowing spot for ${RULES.bonk.weakSpotMult}x damage${keyboard ? ' (or press its letter)' : ''}.`, used: (s) => s.progress.firstCapitalDone, stays: true },
-  drops: { text: (_, keyboard) => `A supply drop! Catch it before it floats away${keyboard ? ', or press C' : ''}.`, used: (s) => !s.run.drop, stays: true },
-  legends: { text: () => 'Guy can now retire as a Legend, and his kid starts over much stronger.', used: (s, ui) => s.progress.prestiges > 0 || ui.currentTab() === 'legends', stays: true },
-  perks: { text: () => 'Spend your medals on perks: they stay in the family forever.', used: (s) => s.progress.perks.length > 0, stays: true },
-};
 
 export interface Field extends Part {
   say(text: string, kind?: 'good' | 'bad'): void;
   clearMessages(): void;
 }
 
-export function createField(ui: Ui, battlefield: Battlefield, startBonk: () => void): Field {
+export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, startBonk: () => void): Field {
   // ---- target, top right
   const name = el('div', 'target-name');
   const bar = new Bar('red');
@@ -76,16 +50,9 @@ export function createField(ui: Ui, battlefield: Battlefield, startBonk: () => v
   const target = el('div', 'target', name, bar.root, status, redButton);
 
   // ---- notes and messages, top left
-  const noteText = el('span');
-  const noteClose = button('note-close', () => {
-    if (shownNote) ui.game.state.progress.notesDone[shownNote] = true;
-    ui.refresh();
-  }, 'Got it');
-  const note = el('div', 'note', el('span', 'tape'), noteText, noteClose);
-  note.setAttribute('role', 'status');
   const messages = el('div', 'messages');
   messages.setAttribute('role', 'log');
-  const corner = el('div', 'corner', siegeButton, estimate, note, messages);
+  const corner = el('div', 'corner', siegeButton, estimate, coach.note, messages);
   const buffs = el('div', 'buffs');
 
   // ---- the one button on the first page
@@ -94,33 +61,6 @@ export function createField(ui: Ui, battlefield: Battlefield, startBonk: () => v
 
   const root = el('section', 'field', battlefield.canvas, target, corner, buffs, bonkButton);
   root.setAttribute('aria-label', 'Battlefield');
-
-  let shownNote: keyof typeof NOTES | null = null;
-  let shownFor = 0;
-  let lastUpdate = performance.now();
-
-  function updateNotes(): void {
-    const { state } = ui.game;
-    const { unlocked, notesDone } = state.progress;
-    const now = performance.now();
-    const passed = Math.min(1, (now - lastUpdate) / 1000);
-    lastUpdate = now;
-    let next: keyof typeof NOTES | null = null;
-    for (const id of UNLOCKS) {
-      if (id === 'world' || !unlocked[id] || notesDone[id]) continue;
-      if (NOTES[id].used(state, ui)) notesDone[id] = true;
-      else next = id; // the newest one wins
-    }
-    if (next !== shownNote) {
-      shownNote = next;
-      shownFor = 0;
-    } else if (next) {
-      shownFor += passed;
-      if (!NOTES[next].stays && shownFor > READING_SECONDS) notesDone[next] = true;
-    }
-    setHidden(note, next === null);
-    if (next) setText(noteText, NOTES[next].text(state, matchMedia('(hover: hover)').matches));
-  }
 
   return {
     root,
@@ -154,8 +94,8 @@ export function createField(ui: Ui, battlefield: Battlefield, startBonk: () => v
         }
         const waiting = capital && !run.siege;
         setHidden(siegeButton, !waiting);
-        // The first capital has a note that explains sieges. One text at a time.
-        setHidden(estimate, !waiting || shownNote === 'siege');
+        // The first capital has a lesson that explains sieges. One text at a time.
+        setHidden(estimate, !waiting || coach.current() === 'siege');
         if (waiting) {
           setText(estimate, siegeEstimate(state));
           setClass(siegeButton, 'ready', armySiegeShare(state) >= 0.6);
@@ -173,7 +113,6 @@ export function createField(ui: Ui, battlefield: Battlefield, startBonk: () => v
         setHtml(redButton, `${toSvg(icon('nuke'))}<span>${run.nukeCooldown > 0 ? formatTime(run.nukeCooldown) : 'Press me'}</span>`);
         redButton.setAttribute('aria-label', red.name);
       }
-      updateNotes();
     },
   };
 }

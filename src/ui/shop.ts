@@ -40,6 +40,10 @@ export function offerArt(ui: Ui, offer: Offer | { kind: Offer['kind']; index: nu
   }
 }
 
+/** Rest after the last press before new rows may appear above the weapons, and longer while the mouse is on them. */
+const PRESS_REST_MS = 1500;
+const HOVER_REST_MS = 7000;
+
 export function createShop(ui: Ui): Part {
   let mode: BuyMode = 1;
   const modeButtons = MODES.map(({ mode: value, label, late }) => ({
@@ -77,6 +81,8 @@ export function createShop(ui: Ui): Part {
   const list = el('div', 'weapons');
   const mystery = el('div', 'mysteries');
   const cards: (WeaponCard | undefined)[] = [];
+  let lastPress = -HOVER_REST_MS;
+  for (const type of ['pointerdown', 'pointerup']) list.addEventListener(type, () => (lastPress = performance.now()));
   const shadows = Array.from({ length: SILHOUETTES }, () => new Silhouette(ui));
   mystery.append(...shadows.map((s) => s.root));
 
@@ -91,7 +97,13 @@ export function createShop(ui: Ui): Part {
       const { weapons } = levelOf(state);
       const later = progress.prestiges > 0;
       if (!later && (mode === 100 || mode === 'max')) mode = 1;
-      setHidden(modes, !progress.unlocked.rates);
+      // These rows sit above the weapons. They never push a Recruit button away while someone is using it.
+      const idle = performance.now() - lastPress;
+      const settled = idle > (list.matches(':hover') ? HOVER_REST_MS : PRESS_REST_MS);
+      const appear = (element: HTMLElement, wanted: boolean): void => {
+        if (!wanted || settled) setHidden(element, !wanted);
+      };
+      appear(modes, Boolean(progress.unlocked.rates));
       for (const { value, late, element } of modeButtons) {
         setHidden(element, late && !later);
         element.setAttribute('aria-pressed', String(mode === value));
@@ -100,11 +112,11 @@ export function createShop(ui: Ui): Part {
       const quartermaster = perkTotals(state).quartermaster;
       setHidden(captainsSwitch, !hired);
       setHidden(quartermasterSwitch, !quartermaster);
-      setHidden(switches, !hired && !quartermaster);
+      appear(switches, hired || quartermaster);
       setSwitch(captainsSwitch, 'Captains', settings.captainsOn);
       setSwitch(quartermasterSwitch, 'Quartermaster', settings.quartermasterOn);
 
-      offerRow.update();
+      offerRow.update(settled);
       const total = might(state);
       let shown = 0;
       for (let i = 0; i < weapons.length; i++) {
@@ -169,6 +181,7 @@ class WeaponCard {
       lines: [
         weapon.captainNote ? `(${weapon.captainNote})` : '',
         `Makes ${weapon.plural} ${formatPercent(levelOf(ui.game.state).numbers.captainMult - 1)} stronger and buys them for you, even while you are away.`,
+        ui.game.state.settings.captainsOn ? '' : 'All captains are on a break right now. The Captains button wakes them up.',
         `Click to turn the shopping ${ui.game.state.run.captainOn[i] ? 'off' : 'on'}. The strength stays either way.`,
       ],
     }), false);
@@ -184,6 +197,7 @@ class WeaponCard {
     });
 
     this.root = el('div', 'weapon', about, this.captain, this.buy, el('div', 'weapon-bar', this.bar.root, this.barText));
+    if (weapon.special) this.root.dataset.special = weapon.special.kind;
     const content = () => ({
       title: weapon.name,
       lines: weaponLines(ui.game.state, i, buyCount(ui.game.state, i, mode())),
@@ -216,7 +230,7 @@ class WeaponCard {
     const working = run.captainOn[i] && state.settings.captainsOn;
     setClass(this.captain, 'resting', !working);
     this.captain.setAttribute('aria-pressed', String(run.captainOn[i]));
-    setText(this.captainState, run.captainOn[i] ? 'on' : 'off');
+    setText(this.captainState, working ? 'on' : 'off');
     this.captain.setAttribute('aria-label', `${levelOf(state).weapons[i].captain}, shopping ${run.captainOn[i] ? 'on' : 'off'}`);
   }
 }
@@ -268,6 +282,10 @@ class OfferRow {
       if (event.pointerType === 'mouse') this.pointing = true;
     });
     this.row.addEventListener('pointerleave', () => (this.pointing = false));
+    // Tabbing scrolls the row. Go back to the cheapest ones afterwards.
+    this.row.addEventListener('focusout', () => requestAnimationFrame(() => {
+      if (!this.row.contains(document.activeElement)) this.row.scrollTop = 0;
+    }));
     this.row.addEventListener('pointerdown', (event) => {
       if (event.pointerType !== 'mouse') this.restUntil = performance.now() + TOUCH_REST_MS;
     });
@@ -317,11 +335,12 @@ class OfferRow {
     return element;
   }
 
-  update(): void {
+  update(mayAppear: boolean): void {
     const { state } = this.ui.game;
     const current = offers(state);
-    setHidden(this.root, !state.progress.unlocked.upgrades);
-    if (!state.progress.unlocked.upgrades) return;
+    if (!state.progress.unlocked.upgrades) setHidden(this.root, true);
+    else if (mayAppear) setHidden(this.root, false);
+    if (this.root.hidden) return;
     const live = new Map(current.map((offer) => [offer.id, offer]));
     const wanted = current.map((offer) => offer.id);
     if (this.frozen()) {

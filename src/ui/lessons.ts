@@ -1,0 +1,215 @@
+/**
+ * The tutorial: one short lesson for every new thing, shown one at a time and never skipped.
+ * Only text and conditions live here. `coach.ts` puts them on the page, and "How to play" lists the ones you have met.
+ */
+import { RULES } from '../data/rules.ts';
+import type { SpecialKind } from '../data/types.ts';
+import { atCapital, canPrestige, offers, perkTotals } from '../engine/formulas.ts';
+import { formatPercent, formatTime } from '../engine/num.ts';
+import { levelOf, type GameState } from '../engine/state.ts';
+
+export interface LessonContext {
+  /** There is a keyboard and a mouse, so talk about keys. */
+  keyboard: boolean;
+  tab: string;
+}
+
+export interface Lesson {
+  id: string;
+  title: string;
+  /** What the note says, in one or two short sentences. */
+  note: (state: GameState, context: LessonContext) => string;
+  /** The longer version for the How to play page. */
+  more: (state: GameState, context: LessonContext) => string;
+  /** The new thing is there now. */
+  ready: (state: GameState) => boolean;
+  /** The player already did it, so there is nothing left to explain. */
+  used?: (state: GameState, context: LessonContext) => boolean;
+  /** What to point at: the first of these that is on the screen. */
+  point?: string[];
+  /** Can not wait for its turn, because the thing itself will not wait. */
+  urgent?: boolean;
+  /** Stays until it was used or closed. The others leave after a while. */
+  stays?: boolean;
+  /** Only listed on the How to play page. */
+  quiet?: boolean;
+}
+
+const owned = (state: GameState): number => state.run.owned.reduce((sum, count) => sum + count, 0);
+const has = (state: GameState, id: keyof GameState['progress']['unlocked']): boolean => Boolean(state.progress.unlocked[id]);
+const firstCaptain = (state: GameState): number => {
+  const { captainAt } = levelOf(state).numbers;
+  return Math.max(0, state.run.owned.findIndex((count, i) => count >= captainAt && !state.run.captains[i]));
+};
+const share = formatPercent(RULES.autoBuy.maxShareOfLoot);
+
+/** Some weapons do something extra. The words come straight from the level data. */
+function specialLesson(kind: SpecialKind, title: string, point: string[] = []): Lesson {
+  const index = (state: GameState): number => levelOf(state).weapons.findIndex((w) => w.special?.kind === kind);
+  const text = (state: GameState): string => {
+    const { special, plural } = levelOf(state).weapons[index(state)];
+    return `${plural} have a special trick. ${special!.name}: ${special!.text}`;
+  };
+  return {
+    id: kind, title, note: text, more: text, ready: (s) => index(s) >= 0 && s.run.owned[index(s)] > 0,
+    point: [...point, `.weapon[data-special="${kind}"]`, '.tab-army'],
+  };
+}
+
+export const LESSONS: Lesson[] = [
+  {
+    id: 'goal', title: 'The goal', quiet: true,
+    ready: (s) => has(s, 'map'),
+    note: () => '',
+    more: (s) => `Take over all ${levelOf(s).numbers.territoryHealth.length} territories with one guy, one rock and a growing pile of helpers. You will not do it in one go. Guys retire, and their kids start over much stronger.`,
+  },
+  {
+    id: 'bonk', title: 'Bonking', quiet: true,
+    ready: (s) => s.stats.bonks > 0,
+    note: () => '',
+    more: (_, c) => `${c.keyboard ? 'Click anywhere on the battlefield or press Space' : 'Tap anywhere on the battlefield'}. Holding it down bonks ${RULES.bonk.holdPerSecond} times a second. Every bonk earns loot and hurts whoever is in front of Guy.`,
+  },
+  {
+    id: 'loot', title: 'Loot',
+    ready: (s) => has(s, 'loot'), used: (s) => has(s, 'shop'), point: ['.top-loot'], stays: true,
+    note: () => `That is your loot. Keep bonking: ${RULES.shopUnlocksAtLoot} of them buys you a friend.`,
+    more: () => 'Loot pays for everything. You get it by bonking, and from your army, even while you are away.',
+  },
+  {
+    id: 'shop', title: 'Recruiting',
+    ready: (s) => has(s, 'shop'), used: (s) => owned(s) > 1, point: ['#buy-0', '.tab-army'], stays: true,
+    note: (_, c) => `Your first helper! ${c.keyboard ? 'Click' : 'Tap'} Recruit, and a rock person joins the fight.`,
+    more: () => 'A yellow button means you can afford it. Each recruit costs a bit more than the last one. Hold the button down to keep buying.',
+  },
+  {
+    id: 'upgrades', title: 'Upgrades',
+    ready: (s) => has(s, 'upgrades'), used: (s) => s.progress.collection.length > 0, point: ['.offer.ready', '.offers', '.tab-army'], stays: true,
+    note: (_, c) => `Upgrades make you stronger right away. ${c.keyboard ? 'Point at one to see what it does, and click a yellow one to buy it.' : 'Tap one to see what it does.'}`,
+    more: (s) => `Owning ${levelOf(s).numbers.upgradeAt.slice(0, 3).join(', ')} and more of a weapon unlocks an upgrade that doubles it. The bar on each weapon shows how close the next one is.`,
+  },
+  {
+    id: 'rates', title: 'Might',
+    ready: (s) => has(s, 'rates'), point: ['.top-might'],
+    note: () => 'This is your might. Your army now fights and earns loot by itself, every second.',
+    more: () => 'Each point of might earns 1 loot a second and does the same damage to the enemy. More might means faster everything. Bonking still helps.',
+  },
+  {
+    id: 'mystery', title: 'The ??? cards',
+    ready: (s) => has(s, 'rates') && s.run.owned[1] > 0, point: ['.mystery'], used: (s) => s.run.owned[3] > 0,
+    note: () => 'The ??? cards below are better weapons. Recruit your newest weapon to reveal the next.',
+    more: (s) => `There are ${levelOf(s).weapons.length} weapons. Each new one is far stronger than the one before, so getting the next one is nearly always a good plan.`,
+  },
+  {
+    id: 'map', title: 'The map',
+    ready: (s) => has(s, 'map'), used: (_, c) => c.tab === 'map', point: ['.land.target', '.tab-map'],
+    note: (s) => `You took a whole country! Take all ${levelOf(s).numbers.territoryHealth.length} to win. The red one is next.`,
+    more: (s) => `Each territory you hold gives ${formatPercent(levelOf(s).numbers.normalTerritoryBonus)} more loot, and each capital gives ${formatPercent(levelOf(s).numbers.capitalBonus)}. Your army moves on to the next one by itself.`,
+  },
+  {
+    id: 'siege', title: 'Sieges',
+    ready: (s) => has(s, 'siege'), used: (s) => s.progress.firstCapitalDone || s.run.siege !== null, point: ['.siege-button'], stays: true, urgent: true,
+    note: (s) => `This is a capital, and it has a wall. Break it in ${levelOf(s).numbers.siegeSeconds} seconds: press Siege! when you are ready.`,
+    more: (s) => `A capital has a wall instead of a health bar. Your army and your bonks have ${levelOf(s).numbers.siegeSeconds} seconds to break it. If your army can win alone, it starts by itself. You can switch that off in Settings.`,
+  },
+  {
+    id: 'weakSpot', title: 'The glowing spot',
+    ready: (s) => s.run.siege !== null, used: (s) => s.progress.firstCapitalDone, urgent: true, stays: true,
+    note: (_, c) => `Hit the glowing circle on the wall! It does ${RULES.bonk.weakSpotMult}x damage${c.keyboard ? ', and its letter works too' : ''}.`,
+    more: (_, c) => `During a siege a glowing circle moves around the wall every ${RULES.bonk.weakSpotSeconds} seconds. Hitting it does ${RULES.bonk.weakSpotMult}x bonk damage.${c.keyboard ? ' Pressing the letter on it counts as a hit.' : ''}`,
+  },
+  {
+    id: 'siegeCamp', title: 'Lost a siege?',
+    ready: (s) => s.stats.siegesLost > 0, used: (s) => !atCapital(s), point: ['.siege-estimate', '.siege-button'],
+    note: () => 'Losing a siege costs nothing. The crew with the spoons digs all day, so the wall keeps getting weaker.',
+    more: (s) => `The spoon crew takes ${formatPercent(1 - levelOf(s).numbers.siegeCampKeepPerMinute)} off the wall every minute, even while you are away. Recruit, upgrade, and try again when the button turns yellow.`,
+  },
+  {
+    id: 'captains', title: 'Captains',
+    ready: (s) => has(s, 'captains'), used: (s) => s.run.captains.some(Boolean), point: ['.offer[id^="offer-captain"]', '.offers', '.tab-army'], stays: true,
+    note: (s) => {
+      const { captainAt } = levelOf(s).numbers;
+      const weapon = levelOf(s).weapons[firstCaptain(s)];
+      return `You have ${captainAt} ${weapon.plural}, so you can hire their captain, ${weapon.captain}. Captains do the shopping for you.`;
+    },
+    more: (s) => `Own ${levelOf(s).numbers.captainAt} of a weapon to unlock its captain, in the upgrade row. The captain makes that weapon ${formatPercent(levelOf(s).numbers.captainMult - 1)} stronger and keeps buying it, even while you are away.`,
+  },
+  {
+    id: 'captainWorks', title: 'Captains at work',
+    ready: (s) => s.run.captains.some(Boolean), point: ['.captain:not([hidden])', '.switches', '.tab-army'],
+    note: () => 'Your captain now shops for you. Press the portrait to give them a break.',
+    more: () => `Captains only spend ${share} of your loot at a time, so there is always something left for you to spend. Turn one off with the portrait, or all of them with the Captains button.`,
+  },
+  {
+    id: 'teamUps', title: 'Team-ups',
+    ready: (s) => s.run.teamUps.some(Boolean) || offers(s).some((o) => o.kind === 'teamUp'), used: (s) => s.run.teamUps.some(Boolean), point: ['.offer[id^="offer-teamUp"]', '.offers', '.tab-army'],
+    note: () => 'A team-up! It makes a strong weapon even stronger for every old one you own.',
+    more: (s) => `A team-up joins two weapons. The newer one gets ${levelOf(s).numbers.teamUpPercentPerUnit}% stronger for each of the older one you own, so your old Rocks still matter.`,
+  },
+  {
+    id: 'drops', title: 'Supply drops',
+    ready: (s) => s.run.drop !== null, used: (s) => s.stats.dropsCaught > 0, urgent: true, stays: true,
+    note: (_, c) => `A supply drop! ${c.keyboard ? 'Click it, or press C,' : 'Tap it'} before it floats away.`,
+    more: (s) => `A crate floats by every ${levelOf(s).numbers.dropSeconds.map((t) => t / 60).join(' to ')} minutes. It holds ${RULES.drops.frenzyMult}x loot for ${formatTime(RULES.drops.frenzySeconds)}, a pile of loot, or super strong bonks. If a goose is carrying it, catch it ${RULES.drops.gooseClicks} times.`,
+  },
+  {
+    id: 'legends', title: 'Retiring',
+    ready: (s) => canPrestige(s) || s.progress.prestiges > 0, used: (s, c) => s.progress.prestiges > 0 || c.tab === 'legends', point: ['.tab-legends'], stays: true,
+    note: () => 'Guy can retire! You start over, but his medals make every future Guy stronger. Have a look under Legends.',
+    more: (s) => `Retiring starts a new run, and you keep your medals and perks. Every medal ever earned makes everything ${formatPercent(levelOf(s).numbers.medalBonus)} stronger. The yellow "Good time to retire" star tells you when it is worth it.`,
+  },
+  {
+    id: 'perks', title: 'Perks',
+    ready: (s) => s.progress.prestiges > 0, used: (s) => s.progress.perks.length > 0, point: ['.perk.ready', '.corkboard', '.tab-legends'], stays: true,
+    note: () => 'Spend medals on perks: the family keeps them forever. Spending never makes you weaker.',
+    more: () => 'Perks are on the corkboard under Legends. They work right away and last through every retirement. Medals you spend still count for your strength.',
+  },
+  {
+    id: 'bulk', title: 'Buying lots at once',
+    ready: (s) => s.progress.prestiges > 0 && has(s, 'rates') && s.run.owned[1] > 0, point: ['.controls .modes'],
+    note: () => 'New: buy 100 at a time, or Max to spend it all.',
+    more: () => '"To next upgrade" buys just enough to unlock the next upgrade of that weapon. "Max" spends everything you have.',
+  },
+  {
+    id: 'quartermaster', title: 'The Quartermaster',
+    ready: (s) => perkTotals(s).quartermaster, point: ['.switches', '.tab-army'],
+    note: () => 'The Quartermaster now buys cheap upgrades for you. This button turns that off.',
+    more: () => `The Quartermaster buys upgrades, team-ups and captains whenever they cost ${share} of your loot or less, even while you are away.`,
+  },
+  specialLesson('trample', 'Stampedes'),
+  specialLesson('wallBreaker', 'Wall Breakers'),
+  specialLesson('cargoHold', 'Bigger crates'),
+  specialLesson('pickupCrew', 'Pickup Crew'),
+  specialLesson('bigRedButton', 'The Big Red Button', ['.red-button']),
+  {
+    id: 'away', title: 'Closing the game', quiet: true,
+    ready: (s) => has(s, 'rates'),
+    note: () => '',
+    more: (s) => `Your army works for up to ${perkTotals(s).offlineHours} hours while the game is closed, and nothing bad ever happens while you are away. It saves by itself. For safety, copy a backup code under Settings now and then.`,
+  },
+];
+
+export const lessonDone = (state: GameState, id: string): boolean => Boolean(state.progress.notesDone[id]);
+
+/** Lessons for the How to play page. Things you have not met stay a surprise. */
+export function knownLessons(state: GameState): Lesson[] {
+  return LESSONS.filter((lesson) => lessonDone(state, lesson.id) || lesson.ready(state));
+}
+
+/**
+ * What to teach right now. The one on the page stays until it is done, and only something urgent may cut in.
+ * Things the player figured out alone are ticked off without a word.
+ */
+export function nextLesson(state: GameState, current: string | null, context: LessonContext): Lesson | null {
+  const waiting = LESSONS.filter((lesson) => {
+    if (lesson.quiet || lessonDone(state, lesson.id) || !lesson.ready(state)) return false;
+    if (!lesson.used?.(state, context)) return true;
+    state.progress.notesDone[lesson.id] = true;
+    return false;
+  });
+  return waiting.find((lesson) => lesson.urgent) ?? waiting.find((lesson) => lesson.id === current) ?? waiting[0] ?? null;
+}
+
+/** How many more lessons are waiting behind the one on the page. */
+export function lessonsWaiting(state: GameState, context: LessonContext): number {
+  return LESSONS.filter((l) => !l.quiet && !lessonDone(state, l.id) && l.ready(state) && !l.used?.(state, context)).length;
+}

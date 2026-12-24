@@ -218,11 +218,22 @@ export function doodle(draw: (pen: Pen) => void, main: Ink = 'blue', wobble = 0.
 
 // ---------------------------------------------------------------- output
 
-/** Real colors for the canvas. SVG uses the CSS variables with the same names. */
-export const COLORS: Record<Exclude<Ink, 'main'>, string> = {
+type Colors = Record<Exclude<Ink, 'main'>, string>;
+const COLORS_LIGHT: Colors = {
   blue: '#1f3fae', red: '#d3222a', gray: '#55565a', yellow: '#ffe94a', green: '#1d8a4e',
   paper: '#fdfdfb', pink: '#f6b8bd', faint: '#c4c6cc',
 };
+const COLORS_DARK: Colors = {
+  blue: '#a9c9ff', red: '#ffa199', gray: '#d6dad3', yellow: '#f5df72', green: '#98e0ad',
+  paper: '#25322c', pink: '#c9828a', faint: '#62726a',
+};
+/** Real colors for the canvas. SVG uses the CSS variables with the same names. */
+export const COLORS: Colors = { ...COLORS_LIGHT };
+
+/** Swap ink on paper for chalk on a board. Pictures drawn before have to be drawn again. */
+export function useDarkColors(dark: boolean): void {
+  Object.assign(COLORS, dark ? COLORS_DARK : COLORS_LIGHT);
+}
 
 const paths = new WeakMap<PathPart, Path2D>();
 

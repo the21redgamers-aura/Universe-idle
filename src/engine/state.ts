@@ -87,8 +87,8 @@ export interface Progress {
   /** One-time upgrades ever bought, so their jokes can be reread. */
   collection: string[];
   unlocked: Partial<Record<UnlockId, boolean>>;
-  /** Unlock notes the player has already used or closed. */
-  notesDone: Partial<Record<UnlockId, boolean>>;
+  /** Lessons of the tutorial the player has already used or closed. */
+  notesDone: Record<string, boolean>;
   firstCapitalDone: boolean;
   firstDropDone: boolean;
 }
@@ -115,6 +115,8 @@ export interface Settings {
   reducedMotion: boolean;
   screenShake: boolean;
   bonkWords: boolean;
+  dark: boolean;
+  tutorial: boolean;
   autoSiege: boolean;
   captainsOn: boolean;
   quartermasterOn: boolean;
@@ -174,6 +176,8 @@ export function newSettings(): Settings {
     reducedMotion: false,
     screenShake: true,
     bonkWords: true,
+    dark: false,
+    tutorial: true,
     autoSiege: true,
     captainsOn: true,
     quartermasterOn: true,

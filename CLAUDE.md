@@ -3,7 +3,7 @@
 A browser idle game. **The full design is in GAME_PLAN.md. Read the matching section before building each part.**
 Progress, decisions and known problems live in PROGRESS.md. If you lose track, read that and `git log` first.
 
-**Current phase: 2 (the real game).** Do not start Phase 3 until the user says so.
+**Current phase: 3 (the funny and pretty layer).** The user allowed Phase 3 and, after it, finishing the game.
 
 ## Commands
 - `npm install` install

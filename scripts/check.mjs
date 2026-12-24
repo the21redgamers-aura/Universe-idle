@@ -160,6 +160,74 @@ const CHECKS = {
     is(state.run.conquered === 22 && state.run.nukeCooldown > 590, 'the Big Red Button did nothing');
     is(/yours!/.test(await page.locator('.message').first().innerText()), 'no capture line');
   }],
+  'the tutorial shows one lesson at a time, points at it, and can be replayed': [WIDE, null, async (page) => {
+    for (let i = 0; i < 12; i++) { await page.keyboard.press('Space'); await wait(75); }
+    const note = page.locator('.note');
+    is(/Click Recruit/.test(await note.innerText()), `the first lesson says: ${await note.innerText()}`);
+    const [spot, buy] = [await page.locator('.spot').boundingBox(), await page.locator('#buy-0').boundingBox()];
+    is(Math.abs(spot.x + spot.width / 2 - buy.x - buy.width / 2) < 4 && Math.abs(spot.y + spot.height / 2 - buy.y - buy.height / 2) < 4, 'the marker is not on the Recruit button');
+    await page.locator('#buy-0').click();
+    await wait(200);
+    is(!(await note.isVisible()), 'the lesson is still there after doing it');
+    await tab(page, 'More');
+    await page.getByRole('button', { name: 'How to play' }).click();
+    const help = await page.locator('.help').innerText();
+    is(/Recruiting/.test(help) && !/Retiring|Captains/.test(help), 'How to play misses something, or gives a surprise away');
+    await page.getByRole('button', { name: 'Show me the tutorial again' }).click();
+    await wait(200);
+    await settings(page);
+    await page.getByRole('button', { name: /^Tutorial/ }).click();
+    await wait(200);
+    is(!(await note.isVisible()) && !(await page.locator('.spot').isVisible()), 'the tutorial can not be switched off');
+  }],
+  'time in a background tab is not lost when it is closed': [WIDE, MIDDLE, async (page) => {
+    const before = await hideThen(page);
+    // Three hours pass in a hidden tab, and then the tab closes.
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      window.requestAnimationFrame = () => 0;
+      const real = Date.now.bind(Date);
+      setTimeout(() => { Date.now = () => real() + 3 * 3600 * 1000; window.dispatchEvent(new Event('pagehide')); window.closed3h = true; }, 300);
+    });
+    await page.waitForFunction(() => window.closed3h, null, { polling: 100 });
+    const after = await page.evaluate(() => {
+      const keys = Object.keys(localStorage).filter((k) => /\/auto\/\d+$/.test(k)).sort((a, b) => Number(b.split('/').pop()) - Number(a.split('/').pop()));
+      const text = localStorage.getItem(keys[0]);
+      return JSON.parse(text.slice(text.indexOf(':') + 1));
+    });
+    is(after.savedAt - before.savedAt < 60_000, `the save claims ${Math.round((after.savedAt - before.savedAt) / 60000)} minutes were played`);
+  }],
+  'a full browser never costs the old game': [WIDE, LATE, async (page) => {
+    await settings(page);
+    await page.evaluate(() => { for (let size = 1 << 20; size > 0; size >>= 1) for (;;) try { localStorage.setItem(`junk${Math.random()}`, 'x'.repeat(size)); } catch { break; } });
+    await page.getByRole('button', { name: 'Restore from a code' }).click();
+    await page.locator('.code').fill(codeFor(EARLY));
+    await page.getByRole('button', { name: 'Check it' }).click();
+    await page.getByRole('button', { name: 'Restore it' }).click();
+    is(/no room for a backup/.test(await page.locator('.dialog').innerText()), 'it swapped the game without a backup');
+    await page.getByRole('button', { name: 'Keep my game' }).click();
+    await page.getByRole('button', { name: 'Erase everything' }).click();
+    await page.locator('.erase-word').fill('ERASE');
+    await page.getByRole('button', { name: 'Erase', exact: true }).click();
+    is(/Nothing was erased/.test(await page.locator('.dialog').innerText()), 'Erase says nothing');
+  }],
+  'Recruit buttons stay put while you use them': [WIDE, null, async (page) => {
+    for (let i = 0; i < 12; i++) { await page.keyboard.press('Space'); await wait(75); }
+    const top = () => page.locator('#buy-0').evaluate((e) => e.getBoundingClientRect().top);
+    const before = await top();
+    const spot = await page.locator('#buy-0').boundingBox();
+    for (let i = 0; i < 90; i++) {
+      // Like a real finger: always the same spot, also when there is not enough loot yet.
+      await page.mouse.click(spot.x + 40, spot.y + 30);
+      await page.keyboard.press('Space');
+      await wait(75);
+      const moved = (await top()) - before;
+      is(Math.abs(moved) < 1, `the Recruit button jumped ${moved}px after ${i + 1} presses`);
+    }
+    await page.mouse.move(300, 400);
+    await wait(2200);
+    is(await page.locator('.offers-box').isVisible(), 'the upgrades never came');
+  }],
   'War Report after a break': [WIDE, () => { const s = moment(MIDDLE); s.savedAt -= 2 * 3600 * 1000; return s; }, async (page) => {
     const text = await page.locator('.dialog').innerText();
     is(/War Report/.test(text) && /away for 2h 00m/.test(text) && /Loot earned/.test(text), `odd report: ${text}`);

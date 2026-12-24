@@ -8,6 +8,9 @@ interface Choice {
   run?: () => boolean | void;
 }
 
+/** A dialog that opens by itself ignores clicks for this long. */
+const SURPRISE_MS = 900;
+
 const layer = el('div', 'dialog-layer');
 layer.hidden = true;
 let restoreFocus: Element | null = null;
@@ -48,14 +51,16 @@ export function closeDialog(): void {
   after?.();
 }
 
-export function openDialog(title: string, content: (Node | string)[], choices: Choice[], closed?: () => void): void {
+export function openDialog(title: string, content: (Node | string)[], choices: Choice[], options: { closed?: () => void; surprise?: boolean } = {}): void {
   closeDialog();
   restoreFocus = document.activeElement;
-  onClose = closed;
+  onClose = options.closed;
+  const ready = performance.now() + (options.surprise ? SURPRISE_MS : 0);
   const heading = el('h2', '', title);
   heading.id = 'dialog-title';
   const buttons = choices.map((choice) =>
     button(choice.main ? 'big main' : 'big', () => {
+      if (performance.now() < ready) return;
       if (choice.run?.() !== false) closeDialog();
     }, choice.label));
   const box = el('div', 'dialog', heading, ...content, el('div', 'dialog-buttons', ...buttons));
@@ -64,5 +69,11 @@ export function openDialog(title: string, content: (Node | string)[], choices: C
   box.setAttribute('aria-labelledby', 'dialog-title');
   layer.replaceChildren(box);
   layer.hidden = false;
+  if (options.surprise) {
+    // The player may be hammering Space or the mouse, so no button gets the focus and clicks wait a moment.
+    box.tabIndex = -1;
+    box.focus({ preventScroll: true });
+    return;
+  }
   (box.querySelector<HTMLElement>('.main') ?? box.querySelector<HTMLElement>('button'))?.focus({ preventScroll: true });
 }

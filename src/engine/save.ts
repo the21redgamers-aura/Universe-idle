@@ -253,10 +253,13 @@ export class SaveFolder {
     return { state: null, failed };
   }
 
-  /** Write a new save. Throws if the browser refuses, and then every older save is still there. */
-  save(state: GameState, now: number, kind: SaveKind = 'auto'): void {
+  /**
+   * Write a new save. Throws if the browser refuses, and then every older save is still there.
+   * `playedUntil` is the moment the state belongs to. Time after that still counts as time away on the next visit.
+   */
+  save(state: GameState, now: number, kind: SaveKind = 'auto', playedUntil = now): void {
     const known = this.entries();
-    state.savedAt = now;
+    state.savedAt = playedUntil;
     // Always a newer number than every save in the folder, even if the clock went backwards.
     this.lastOrder = Math.max(Math.floor(now), this.lastOrder + 1, (known[0]?.order ?? 0) + 1);
     const key = `${PREFIX}${kind}/${this.lastOrder}`;

@@ -8,7 +8,13 @@ export async function servePreview() {
   const child = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], { stdio: 'ignore', detached: true });
   for (let i = 0; i < 100; i++) {
     try {
-      if ((await fetch(URL_BUILT)).ok) return () => process.kill(-child.pid);
+      if ((await fetch(URL_BUILT)).ok) return () => {
+        try {
+          process.kill(-child.pid);
+        } catch {
+          // Another check was serving the game already, so ours never started.
+        }
+      };
     } catch {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }

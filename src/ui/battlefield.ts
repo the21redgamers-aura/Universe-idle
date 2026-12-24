@@ -145,6 +145,11 @@ export class Battlefield {
     this.guyX = 0;
   }
 
+  /** Forget every finished picture, because the colors changed. */
+  repaint(): void {
+    this.sprites.clear();
+  }
+
   private resize(): void {
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     this.width = this.canvas.clientWidth;

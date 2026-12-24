@@ -6,16 +6,17 @@ import { conquestOrder, medalsToSpend } from './engine/formulas.ts';
 import { formatTime, guyName } from './engine/num.ts';
 import { levelOf, type GameState } from './engine/state.ts';
 import { Game, type Notice } from './game.ts';
-import { wobbleFrame } from './ui/art/pen.ts';
+import { useDarkColors, wobbleFrame } from './ui/art/pen.ts';
 import { Battlefield } from './ui/battlefield.ts';
 import { hideCard, mountCards, refreshCard } from './ui/cards.ts';
-import { dialogOpen, mountDialogs, openDialog } from './ui/dialog.ts';
+import { createCoach } from './ui/coach.ts';
+import { closeDialog, dialogOpen, mountDialogs, openDialog } from './ui/dialog.ts';
 import { button, el, setClass, setHidden, setText } from './ui/dom.ts';
 import { createField } from './ui/field.ts';
 import { createLegends, openRetireDialog } from './ui/legends.ts';
 import { Limiter } from './ui/limiter.ts';
 import { createMap } from './ui/map.ts';
-import { createMore, openBackupDialog } from './ui/more.ts';
+import { createMore, openBackupDialog, openRestoreDialog } from './ui/more.ts';
 import { openReport } from './ui/report.ts';
 import { createShop } from './ui/shop.ts';
 import { Sound } from './ui/sound.ts';
@@ -66,7 +67,8 @@ const ui: Ui = {
 const banner = el('div', 'banner');
 banner.setAttribute('role', 'alert');
 const topbar = createTopbar(ui);
-const field = createField(ui, battlefield, () => battlefield.bonk());
+const coach = createCoach(ui, app);
+const field = createField(ui, battlefield, coach, () => battlefield.bonk());
 const shop = createShop(ui);
 const map = createMap(ui);
 const legends = createLegends(ui);
@@ -110,6 +112,11 @@ function applySettings(): void {
   sound.set(settings.sound, settings.volume);
   battlefield.motion = { still, shake: settings.screenShake, words: settings.bonkWords };
   setClass(document.documentElement, 'still', still);
+  if (document.documentElement.classList.contains('dark') !== settings.dark) {
+    setClass(document.documentElement, 'dark', settings.dark);
+    useDarkColors(settings.dark);
+    battlefield.repaint();
+  }
 }
 calm.addEventListener('change', applySettings);
 
@@ -117,7 +124,7 @@ const NOTICES: Record<Notice, string> = {
   blocked: 'Your browser is blocking saves, so progress is lost when you close this page. Copy a backup code from More before you go.',
   full: 'The last save did not work, because the browser storage is full or blocked. Your older saves are still there.',
   usedOlderSave: 'Your newest save was damaged, so this is the one before it. The damaged one was left alone.',
-  allSavesBroken: 'None of your saves would open. They were left alone, and this is a new game. You can restore a backup code under More.',
+  allSavesBroken: 'None of your saves would open. They were left alone, and this is a new game. If you have a backup code, now is the time.',
   otherTab: '',
 };
 const closed = new Set<Notice>();
@@ -127,6 +134,7 @@ function updateNotices(): void {
   if (game.handedOver) {
     if (!page.inert) {
       page.inert = true;
+      closeDialog();
       const over = el('div', 'handed-over', el('div', 'dialog',
         el('h2', '', 'The game moved to another tab'),
         el('p', '', 'Only one tab can play at a time, so your saves never get mixed up.'),
@@ -140,7 +148,8 @@ function updateNotices(): void {
   const key = open.join();
   if (key === bannerShows) return;
   bannerShows = key;
-  banner.replaceChildren(...open.map((notice) => el('div', '', el('span', '', NOTICES[notice]), button('mode', () => {
+  banner.replaceChildren(...open.map((notice) => el('div', '', el('span', '', NOTICES[notice]),
+    ...(notice === 'allSavesBroken' ? [button('mode', () => openRestoreDialog(ui), 'Use a code')] : []), button('mode', () => {
     closed.add(notice);
     updateNotices();
   }, 'OK'))));
@@ -170,11 +179,13 @@ function refresh(): void {
   }
   setHidden(reminder, state.progress.prestiges === 0 || state.settings.backupReminderDone);
   topbar.update();
-  field.update();
   if (unlocked.shop && tab === 'army') shop.update();
   if (unlocked.map) map.update();
   if (tab === 'legends') legends.update();
   if (tab === 'more') more.update();
+  // Last, so the marker knows where everything ended up.
+  coach.update();
+  field.update();
   refreshCard();
   updateNotices();
   if (!dialogOpen() && !game.handedOver && sunset.hidden) {
@@ -200,7 +211,7 @@ function openVictory(): void {
       el('li', '', `Bonks: ${number(state, state.stats.bonks)}.`),
       el('li', '', `Guys who helped: ${state.progress.prestiges + 1}.`)),
     el('p', '', 'You can keep playing: finish the corkboard, fill the Collection, or retire and take it all again, faster.'),
-  ], [{ label: 'I own the world', main: true }]);
+  ], [{ label: 'I own the world', main: true }], { surprise: true });
 }
 
 // ---------------------------------------------------------------- things that happen
@@ -283,7 +294,7 @@ function usesSpace(element: Element | null): boolean {
 window.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || dialogOpen() || game.handedOver) return;
   const focus = document.activeElement;
-  if (focus instanceof HTMLInputElement || focus instanceof HTMLTextAreaElement) return;
+  if ((focus instanceof HTMLInputElement && focus.type !== 'range') || focus instanceof HTMLTextAreaElement) return;
   if (event.key === 'Escape') return hideCard();
   if (event.key === ' ') {
     if (usesSpace(focus)) return;

@@ -42,11 +42,18 @@
 | 60fps with 150 figures | passing |
 | Single file build that works when double-clicked | passing |
 
+## Phase 3: the funny and pretty layer
+| Feature | Status |
+|---|---|
+| Tutorial: a lesson for every new thing, with a marker, and a How to play page | passing |
+| Dark mode (chalkboard) | passing |
+| Fixes from an independent review of Phases 1 and 2 | passing |
+
 ## Decisions
 - **Captains cooperate (change from the plan).** The plan says each captain buys its weapon whenever one costs 25% or
   less of your loot. Played literally, captains keep spending a quarter of the savings on weak old weapons, so nobody can
   save up. Simulated: active took 4.4 h instead of 2.1 h, casual 6.7 h instead of 2.7 h. Fix: same 25% limit, but the
-  captains agree on the best deal first (might per loot) and wait for that one. Active 2.3 h, casual 3.0 h. No numbers in
+  captains agree on the best deal first (might per loot) and wait for that one. Active 2.3 h, casual 2.8 h. No numbers in
   section 5 were changed.
 - **What "a look at the shop" means in the simulator.** Read as one instant every 30 minutes, the check-in player needs
   about 17 h and can not retire before 2.5 h, because at minute 0 there is nothing to buy. The plan's own reference
@@ -79,14 +86,24 @@ Phase 2:
   gap that closes when you leave the row.
 - With a finger there is no hover, so tapping an upgrade or perk opens its card and the button on the card buys it.
 - The siege weak spot shows a letter for keyboard players.
-- Notes that only inform leave after 22 seconds. Notes about something to do stay until it is done or closed.
 - Wobbling is three drawn versions of each picture, switched 4 times a second for the whole page at once.
+
+Phase 3:
+- **The tutorial grew out of the unlock notes (asked for by the user).** Every new thing gets a lesson, one at a time, and
+  none is skipped when several unlock together. Only things that can not wait (sieges, crates) may cut in. A red marker
+  goes around the thing itself. Lessons about something to do stay until it is done or closed, others leave after 30
+  seconds. Things a player already did alone are ticked off silently. "How to play" lists only what you have met.
+- A hidden tab stands still, so its save keeps the moment it last really played. The time after that counts as time away.
+- Restoring and erasing need room for a backup of the old game first, and say so when there is none.
+- New rows above the weapons wait until the player stops clicking Recruit, so the button never jumps away mid-click.
+- Dialogs that open by themselves ignore clicks and keys for the first 0.9 seconds.
 
 ## How it is checked in a browser
 Set `CHROME_PATH`, run `npm run build`, then:
 - `node scripts/check.mjs` uses the built game: keyboard, touch, holding, sieges, drops, saves, codes, erase, two tabs,
   blocked storage, reduced motion, opening the file directly, text and button sizes.
 - `node scripts/playthrough.mjs 1366` (or 768, 360) plays from the first bonk to the first retirement at 40x speed.
+- `node scripts/whole-game.mjs .shots Rome` plays the entire game to the last territory at 50x speed (about 5 minutes).
 - `node scripts/shots.mjs .shots` takes screenshots of 18 moments at 360, 768 and 1366 wide.
 - `node scripts/fps.mjs` measures the frame rate with a full army.
 - `node scripts/gallery.mjs .shots/gallery.png` takes a picture of every drawing. `gallery.html` shows them in dev.
@@ -97,4 +114,4 @@ Set `CHROME_PATH`, run `npm run build`, then:
 - Sounds were checked for errors but nobody has listened to them yet.
 
 ## Next step
-Phase 3 (juice), once the user says so.
+The rest of Phase 3: news ticker and captain lines, retirement scene, family wall, wall gags. Then Phase 4 if wanted.
