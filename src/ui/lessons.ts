@@ -2,6 +2,8 @@
  * The tutorial: one short lesson for every new thing, shown one at a time and never skipped.
  * Only text and conditions live here. `coach.ts` puts them on the page, and "How to play" lists the ones you have met.
  */
+import { GARAGE } from '../data/garage.ts';
+import { garageOpen } from '../engine/garage.ts';
 import { DARE_RULES } from '../data/dares.ts';
 import { SOUVENIR_CHOICES } from '../data/souvenirs.ts';
 import { souvenirsDue } from '../engine/souvenirs.ts';
@@ -203,6 +205,12 @@ export const LESSONS: Lesson[] = [
     ready: (s) => s.run.souvenirs.length > 0 || souvenirsDue(s) > 0, used: (s) => s.run.souvenirs.length > 0, point: ['.souvenir-button'],
     note: () => 'This capital has a gift shop. Pick one of three things to keep, and it helps you until Guy retires.',
     more: () => `Every capital you take lets you pick one of ${SOUVENIR_CHOICES} souvenirs. They all work at the same time, so pick things that fit together: bonk things for a busy hand, or loot and army things when you like to watch. Guy leaves them behind when he retires, and the next shelf looks different.`,
+  },
+  {
+    id: 'garage', title: 'The Garage',
+    ready: (s) => garageOpen(s), used: (s) => s.garage.built, point: ['.garage-button'],
+    note: (_, c) => `Guy found a shopping cart and a very big boot. ${c.keyboard ? 'Click' : 'Tap'} Garage and build a machine that fights by itself!`,
+    more: () => `Your machine has a body, an engine and a tool. The engine decides how often it does something, the tool decides what, and the body helps all the time. You pay with scrap, which lies around in every place you take (${GARAGE.scrap.place}, or ${GARAGE.scrap.capital} in a capital). Dares and raids have some too. The machine stays yours when Guy retires, and it comes along to every level.`,
   },
   {
     id: 'autoSiege', title: 'Sieges that start alone',

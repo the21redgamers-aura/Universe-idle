@@ -1,10 +1,11 @@
 import { RULES } from '../data/rules.ts';
-import { autoBuy, claimDrop, dealDamage, dropWait, endRebellion, findPostcards, findRelics, gainLoot, land, meetFriends, scoutLeaves, sendScout, spawnDrop, startRebellion, startSiege, warnOfLanding, winChallenge } from './actions.ts';
+import { autoBuy, claimDrop, dealDamage, dropWait, endRebellion, findPostcards, findRelics, gainLoot, land, meetFriends, scoutLeaves, sendScout, spawnDrop, startRebellion, startSiege, strike, warnOfLanding, winChallenge } from './actions.ts';
 import { dropDare, tickDare } from './dares.ts';
 import { checkAchievements, doFeat } from './achievements.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import { armySiegeShare, atCapital, bonkValue, canPrestige, capitalsTaken, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, ownBonks, roadOf, ruleOf, special } from './formulas.ts';
-import { souvenirMult } from './souvenirs.ts';
+import { strikeEvery } from './garage.ts';
+import { gearMult } from './souvenirs.ts';
 import { pow } from './num.ts';
 import { between, type Rng } from './rng.ts';
 import { levelOf, type GameState, type UnlockId } from './state.ts';
@@ -33,9 +34,9 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
   const { postcardRest } = state.progress;
   for (let i = 0; i < postcardRest.length; i++) postcardRest[i] = Math.max(0, postcardRest[i] - dt);
   run.nukeCooldown = Math.max(0, run.nukeCooldown - dt);
-  run.raidIn = Math.max(0, run.raidIn - dt * souvenirMult(state, 'refill'));
+  run.raidIn = Math.max(0, run.raidIn - dt * gearMult(state, 'refill'));
   run.raidLeft = Math.max(0, run.raidLeft - dt);
-  for (let i = 0; i < run.moves.length; i++) run.moves[i] = Math.max(0, run.moves[i] - dt * (roadOf(state).moves ?? 1) * souvenirMult(state, 'moves'));
+  for (let i = 0; i < run.moves.length; i++) run.moves[i] = Math.max(0, run.moves[i] - dt * (roadOf(state).moves ?? 1) * gearMult(state, 'moves'));
 
   // Income.
   const strength = might(state);
@@ -45,6 +46,8 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
 
   // Territory damage and captures.
   fight(state, dt, income, options.offline ?? false, emit);
+
+  tickMachine(state, dt, rng, emit);
 
   autoBuy(state, emit);
   if (!options.offline) {
@@ -84,6 +87,17 @@ function fight(state: GameState, dt: number, income: number, offline: boolean, e
     if (siege.left <= 1e-9) loseSiege(state, emit);
   }
   if (atCapital(state) && !run.siege && shouldAutoSiege(state, offline)) startSiege(state, emit, true);
+}
+
+/** The machine works at night too. */
+function tickMachine(state: GameState, dt: number, rng: Rng, emit: EventSink): void {
+  const { garage } = state;
+  if (!garage.built) return;
+  garage.strikeIn -= dt;
+  while (garage.strikeIn <= 0) {
+    strike(state, emit);
+    garage.strikeIn += between(rng, ...strikeEvery(state));
+  }
 }
 
 /** War Elephants stampede every so often. At a capital they wait for the next normal territory. */
@@ -131,7 +145,7 @@ function tickDrops(state: GameState, dt: number, rng: Rng, emit: EventSink): voi
     }
     return;
   }
-  run.dropIn -= dt * (roadOf(state).drops ?? 1) * souvenirMult(state, 'drops');
+  run.dropIn -= dt * (roadOf(state).drops ?? 1) * gearMult(state, 'drops');
   if (run.dropIn <= 1e-9) spawnDrop(state, rng, emit);
 }
 
@@ -143,7 +157,7 @@ function tickChance(state: GameState, dt: number): void {
     if (run.chanceLeft === 0) run.chanceIn = RULES.chance.everySeconds;
     return;
   }
-  run.chanceIn = Math.max(0, run.chanceIn - dt * (roadOf(state).chance ?? 1) * souvenirMult(state, 'chance'));
+  run.chanceIn = Math.max(0, run.chanceIn - dt * (roadOf(state).chance ?? 1) * gearMult(state, 'chance'));
   if (run.chanceIn === 0 && chanceHelps(state)) run.chanceLeft = RULES.chance.staySeconds;
 }
 

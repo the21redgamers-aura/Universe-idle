@@ -6,6 +6,7 @@
  */
 import { CHALLENGES } from '../data/challenges.ts';
 import { DARES } from '../data/dares.ts';
+import { GARAGE, PARTS, SLOTS } from '../data/garage.ts';
 import { SOUVENIRS } from '../data/souvenirs.ts';
 import { RAID } from '../data/raids.ts';
 import { ENDINGS, HANDS } from '../data/types.ts';
@@ -170,6 +171,16 @@ function checked(raw: RawSave): GameState {
     if (!(state.settings[name] > 0 && state.settings[name] <= 1)) state.settings[name] = RULES.autoBuy.maxShareOfLoot;
   }
   if (!RULES.challenges.autoRetireChoices.includes(state.settings.autoRetire)) state.settings.autoRetire = 0;
+  const { garage } = state;
+  if (!source.garage) garage.scrap = Math.min(GARAGE.scrap.head, state.stats.territoriesEver);
+  garage.levels = garage.levels.map((level) => (Number.isInteger(level) ? Math.min(GARAGE.topLevel, Math.max(0, level)) : 0));
+  garage.scrap = Math.max(0, garage.scrap);
+  garage.strikeIn = Math.min(60, Math.max(0, garage.strikeIn));
+  for (const slot of SLOTS) {
+    const owned = PARTS.filter((part, i) => part.slot === slot && garage.levels[i] > 0);
+    if (!owned.some(({ id }) => id === garage[slot])) garage[slot] = (owned[0] ?? PARTS.find((part) => part.slot === slot)!).id;
+    if (owned.length === 0) garage.built = false;
+  }
   state.trophies = CHALLENGES.map(({ id }) => id).filter((id) => state.trophies.includes(id));
   state.endings = ENDINGS.filter((ending) => state.endings.includes(ending));
   if (!Number.isInteger(state.pages) || state.pages < 0 || state.pages > 1000) throw new Error('save.pages is out of range');

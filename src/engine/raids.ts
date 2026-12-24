@@ -4,7 +4,7 @@ import { dealDamage, gainLoot } from './actions.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import { atCapital, currentTarget, levelIsDone, might, secondsToCapture } from './formulas.ts';
 import { between, type Rng } from './rng.ts';
-import { souvenirMult } from './souvenirs.ts';
+import { gearMult } from './souvenirs.ts';
 import { levelOf, type GameState } from './state.ts';
 
 /** There is a pantry here, whether or not Guy may open it right now. */
@@ -24,7 +24,7 @@ export function startRaid(state: GameState): boolean {
 }
 
 /** War Frenzy does not count, so nobody has to wait for it. */
-export const raidGift = (state: GameState, points = 1): number => points * RAID.pointSeconds * might(state) * souvenirMult(state, 'raid');
+export const raidGift = (state: GameState, points = 1): number => points * RAID.pointSeconds * might(state) * gearMult(state, 'raid');
 
 /** Something was caught. Returns the loot it paid. */
 export function raidCatch(state: GameState, points: number, emit: EventSink = ignoreEvents): number {
@@ -36,7 +36,7 @@ export function raidCatch(state: GameState, points: number, emit: EventSink = ig
   state.stats.snacksCaught += 1;
   gainLoot(state, gift);
   if (!currentTarget(state) || run.siege || run.lost >= 0) return gift;
-  if (atCapital(state)) run.wall *= 1 - count * RAID.wallShare * souvenirMult(state, 'raid');
+  if (atCapital(state)) run.wall *= 1 - count * RAID.wallShare * gearMult(state, 'raid');
   else dealDamage(state, gift, emit);
   return gift;
 }

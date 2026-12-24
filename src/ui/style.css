@@ -287,6 +287,34 @@ b { font-weight: 400; color: var(--blue); }
 .bag-thing { width: 30px; height: 30px; padding: 2px; background: var(--paper); border: 1.5px solid var(--gray); border-radius: 8px; }
 .bag-thing svg, .bag-thing img { width: 100%; height: 100%; display: block; }
 .stage:has(.dare:not([hidden])) .bag, .stage:has(.protest:not([hidden])) .bag { bottom: 42px; }
+.garage-button svg, .garage-button img { width: 46px; height: 34px; }
+.garage-button { position: relative; }
+/* The bulb speaks for itself once there is a machine next to it. */
+.page:not(.fight-big) .garage-button:not([hidden]) + .tool span { display: none; }
+.garage-button.ready::after { content: ''; position: absolute; top: 4px; right: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--yellow); border: 2px solid var(--gray); }
+.dialog:has(.garage-row) { max-width: 760px; }
+.garage-machine { width: 210px; height: 150px; margin: 0 auto; }
+.garage-machine svg, .garage-machine img { width: 100%; height: 100%; object-fit: contain; }
+.garage-machine.bump { animation: garage-bump 0.35s ease-out; }
+@keyframes garage-bump { from { transform: scale(0.8) rotate(-4deg); } 60% { transform: scale(1.06) rotate(1deg); } to { transform: none; } }
+.still .garage-machine.bump { animation: none; }
+.garage-top { display: grid; grid-template-columns: 220px 1fr; align-items: center; gap: 14px; }
+.garage-words { display: grid; gap: 6px; }
+.garage-words p { margin: 0; }
+.garage-name { font-size: 22px; color: var(--blue); }
+.garage-scrap { color: var(--gray); }
+.garage-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.garage-line { flex: 1; font-size: 15px; }
+.garage-up { min-height: 36px; padding: 0 12px; }
+.garage-up.ready { background: var(--yellow); color: #333; }
+.garage-parts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.part { display: grid; justify-items: center; gap: 0; padding: 4px 2px; background: var(--paper); border: 2px solid var(--faint); border-radius: var(--wonky2); cursor: pointer; line-height: 1.15; font-size: 15px; }
+.part[aria-pressed='true'] { border-color: var(--blue); box-shadow: inset 0 0 0 1.5px var(--blue); }
+.part.locked .part-art { opacity: 0.45; }
+.part.ready .part-tag { background: var(--yellow); color: #333; border-radius: 6px; padding: 0 6px; }
+.part-art { width: 74px; height: 46px; }
+.part-art svg, .part-art img { width: 100%; height: 100%; object-fit: contain; }
+@media (max-width: 700px) { .garage-top { grid-template-columns: 1fr; } .garage-parts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .raid-board { position: absolute; left: 50%; bottom: 0; translate: -50%; z-index: 5; padding: 2px 16px; font-size: 22px; white-space: nowrap; color: var(--note-ink); background: var(--note); border: 2px solid var(--gray); border-radius: var(--wonky); font-variant-numeric: tabular-nums; pointer-events: none; }
 .target-name { color: var(--red); font-size: 19px; line-height: 1.1; }
 .target .bar { margin: 3px 0 2px auto; }

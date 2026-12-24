@@ -1,3 +1,4 @@
+import { PARTS } from '../data/garage.ts';
 import { DARE_RULES } from '../data/dares.ts';
 import type { Ending, Hand, LevelDef, Stance } from '../data/types.ts';
 import type { NumberStyle } from './num.ts';
@@ -244,6 +245,22 @@ export interface Settings {
   backupReminderDone: boolean;
 }
 
+/** The machine. It stays through retirements, new levels and even a turned page. */
+export interface GarageState {
+  built: boolean;
+  scrap: number;
+  body: string;
+  engine: string;
+  tool: string;
+  /** The level of every part in `data/garage.ts`, 0 for one that is still at the shop. */
+  levels: number[];
+  /** Seconds until the next strike, and how many there were. */
+  strikeIn: number;
+  strikes: number;
+}
+
+export const newGarage = (scrap = 0): GarageState => ({ built: false, scrap, body: 'cart', engine: 'hamster', tool: 'boot', levels: PARTS.map(() => 0), strikeIn: 5, strikes: 0 });
+
 export interface GameState {
   version: number;
   levelId: string;
@@ -260,6 +277,7 @@ export interface GameState {
   endings: Ending[];
   pages: number;
   pen: string;
+  garage: GarageState;
   /** Challenges won, by id. */
   trophies: string[];
   /** The other levels, by id. */
@@ -443,6 +461,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
     endings: [],
     pages: 0,
     pen: '',
+    garage: newGarage(),
     trophies: [],
     parked: {},
   };

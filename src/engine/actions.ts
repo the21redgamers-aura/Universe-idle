@@ -1,4 +1,6 @@
 /** Everything a player (or a captain) can do. Each action returns false or 0 if it was not possible. */
+import { GARAGE } from '../data/garage.ts';
+import { addScrap, fitted, strikeWorth } from './garage.ts';
 import { HANDS, type Hand, type Stance } from '../data/types.ts';
 import { doFeat } from './achievements.ts';
 import { RULES } from '../data/rules.ts';
@@ -99,11 +101,30 @@ export function capture(state: GameState, how: 'army' | 'siege' | 'nuke', emit: 
   run.conquered += 1;
   stats.territoriesEver += 1;
   if (capital) progress.firstCapitalDone = true;
+  addScrap(state, capital ? GARAGE.scrap.capital : GARAGE.scrap.place);
   arriveAtTarget(state);
   addUnrest(state, 'perCapture');
   if (progress.unlocked.hands) progress.lessons[HANDS.indexOf(guardAt(state, position).favorite)] += 1;
   if (run.conquered === levelOf(state).numbers.territoryHealth.length && (progress.fastest === 0 || run.time < progress.fastest)) progress.fastest = run.time;
   emit({ type: 'captured', position, capital, how });
+}
+
+/** The machine does its thing. */
+export function strike(state: GameState, emit: EventSink = ignoreEvents): void {
+  const { garage, run } = state;
+  garage.strikes += 1;
+  const { bigEvery } = fitted(state, 'engine');
+  const big = bigEvery !== undefined && garage.strikes % bigEvery === 0;
+  const worth = strikeWorth(state, big);
+  const { does } = fitted(state, 'tool');
+  let amount = worth;
+  if (does === 'moves') run.moves = run.moves.map((rest) => Math.max(0, rest - worth));
+  else {
+    amount *= does === 'bonk' ? bonkValue(state) : lootPerSec(state);
+    if (does === 'loot') gainLoot(state, amount);
+    else dealDamage(state, amount * conquestMult(state), emit);
+  }
+  emit({ type: 'strike', does: does!, amount, big });
 }
 
 // ---------------------------------------------------------------- bonking and sieges
@@ -130,6 +151,7 @@ export function returnLunch(state: GameState, emit: EventSink = ignoreEvents): n
   if (!state.run.siege || ruleOf(state).noBonking) return 0;
   const damage = lunchDamage(state);
   state.stats.lunches += 1;
+  addScrap(state, GARAGE.scrap.lunch);
   dealDamage(state, damage, emit);
   return damage;
 }
@@ -579,6 +601,7 @@ export function turnedPage(state: GameState, seed: number, now: number, pen: str
   next.endings = state.endings;
   next.pages = state.pages + 1;
   next.pen = pen;
+  next.garage = state.garage;
   // They know how all of it works by now.
   next.progress.notesDone = { ...old?.notesDone, world: false };
   next.progress.firstCapitalDone = true;

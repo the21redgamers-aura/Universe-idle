@@ -1,4 +1,6 @@
 /** Dares: small things to do while a place takes long. The numbers are in data/dares.ts. */
+import { GARAGE } from '../data/garage.ts';
+import { addScrap } from './garage.ts';
 import { DARE_PRIZES, DARE_RULES, DARES } from '../data/dares.ts';
 import type { DareDef, DarePrizeDef } from '../data/types.ts';
 import { dealDamage, gainLoot } from './actions.ts';
@@ -83,6 +85,7 @@ export function tickDare(state: GameState, dt: number, emit: EventSink = ignoreE
     run.dareStage = 'won';
     run.dareLeft = 0;
     stats.daresWon += 1;
+    addScrap(state, GARAGE.scrap.dare);
     emit({ type: 'dareOver', id: def.id, won: true });
   }
 }

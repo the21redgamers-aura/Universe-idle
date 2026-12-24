@@ -1,5 +1,8 @@
 /** Everything that lies on top of the battlefield canvas: the target, the siege, notes and messages. */
 import { toPicture } from './sprites.ts';
+import { garageHasWork, garageLines } from './machine-words.ts';
+import { garageOpen } from '../engine/garage.ts';
+import { wholeMachine } from './art/machine.ts';
 import { DARE_PRIZES, DARES } from '../data/dares.ts';
 import { acceptDare, dareCount, dropDare, prizeGift, prizeHelps, takePrize } from '../engine/dares.ts';
 import { SOUVENIRS } from '../data/souvenirs.ts';
@@ -246,7 +249,9 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   hintButton.innerHTML = `${toPicture(icon('hint'))}<span>Hint</span>`;
   withCard(hintButton, () => ({ title: 'Hint', lines: ['Looks at your whole army and tells you the best next step.'] }), false);
   const fullButton = button('tool', () => ui.toggleFight());
-  const tools = el('div', 'tools', hintButton, fullButton);
+  const garageButton = button('tool garage-button', () => ui.openGarage());
+  withCard(garageButton, () => ({ title: 'The Garage', lines: garageLines(ui.game.state) }), false);
+  const tools = el('div', 'tools', garageButton, hintButton, fullButton);
 
   const bigLoot = el('div', 'big-loot');
 
@@ -356,6 +361,10 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       setText(bonkButton, challenge?.rule.noBonking ? 'No bonking.' : 'Bonk.');
       setOff(bonkButton, Boolean(challenge?.rule.noBonking));
       setHidden(tools, !unlocked.shop);
+      const { garage } = state;
+      setHidden(garageButton, !garageOpen(state));
+      setClass(garageButton, 'ready', garageHasWork(state));
+      if (garageOpen(state)) setHtml(garageButton, `${toPicture(wholeMachine(garage))}<span>Garage</span>`);
       const big = ui.fightIsBig();
       if (big) setText(bigLoot, `${number(state, run.loot, 'down')} loot`);
       setHtml(fullButton, toPicture(icon(big ? 'smaller' : 'bigger')));

@@ -6,6 +6,7 @@ export type GameEvent =
   | { type: 'siegeStarted'; auto: boolean }
   | { type: 'siegeLost'; share: number }
   | { type: 'trampled' }
+  | { type: 'strike'; does: 'hit' | 'loot' | 'moves' | 'bonk'; amount: number; big: boolean }
   | { type: 'bought'; weapon: number; count: number; by: 'player' | 'captain' }
   | { type: 'upgraded'; id: string; by: 'player' | 'quartermaster' }
   | { type: 'dropAppeared'; goose: boolean }

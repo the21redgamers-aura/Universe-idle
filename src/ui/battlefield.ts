@@ -13,6 +13,7 @@ import {
 } from './art/scene.ts';
 import { handArt } from './art/icons.ts';
 import { bitArt } from './art/bits.ts';
+import { machineBase, machineTool, toolSpot } from './art/machine.ts';
 import { NOT_SNACKS, RAID, SNACKS } from '../data/raids.ts';
 import type { Catch, Raid, Snack } from '../engine/raids.ts';
 import { saucerArt, visitorArt } from './art/space.ts';
@@ -169,6 +170,7 @@ export class Battlefield {
   /** What the ruler threw, and what happened to it: 0 is still coming, or when Guy hit it. */
   private lunch: { art: Doodle; born: number; back: number; spin: number } | null = null;
   private nextLunch = 0;
+  private machineHit = { at: -1e9, big: false };
 
   private held: { id: number; x: number; y: number } | null = null;
   private nextHold = 0;
@@ -397,6 +399,42 @@ export class Battlefield {
     this.swing = !this.swing;
   }
 
+  // ---- the machine from the Garage
+
+  private machineStrikes({ does, amount, big }: { does: 'hit' | 'loot' | 'moves' | 'bonk'; amount: number; big: boolean }): void {
+    const now = performance.now();
+    this.machineHit = { at: now, big };
+    if (!this.unit) return;
+    const unit = this.guyUnit();
+    const style = this.state.settings.numberStyle;
+    const loot = does === 'loot';
+    const [x, y] = loot || does === 'moves' ? [this.machineX() + unit * 0.4, this.height * GROUND - unit * 1.05] : [this.width * random(0.7, 0.85), this.height * GROUND - this.enemyUnit() * 1.1];
+    const text = loot ? `+${format(amount, style)}` : does === 'moves' ? 'WAKE UP!' : big ? 'CLANG!' : 'CLONK';
+    if (!loot && !this.motion.words) return;
+    this.add({ kind: 'number', text, x, y, vx: 0, vy: -36, size: clamp(this.height * (big ? 0.085 : 0.055), 16, big ? 40 : 26), turn: loot ? 0 : random(-0.12, 0.12), life: 900, color: loot ? COLORS.green : COLORS.blue });
+  }
+
+  private machineX(): number {
+    return this.guyX - this.unit * 1.2;
+  }
+
+  private drawMachine(frame: number): void {
+    const { garage } = this.state;
+    if (!garage.built) return;
+    const since = this.now - this.machineHit.at;
+    const scale = (this.unit / 100) * 1.15;
+    const still = this.motion.still;
+    // It rears up, throws itself forward, and rolls back.
+    const go = since < 700 ? Math.sin(Math.min(1, since / 700) * Math.PI) : 0;
+    const x = this.machineX() + (still ? 0 : go * this.unit * 0.5);
+    const y = this.height * GROUND + (this.scene() ? 0 : 14) - (still ? 0 : Math.abs(Math.sin(this.now / 170)) * 1.4);
+    const swing = since < 700 ? (since < 160 ? -0.7 * (since / 160) : -0.7 + 1.9 * easeOut((since - 160) / 180)) * (since > 420 ? 1 - (since - 420) / 280 : 1) : 0;
+    const depth = -this.unit * 0.95;
+    const [toolX, toolY] = toolSpot(garage);
+    this.put(machineBase(garage), x, y, scale, frame, { depth, turn: still ? 0 : -go * 0.12 });
+    this.put(machineTool(garage), x + toolX * scale, y + toolY * scale, scale, frame, { depth: depth - 2, turn: swing * (this.machineHit.big ? 1.2 : 1) });
+  }
+
   // ---- the ruler throws lunch
 
   /** How far the lunch has come, from 0 to 1 at Guy. */
@@ -522,6 +560,7 @@ export class Battlefield {
     const now = performance.now();
     if (event.type === 'bought') this.hops[event.weapon] = now;
     else if (event.type === 'trampled') this.stampede = now;
+    else if (event.type === 'strike') this.machineStrikes(event);
     else if (event.type === 'moveUsed') this.volley(event.move, event.power);
     else if ((event.type === 'captured' || event.type === 'worldRetaken') && this.squad) {
       if (event.type === 'captured' && (event.how === 'nuke' || event.capital)) {
@@ -688,6 +727,7 @@ export class Battlefield {
     if (started) this.drawEnemies(frame);
     this.drawArmy(frame);
     if (this.now - this.stampede < 1700) this.drawStampede(frame);
+    if (started) this.drawMachine(frame);
     this.drawGuy(frame);
     if (started) this.drawShots(frame);
     this.drawSaucers(frame);

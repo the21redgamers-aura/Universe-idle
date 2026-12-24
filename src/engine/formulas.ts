@@ -1,5 +1,5 @@
 /** Every formula from section 4. Pure functions: nothing in here changes the state. */
-import { souvenirMult } from './souvenirs.ts';
+import { gearMult } from './souvenirs.ts';
 import { beaterOf, handsAreOn, throwMult, throwsAt } from './guards.ts';
 import { CHALLENGES } from '../data/challenges.ts';
 import type { Bonus, ChallengeDef, ChallengeRule, FriendDef, Hand, LevelDef, RelicDef, RelicEffect, SpecialDef, SpecialKind, StanceDef, RoadDef, StartDef, TerritoryDef, TopicDef, TrophyReward } from '../data/types.ts';
@@ -416,7 +416,7 @@ export function globalMult(state: GameState, run: RunState = state.run): number 
     rulerMult(state) *
     (ruleOf(state).lootMult ?? 1) *
     (roadOf(state).loot ?? 1) *
-    souvenirMult(state, 'loot')
+    gearMult(state, 'loot')
   );
 }
 
@@ -465,7 +465,7 @@ export function bonkValue(state: GameState, run: RunState = state.run): number {
   const doubles = Math.min(run.bonkUpgrades, doublingUpgrades);
   const shares = Math.max(0, run.bonkUpgrades - doublingUpgrades);
   const share = lootShare * shares + (perkTotals(state).relic.bonkShare ?? 0);
-  const all = (pow(2, doubles) * globalMult(state, run) + share * might(state, run) * frenzyMult(state)) * perkTotals(state).bonkMult * (roadOf(state).bonk ?? 1) * souvenirMult(state, 'bonk');
+  const all = (pow(2, doubles) * globalMult(state, run) + share * might(state, run) * frenzyMult(state)) * perkTotals(state).bonkMult * (roadOf(state).bonk ?? 1) * gearMult(state, 'bonk');
   return Math.min(RULES.endings.biggest, all);
 }
 
@@ -573,7 +573,7 @@ export function roadOf(state: GameState): Partial<RoadDef> {
 export function conquestMult(state: GameState): number {
   // The loot of the road is already in the income, so it is taken out here again.
   const { fight = 1, loot = 1 } = roadOf(state);
-  return (fight / loot) * souvenirMult(state, 'fight') * startOf(state).conquestMult * perkTotals(state).conquestMult * wallMult(state) * handMult(state) * (stanceOf(state)?.conquestMult ?? 1);
+  return (fight / loot) * gearMult(state, 'fight') * startOf(state).conquestMult * perkTotals(state).conquestMult * wallMult(state) * handMult(state) * (stanceOf(state)?.conquestMult ?? 1);
 }
 
 // ---------------------------------------------------------------- rock, paper, scissors

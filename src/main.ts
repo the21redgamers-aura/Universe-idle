@@ -37,6 +37,9 @@ import { createScrapbook } from './ui/scrapbook.ts';
 import { createShop } from './ui/shop.ts';
 import { Sound } from './ui/sound.ts';
 import { playReveal, playZoomOut } from './ui/telescope.ts';
+import { GARAGE } from './data/garage.ts';
+import { addScrap, garageOpen } from './engine/garage.ts';
+import { openGarage } from './ui/garage.ts';
 import { openSouvenirDialog } from './ui/souvenirs.ts';
 import { openTravelDialog } from './ui/travel.ts';
 import { createTopbar } from './ui/topbar.ts';
@@ -83,9 +86,11 @@ const battlefield = new Battlefield(el('canvas', 'battlefield'), {
   raidOver(raid) {
     const { stats } = game.state;
     const best = raid.points > stats.bestRaid;
+    const pieces = Math.floor(raid.points / GARAGE.scrap.raidPointsPerPiece);
+    addScrap(game.state, pieces);
     stats.bestRaid = Math.max(stats.bestRaid, raid.points);
     sound.play(best ? 'fanfare' : 'paper');
-    ui.say(raid.points === 0 ? 'The pantry is safe. This time.' : `Raid over: ${raid.caught} ${raid.caught === 1 ? 'snack' : 'snacks'}, ${raid.points} points.${best ? ' Your best one yet!' : ''}`);
+    ui.say(raid.points === 0 ? 'The pantry is safe. This time.' : `Raid over: ${raid.caught} ${raid.caught === 1 ? 'snack' : 'snacks'}, ${raid.points} points${pieces > 0 && garageOpen(game.state) ? ` and ${pieces} scrap` : ''}.${best ? ' Your best one yet!' : ''}`);
     refresh();
   },
   hitSaucer(i) {
@@ -117,6 +122,7 @@ const ui: Ui = {
     refresh();
   },
   fightIsBig: () => page.classList.contains('fight-big'),
+  openGarage: () => openGarage(ui),
   openSouvenirs: () => openSouvenirDialog(ui),
   openTravel: () => openTravelDialog(ui, travel, () => zoomOut(null)),
   lookUp,

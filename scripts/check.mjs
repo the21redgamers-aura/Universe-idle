@@ -904,6 +904,25 @@ const CHECKS = {
     await wait(1500);
     is((await hideThen(page)).settings.music === 0.7, 'the slider did not stick');
   }],
+  'the Garage: build a machine, make it better, and see it strike': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.garage.scrap = 20;
+    return s;
+  }, async (page) => {
+    const open = async () => { await page.locator('.garage-button').click(); await wait(1000); };
+    await open();
+    await page.getByRole('button', { name: 'Build it!' }).click();
+    await page.locator('.part').nth(6).click();
+    await page.locator('.garage-up').first().click();
+    is((await page.locator('.garage-name').innerText()) === 'The Steam Shopping Cart', 'the kettle is not on');
+    await page.getByRole('button', { name: 'Back to work' }).click();
+    const box = await page.locator('.tools').boundingBox();
+    const side = await page.locator('.field').boundingBox();
+    is(box.x + box.width <= side.x + side.width + 1, 'the buttons stick out');
+    await wait(6000);
+    const { garage } = await hideThen(page);
+    is(garage.scrap >= 7 && garage.engine === 'kettle' && garage.levels[0] === 2 && garage.strikes > 0, `wrong machine: ${JSON.stringify(garage)}`);
+  }],
   'Buy all buys every yellow upgrade': [WIDE, () => MOMENTS.spaceLate.state(), async (page) => {
     const ready = page.locator('.offer.ready:not(.gone)');
     is((await ready.count()) > 2, 'too little to buy for this check');

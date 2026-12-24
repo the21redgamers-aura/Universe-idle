@@ -1,12 +1,13 @@
 /** Souvenirs: one of three after every capital, kept until Guy retires. The list is in data/souvenirs.ts. */
 import { SOUVENIR_CHOICES, SOUVENIRS } from '../data/souvenirs.ts';
 import type { SouvenirDef, SouvenirEffect } from '../data/types.ts';
+import { bodyMult } from './garage.ts';
 import { rngFor } from './rng.ts';
 import { levelOf, type GameState } from './state.ts';
 
-/** Everything Guy carries, multiplied together. */
-export function souvenirMult(state: GameState, effect: SouvenirEffect): number {
-  let mult = 1;
+/** Everything Guy carries, multiplied together, and the body of his machine. */
+export function gearMult(state: GameState, effect: SouvenirEffect): number {
+  let mult = bodyMult(state, effect);
   for (const id of state.run.souvenirs) mult *= SOUVENIRS.find((one) => one.id === id)?.[effect] ?? 1;
   return mult;
 }

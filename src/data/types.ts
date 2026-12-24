@@ -145,6 +145,29 @@ export interface SouvenirDef extends Partial<Record<SouvenirEffect, number>> {
   joke: string;
 }
 
+export type PartSlot = 'body' | 'engine' | 'tool';
+/** A part of the machine in the Garage. Which of the numbers it has depends on the slot. */
+export interface PartDef {
+  id: string;
+  slot: PartSlot;
+  name: string;
+  /** Pieces of scrap. */
+  cost: number;
+  text: string;
+  /** Body: what it makes bigger, and by how much for every level. */
+  helps?: SouvenirEffect | 'engine';
+  per?: number;
+  /** Engine: seconds between two strikes, how strong they are, and which ones are special. */
+  every?: [number, number];
+  power?: number;
+  bigEvery?: number;
+  bigPower?: number;
+  /** Tool: what a strike does, and how many seconds of the army, bonks or seconds of rest it is worth. */
+  does?: 'hit' | 'loot' | 'moves' | 'bonk';
+  worth?: number;
+  siege?: number;
+}
+
 /** A level where a conquered place can get fed up with you. Only while playing, one at a time, and it always ends. */
 export interface RebellionDef {
   /** Capitals in one run before the first one ever. */
