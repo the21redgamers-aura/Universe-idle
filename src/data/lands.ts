@@ -1,6 +1,22 @@
 /** What the 3D looks put around a fight. Colors and amounts only; `src/ui/three/land.ts` builds it. */
 export type Biome = 'meadow' | 'desert' | 'snow' | 'jungle' | 'savanna' | 'moon' | 'crystal' | 'deep' | 'paper';
 
+/** Small things in the air. Sizes and speeds in units of 1/400 of the screen, per second. */
+export interface AirDef {
+  color: string;
+  count: number;
+  size: number;
+  /** Down, or up when it is below 0. */
+  fall: number;
+  drift: number;
+  wobble: number;
+  /** How high up they start. */
+  tall: number;
+  strength: number;
+  /** Width for its height. Rain is thin. */
+  thin?: number;
+}
+
 export interface LandDef {
   ground: string;
   /** A second ground color, for patches. */
@@ -32,6 +48,44 @@ export const LANDS: Record<Biome, LandDef> = {
   deep: { ground: '#3f74ae', patch: '#4a82bc', hills: '#2f5c98', far: '#274c86', rock: '#6f9cd0', leaf: '#6fe0d0', grass: 0.2, peaks: 0.8, tree: 'crystal', trees: 26, day: ['#061838', '#2f7ab8'], night: ['#061838', '#2f7ab8'], stars: true },
   paper: { ground: '#d8bd8a', patch: '#e2ca9a', hills: '#c4a26c', far: '#b89a78', rock: '#a88a62', leaf: '#8a9a4e', grass: 0.35, peaks: 0.6, tree: 'round', trees: 26, day: ['#e8b87a', '#fbeccb'], night: ['#e8b87a', '#fbeccb'] },
 };
+
+export const AIR: Record<Biome | 'rain', AirDef> = {
+  meadow: { color: '#ffffff', count: 46, size: 6, fall: 7, drift: 26, wobble: 16, tall: 330, strength: 0.85 },
+  savanna: { color: '#f6e6a8', count: 60, size: 5, fall: 4, drift: 40, wobble: 12, tall: 240, strength: 0.8 },
+  desert: { color: '#fbe3ae', count: 170, size: 5, fall: 5, drift: 150, wobble: 8, tall: 150, strength: 0.75 },
+  snow: { color: '#ffffff', count: 460, size: 7, fall: 46, drift: 16, wobble: 13, tall: 560, strength: 0.95 },
+  jungle: { color: '#f4ff9a', count: 60, size: 6, fall: -7, drift: 5, wobble: 26, tall: 260, strength: 0.9 },
+  moon: { color: '#d9d4f4', count: 46, size: 4, fall: -3, drift: 5, wobble: 8, tall: 260, strength: 0.6 },
+  crystal: { color: '#ffb6f2', count: 120, size: 6, fall: -12, drift: 4, wobble: 10, tall: 380, strength: 0.85 },
+  deep: { color: '#a8f4ff', count: 110, size: 7, fall: -24, drift: 0, wobble: 7, tall: 460, strength: 0.6 },
+  paper: { color: '#fffaf0', count: 70, size: 9, fall: 16, drift: 34, wobble: 24, tall: 420, strength: 0.95 },
+  rain: { color: '#dcebfa', count: 520, size: 26, fall: 520, drift: 26, wobble: 0, tall: 560, strength: 0.6, thin: 0.06 },
+};
+/** Waffles taste better indoors. */
+export const RAINY: readonly string[] = ['belgium', 'chile', 'thailand', 'unitedStates'];
+
+export const airOf = (level: string, place: string): AirDef => AIR[RAINY.includes(place) ? 'rain' : LAND_OF_PLACE[place] ?? LAND_OF_LEVEL[level] ?? 'meadow'];
+/** Pen strokes take more room than dots, so the drawn looks show this share of them. */
+export const DRAWN_AIR = 0.14;
+
+/** What time it is at a place. The colors are mixed into the sky, `amount` says how much. */
+export interface HourDef {
+  high: string;
+  low: string;
+  amount: number;
+  sun: string;
+  strength: number;
+  /** Where the light comes from, in heights of the stage. */
+  from: [number, number, number];
+}
+export const HOURS: Record<'noon' | 'morning' | 'evening' | 'gray', HourDef> = {
+  noon: { high: '#ffffff', low: '#ffffff', amount: 0, sun: '#ffffff', strength: 1, from: [-0.95, 1.7, 1.05] },
+  morning: { high: '#8fb4ea', low: '#ffd9c4', amount: 0.55, sun: '#ffe2c4', strength: 0.96, from: [-1.35, 1.1, 0.95] },
+  evening: { high: '#6b78c4', low: '#ffbe85', amount: 0.62, sun: '#ffc78e', strength: 1.02, from: [1.35, 1, 0.95] },
+  gray: { high: '#7f8fa3', low: '#c3cdd6', amount: 0.8, sun: '#dfe8f2', strength: 0.62, from: [-0.6, 1.8, 0.9] },
+};
+/** Every next place is a bit later in the day. */
+export const DAY: readonly (keyof typeof HOURS)[] = ['noon', 'morning', 'noon', 'evening'];
 
 /** Per level, and for single places that look different. */
 export const LAND_OF_LEVEL: Record<string, Biome> = { earth: 'meadow', solar: 'moon', galaxy: 'crystal', universe: 'deep', multiverse: 'paper' };

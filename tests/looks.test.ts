@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { LAND_OF_LEVEL, LAND_OF_PLACE, landOf, LANDS } from '../src/data/lands.ts';
+import { AIR, airOf, LAND_OF_LEVEL, LAND_OF_PLACE, landOf, LANDS, RAINY } from '../src/data/lands.ts';
 import { LEVELS } from '../src/data/levels/index.ts';
 import { bitArt } from '../src/ui/art/bits.ts';
 import { defenderArt } from '../src/ui/art/defenders.ts';
@@ -47,7 +47,8 @@ describe('the four looks', () => {
     for (const { level, id } of places) expect(Object.values(LANDS)).toContain(landOf(level, id));
     expect(Object.keys(LAND_OF_LEVEL).sort()).toEqual(Object.keys(LEVELS).sort());
     const ids = places.map((place) => place.id);
-    expect(Object.keys(LAND_OF_PLACE).filter((id) => !ids.includes(id))).toEqual([]);
+    expect([...Object.keys(LAND_OF_PLACE), ...RAINY].filter((id) => !ids.includes(id))).toEqual([]);
+    for (const { level, id } of places) expect(airOf(level, id)).toBe(AIR[RAINY.includes(id) ? 'rain' : LAND_OF_PLACE[id] ?? LAND_OF_LEVEL[level]]);
   });
 
   it('builds a clean model of every weapon, defender, postcard thing and Guy', () => {

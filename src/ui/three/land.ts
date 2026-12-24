@@ -1,12 +1,13 @@
 /** The land around a fight: sky, hills, trees, rocks and grass, in three very different styles. One unit is 1/400 of the screen. */
 import {
   BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh,
-  Matrix4, Mesh, PlaneGeometry, Quaternion, ShaderMaterial, SphereGeometry, Vector3, type Material, type MeshStandardMaterial,
+  Matrix4, Mesh, PlaneGeometry, Points, Quaternion, ShaderMaterial, SphereGeometry, Vector3, type Material, type MeshStandardMaterial,
 } from 'three';
-import type { LandDef } from '../../data/lands.ts';
+import type { AirDef, LandDef } from '../../data/lands.ts';
 import type { Look3D } from './colors.ts';
 import { painted } from './materials.ts';
 import { along, at, Mesher } from './mesher.ts';
+import { buildAir } from './weather.ts';
 
 const SKY = 9000;
 /** The ground goes on until it is under the buttons. */
@@ -16,6 +17,9 @@ const FREE = { front: 46, back: -330 };
 
 export interface Land {
   group: Group;
+  /** The two colors of the sky, and how many pixels tall the picture is for what is in the air. */
+  sky: { high: { value: Color }; low: { value: Color } };
+  pixels: { value: number } | null;
   time: { value: number };
   dispose(): void;
 }
@@ -342,7 +346,7 @@ function cloudsOf(look: Look3D, roll: () => number): BufferGeometry {
 }
 
 /** `rich` from 0 to 1: how much grass a computer can take. */
-export function buildLand(def: LandDef, look: Look3D, night: boolean, rich: number, salt: number): Land {
+export function buildLand(def: LandDef, look: Look3D, night: boolean, rich: number, salt: number, air: AirDef | null = null): Land {
   const group = new Group();
   const time = { value: 0 };
   const roll = dice(1000 + salt * 77);
@@ -350,7 +354,8 @@ export function buildLand(def: LandDef, look: Look3D, night: boolean, rich: numb
   const rock = new Color(def.rock);
   if (look === 'real') { leaf.multiplyScalar(0.8); rock.multiplyScalar(0.9); }
   if (look === 'blocks') leaf.offsetHSL(0, 0.12, 0.02);
-  group.add(sky(look, night ? def.night : def.day, Boolean(def.stars), night, time));
+  const dome = sky(look, night ? def.night : def.day, Boolean(def.stars), night, time);
+  group.add(dome);
   const floor = terrain(def, look);
   floor.receiveShadow = true;
   group.add(floor, mountains(def, look, (night ? def.night : def.day)[1]));
@@ -400,11 +405,15 @@ export function buildLand(def: LandDef, look: Look3D, night: boolean, rich: numb
     if (night) for (const m of [puffs.material].flat()) (m as unknown as { color: Color }).color.set('#5a6288');
     group.add(puffs);
   }
+  const flying = air && buildAir(air, look, rich, time);
+  if (flying) group.add(flying);
+  const { high, low } = (dome.material as ShaderMaterial).uniforms as Land['sky'];
   return {
-    group, time,
+    group, time, sky: { high, low },
+    pixels: flying ? ((flying.material as ShaderMaterial).uniforms.pixels as { value: number }) : null,
     dispose() {
       group.traverse((thing) => {
-        if (!(thing instanceof Mesh)) return;
+        if (!(thing instanceof Mesh || thing instanceof Points)) return;
         thing.geometry.dispose();
         for (const material of [thing.material].flat()) material.dispose();
       });

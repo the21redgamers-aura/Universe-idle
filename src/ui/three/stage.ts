@@ -6,7 +6,7 @@ import {
   ACESFilmicToneMapping, Color, DirectionalLight, Fog, HemisphereLight, InstancedMesh, Matrix4, NoToneMapping, PCFShadowMap,
   PerspectiveCamera, Quaternion, Scene, SRGBColorSpace, Vector3, WebGLRenderer, type BufferGeometry, type Material,
 } from 'three';
-import { LAND_OF_LEVEL, LAND_OF_PLACE, LANDS } from '../../data/lands.ts';
+import { AIR, DAY, HOURS, LAND_OF_LEVEL, LAND_OF_PLACE, LANDS, RAINY, type LandDef } from '../../data/lands.ts';
 import type { Doodle } from '../art/pen.ts';
 import type { Look3D } from './colors.ts';
 import { buildLand, type Land } from './land.ts';
@@ -29,6 +29,8 @@ const QUALITIES = [
   { pixels: 0.75, shadow: 1024, grass: 0.35 },
   { pixels: 0.6, shadow: 0, grass: 0.2 },
 ];
+/** How long the light takes to change when you move on, in seconds. */
+const DUSK = 1.6;
 const SLOW_MS = 27;
 const FRAMES_TO_JUDGE = 45;
 
@@ -81,6 +83,10 @@ export class Stage {
   private land: Land | null = null;
   private landKey = '';
   private look: Look3D = 'poly';
+  private hourKey = '';
+  /** The light now, and the light it is changing to. */
+  private readonly light = { high: new Color(), low: new Color(), sun: new Color(), from: new Vector3(), strength: 1 };
+  private readonly goal = { high: new Color(), low: new Color(), sun: new Color(), from: new Vector3(), strength: 1 };
   private body!: Material;
   private clear!: Material;
   private readonly crowds = new Map<BufferGeometry, InstancedMesh>();
@@ -156,9 +162,10 @@ export class Stage {
     this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
     const unit = height / LAND_TALL;
     this.land?.group.scale.setScalar(unit);
+    if (this.land?.pixels) this.land.pixels.value = this.canvas.height / 2;
     if (this.scene.fog instanceof Fog) Object.assign(this.scene.fog, { near: height * FOG[0], far: height * FOG[1] });
     const { shadow: cast } = this.sun;
-    this.sun.position.set(-height * 0.95, height * 1.7, height * 1.05);
+    this.sun.position.copy(this.light.from).multiplyScalar(height);
     this.sun.target.position.set(0, 0, -height * 0.25);
     this.sun.castShadow = shadow > 0;
     cast.mapSize.set(Math.max(1, shadow), Math.max(1, shadow));
@@ -172,29 +179,68 @@ export class Stage {
   }
 
   /** The land belongs to the place you fight for. */
-  setPlace(level: string, place: string, night: boolean): void {
+  setPlace(level: string, place: string, night: boolean, number: number): void {
     const biome = LAND_OF_PLACE[place] ?? LAND_OF_LEVEL[level] ?? 'meadow';
-    const key = [biome, night, this.look, this.quality].join();
-    if (key === this.landKey) return;
+    const rain = RAINY.includes(place);
+    const key = [biome, rain, night, this.look, this.quality].join();
+    const hour = `${key}/${number}`;
+    if (hour === this.hourKey) return;
+    this.hourKey = hour;
+    if (key === this.landKey) {
+      this.setHour(LANDS[biome], night, rain, number);
+      return;
+    }
     this.landKey = key;
     if (this.land) {
       this.scene.remove(this.land.group);
       this.land.dispose();
     }
     const def = LANDS[biome];
-    this.land = buildLand(def, this.look, night, QUALITIES[this.quality].grass, biome.length);
+    this.land = buildLand(def, this.look, night, QUALITIES[this.quality].grass, biome.length, AIR[rain ? 'rain' : biome]);
+    if (this.land.pixels) this.land.pixels.value = this.canvas.height / 2;
     this.land.group.scale.setScalar(this.frame.height / LAND_TALL);
     this.scene.add(this.land.group);
-    const real = this.look === 'real';
     const [high, low] = night ? def.night : def.day;
     const dark = night || Boolean(def.stars);
+    const real = this.look === 'real';
     this.scene.fog = new Fog(new Color(low), this.frame.height * FOG[0], this.frame.height * FOG[1]);
-    this.sun.color.set(dark ? '#cfd8ff' : real ? '#ffedd0' : '#fff3dc');
-    // A real night is darker than space, where the sun still shines.
-    this.sun.intensity = def.stars ? (real ? 2.7 : 1.9) : night ? 1.15 : real ? 3.4 : 2.5;
     this.air.color.set(high).lerp(new Color('#ffffff'), dark ? 0.55 : 0.6);
     this.air.groundColor.set(def.ground).lerp(new Color('#7a6a6a'), 0.4);
     this.air.intensity = night && !def.stars ? 0.85 : real && !dark ? 1.15 : 1.35;
+    this.setHour(def, night, rain, number);
+    this.shine(1);
+  }
+
+  /** What time it is here. Places in space and dark mode have their own light. */
+  private setHour(def: LandDef, night: boolean, rain: boolean, number: number): void {
+    const real = this.look === 'real';
+    const dark = night || Boolean(def.stars);
+    const hour = HOURS[dark ? 'noon' : rain ? 'gray' : DAY[number % DAY.length]];
+    const [high, low] = night ? def.night : def.day;
+    const { goal } = this;
+    goal.high.set(high).lerp(new Color(hour.high), hour.amount);
+    goal.low.set(low).lerp(new Color(hour.low), hour.amount);
+    goal.sun.set(dark ? '#cfd8ff' : real ? '#ffedd0' : '#fff3dc').multiply(new Color(hour.sun));
+    // A real night is darker than space, where the sun still shines.
+    goal.strength = (def.stars ? (real ? 2.7 : 1.9) : night ? 1.15 : real ? 3.4 : 2.5) * hour.strength;
+    goal.from.set(...hour.from);
+  }
+
+  /** Move the light a share of the way. */
+  private shine(share: number): void {
+    const { light, goal, land } = this;
+    if (!land) return;
+    light.high.lerp(goal.high, share);
+    light.low.lerp(goal.low, share);
+    light.sun.lerp(goal.sun, share);
+    light.from.lerp(goal.from, share);
+    light.strength += (goal.strength - light.strength) * share;
+    land.sky.high.value.copy(light.high);
+    land.sky.low.value.copy(light.low);
+    this.scene.fog?.color.copy(light.low);
+    this.sun.color.copy(light.sun);
+    this.sun.intensity = light.strength;
+    this.sun.position.copy(light.from).multiplyScalar(this.frame.height);
   }
 
   begin(): void {
@@ -272,6 +318,7 @@ export class Stage {
     if (this.skipped < this.every) return false;
     this.skipped = 0;
     if (this.land && !still) this.land.time.value = now / 1000;
+    this.shine(still ? 1 : 1 - Math.exp(-Math.min(0.1, Math.max(0, now - this.last) / 1000) * (3 / DUSK)));
     for (const mesh of this.crowds.values()) mesh.visible = mesh.count > 0;
     this.renderer.render(this.scene, this.camera);
     const took = now - this.last;

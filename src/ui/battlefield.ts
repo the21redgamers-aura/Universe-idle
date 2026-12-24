@@ -22,6 +22,7 @@ import { finaleArt, lookOf, projectileArt, weaponArt } from './art/looks.ts';
 import { figureCounts, formation, ROW_STEP, type Formation, type Slot } from './formation.ts';
 import { drawDiorama } from './diorama.ts';
 import { sceneryArt } from './art/scenery.ts';
+import { airOf, DRAWN_AIR } from '../data/lands.ts';
 import { FADE_LEVELS, fontNow, lookNow, Sprites } from './sprites.ts';
 import { can3D, Stage, type Pose } from './three/stage.ts';
 
@@ -724,6 +725,7 @@ export class Battlefield {
     if (!scene && (look === 'notebook' || !outside)) this.drawGround(frame);
     const started = Boolean(state.progress.unlocked.shop);
     if (started) this.drawView();
+    if (started && !scene) this.drawAir();
     if (started) this.drawEnemies(frame);
     this.drawArmy(frame);
     if (this.now - this.stampede < 1700) this.drawStampede(frame);
@@ -738,7 +740,7 @@ export class Battlefield {
     ctx.restore();
     if (scene) {
       scene.canvas.style.transform = this.shaken ? `translate(${this.shaken}px, ${-this.shaken * 0.6}px)` : '';
-      scene.setPlace(state.levelId, this.view.id, state.settings.dark);
+      scene.setPlace(state.levelId, this.view.id, state.settings.dark, state.run.conquered);
       if (scene.render(now, this.motion.still)) this.setFrame();
     }
   }
@@ -865,6 +867,32 @@ export class Battlefield {
     const scale = Math.min(0.52, 62 / (right - left)) * (unit / 100);
     const hop = this.motion.still ? 0 : Math.abs(Math.sin(this.now / 260)) * unit * 0.05;
     this.put(art, this.guyX - unit * 0.46, this.height * GROUND + (this.scene() ? 0 : 9) - hop, scale, frame, { depth: -unit * 0.35 });
+  }
+
+  /** Snow, seeds, sand or rain, with a pen. */
+  private drawAir(): void {
+    const { ctx, width, height } = this;
+    const { count, size, fall, drift, wobble, tall, thin } = airOf(this.state.levelId, this.view.id);
+    const unit = height / 400;
+    const time = this.motion.still ? 0 : this.now / 1000;
+    const drop = Math.min(tall, 400 * GROUND) * unit;
+    const seed = (i: number, salt: number): number => Math.abs(Math.sin(i * 12.9898 + salt) * 43758.5453) % 1;
+    const wrap = (value: number, size: number): number => ((value % size) + size) % size;
+    const reach = size * unit * 0.55;
+    ctx.strokeStyle = COLORS.gray;
+    ctx.lineWidth = 1.5;
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    for (let i = 1; i <= count * DRAWN_AIR; i++) {
+      const own = 0.7 + 0.6 * seed(i, 5);
+      const x = wrap(seed(i, 1) * width + time * drift * own * unit + Math.sin(time * own + i) * wobble * unit, width);
+      const y = height * GROUND - drop + wrap(seed(i, 2) * drop + time * fall * own * unit, drop);
+      if (thin) { ctx.moveTo(x, y); ctx.lineTo(x + 1, y + reach); }
+      else { ctx.moveTo(x + reach, y); ctx.arc(x, y, reach, 0, TAU * 0.86); }
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
   }
 
   /** Chalk dust, always in the same places. */

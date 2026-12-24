@@ -249,7 +249,7 @@ b { font-weight: 400; color: var(--blue); }
 .move-time { position: absolute; inset: auto 0 1px; font-size: 14px; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink, var(--gray)); }
 /* The key that presses it, and with more room its name. */
 .move-key { position: absolute; z-index: 1; top: 0; left: 3px; font-size: 14px; line-height: 1; color: var(--gray); }
-.move.ready .move-key { color: #333; }
+.move.ready :is(.move-key, .move-name) { color: #333; }
 .move-name { display: none; }
 .page.fight-big .move { display: grid; grid-template-columns: 38px auto; align-items: center; gap: 6px; width: auto; height: 50px; padding: 4px 12px 4px 12px; }
 .page.fight-big .move-art { height: 38px; }
@@ -859,7 +859,8 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 /* A phone has no number keys. */
 @media (max-width: 859px) {
   .move-key { display: none; }
-  .stances .mode { min-height: 44px; }
+  .stances .mode, .next-place { min-height: 44px; }
+  .next-place small { font-size: 15px; }
 }
 /* Six tabs on a narrow phone. */
 @media (max-width: 420px) {

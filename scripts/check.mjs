@@ -407,7 +407,7 @@ const CHECKS = {
     await tab(page, 'More');
     await page.getByRole('button', { name: 'Achievements' }).click();
     await wait(200);
-    is(await page.locator('.achievements li').count() === 64, 'there are not 64 achievements');
+    is(await page.locator('.achievements li').count() === 75, 'there are not 75 achievements');
     const before = await page.locator('.achievements .done').count();
     is(before > 0 && (await page.locator('.morale-words').innerText()).includes(`+${before}% loot`), 'Morale does not match');
     is((await page.locator('.achievements').innerText()).includes('Some doodles look nice in chalk.'), 'a secret has no hint');
