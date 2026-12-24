@@ -3,6 +3,7 @@ import './ui/style.css';
 import './ui/looks.css';
 import { DARES } from './data/dares.ts';
 import { RULES } from './data/rules.ts';
+import { raidCatch } from './engine/raids.ts';
 import { bonk, claimDrop, hitChance, hitSaucer, ruleNotebook, endChallenge, startChallenge, wantsToRetire } from './engine/actions.ts';
 import { PENS } from './data/pens.ts';
 import type { Ending } from './data/types.ts';
@@ -68,6 +69,18 @@ const battlefield = new Battlefield(el('canvas', 'battlefield'), {
     return bonk(game.state, weakSpot, game.emit);
   },
   claimDrop: () => claim(),
+  caught(points) {
+    sound.play(points === 0 ? 'goose' : points > 2 ? 'upgrade' : 'buy');
+    return raidCatch(game.state, points, game.emit);
+  },
+  raidOver(raid) {
+    const { stats } = game.state;
+    const best = raid.points > stats.bestRaid;
+    stats.bestRaid = Math.max(stats.bestRaid, raid.points);
+    sound.play(best ? 'fanfare' : 'paper');
+    ui.say(raid.points === 0 ? 'The pantry is safe. This time.' : `Raid over: ${raid.caught} ${raid.caught === 1 ? 'snack' : 'snacks'}, ${raid.points} points.${best ? ' Your best one yet!' : ''}`);
+    refresh();
+  },
   hitSaucer(i) {
     if (!limiter.allow(performance.now())) return false;
     sound.play('bonk');
@@ -619,7 +632,7 @@ window.addEventListener('keydown', (event) => {
   if (event.key === ' ') {
     if (usesSpace(focus)) return;
     event.preventDefault();
-    if (event.repeat || field.stopNeedle()) return;
+    if (event.repeat || field.stopNeedle() || battlefield.grabLowest()) return;
     holdingSpace = true;
     nextHold = performance.now() + 1000 / RULES.bonk.holdPerSecond;
     battlefield.bonk();
@@ -629,6 +642,8 @@ window.addEventListener('keydown', (event) => {
     battlefield.bonk();
   } else if (event.key.toLowerCase() === 'c' && game.state.run.drop) {
     claim();
+  } else if (event.key.toLowerCase() === 'r') {
+    field.raid();
   } else if (/^[1-9]$/.test(event.key)) {
     field.pressMove(Number(event.key) - 1);
   } else if (event.key.toUpperCase() === battlefield.weakKey()) {

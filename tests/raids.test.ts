@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import { LEVELS } from '../src/data/levels/index.ts';
+import { NOT_SNACKS, GOLD_SNACK, RAID, SNACKS } from '../src/data/raids.ts';
+import { arriveAtTarget, startSiege } from '../src/engine/actions.ts';
+import { currentTarget } from '../src/engine/formulas.ts';
+import { Raid, raidCatch, raidGift, raidPossible, snacksOf, startRaid } from '../src/engine/raids.ts';
+import { rngFor } from '../src/engine/rng.ts';
+import { fromCode, toCode } from '../src/engine/save.ts';
+import { tick } from '../src/engine/tick.ts';
+import { bitArt } from '../src/ui/art/bits.ts';
+import { game, N } from './helpers.ts';
+
+const slow = (at = 5) => game((s) => {
+  s.run.conquered = at;
+  s.run.owned[0] = 5;
+  s.progress.firstCapitalDone = true;
+  arriveAtTarget(s);
+});
+
+describe('raids', () => {
+  it('starts only where there is something to wait for, and then the pantry has to fill up', () => {
+    expect(raidPossible(slow(1))).toBe(false);
+    const s = slow();
+    expect(startRaid(s)).toBe(true);
+    expect(startRaid(s)).toBe(false);
+    for (let t = 0; t < RAID.restSeconds - 1; t++) tick(s, 1, rngFor({ seed: 1 }));
+    expect(startRaid(s)).toBe(false);
+    tick(s, 1.5, rngFor({ seed: 1 }));
+    expect(startRaid(s)).toBe(true);
+    const fast = slow();
+    fast.run.owned[8] = 500;
+    expect(raidPossible(fast)).toBe(false);
+  });
+
+  it('pays loot and hits the place, only while it goes on', () => {
+    const s = slow();
+    expect(raidCatch(s, 1)).toBe(0);
+    startRaid(s);
+    const { loot } = s.run;
+    const paid = raidCatch(s, 2);
+    expect(paid).toBeCloseTo(raidGift(s, 2));
+    expect(s.run.loot - loot).toBeGreaterThan(0);
+    expect(s.run.territoryDamage).toBeCloseTo(paid);
+    expect(raidCatch(s, 1e9)).toBeLessThanOrEqual(raidGift(s, RAID.goldPoints * 3) * 1.0001);
+  });
+
+  it('wears a wall down, and stays away from sieges', () => {
+    const s = slow(N.capitals[1]);
+    expect(currentTarget(s)!.capital).toBe(true);
+    const { wall } = s.run;
+    startRaid(s);
+    raidCatch(s, 3);
+    expect(s.run.wall).toBeCloseTo(wall * (1 - 3 * RAID.wallShare));
+    startSiege(s);
+    expect(raidPossible(s)).toBe(false);
+  });
+
+  it('throws about thirty snacks, and all of them come down before the end', () => {
+    const raid = new Raid(['pie'], rngFor({ seed: 7 }));
+    const seen = new Set();
+    while (!raid.done) {
+      raid.step(0.05);
+      raid.snacks.forEach((snack) => seen.add(snack));
+      for (const snack of raid.snacks) {
+        const { x, y } = raid.place(snack);
+        expect(x > 0 && x < 1 && y >= -1e-9 && y <= RAID.peak[1] + 1e-9).toBe(true);
+      }
+    }
+    expect(seen.size).toBeGreaterThan(22);
+    expect(seen.size).toBeLessThan(36);
+    expect(raid.snacks.length).toBeLessThan(2);
+  });
+
+  it('counts rows: more after some catches, back to one after a boot or a miss', () => {
+    const raid = new Raid(['pie'], rngFor({ seed: 3 }));
+    const throwOne = (kind: 'good' | 'bad' | 'gold') => {
+      raid.snacks.length = 0;
+      raid.snacks.push({ ref: 'pie', kind, age: 1.5, flight: 2, from: 0.8, to: 0.2, peak: 0.6, turn: 0 });
+      return raid.grabLowest()!.points;
+    };
+    for (let i = 1; i < RAID.streaks[0]; i++) expect(throwOne('good')).toBe(1);
+    expect(throwOne('good')).toBe(2);
+    expect(throwOne('gold')).toBe(2 * RAID.goldPoints);
+    expect(throwOne('bad')).toBe(0);
+    expect(throwOne('good')).toBe(1);
+    expect(raid.grab(() => 1)).toBeNull();
+    expect(raid.streak).toBe(0);
+  });
+
+  it('has a picture of everything in every pantry', () => {
+    for (const level of Object.values(LEVELS)) {
+      expect(SNACKS[level.id].length).toBeGreaterThan(3);
+      const s = slow();
+      for (const ref of [...SNACKS[level.id], ...NOT_SNACKS, GOLD_SNACK, ...snacksOf(s)]) expect(bitArt(ref).shapes.length, ref).toBeGreaterThan(0);
+    }
+  });
+
+  it('survives a save, but never with more time than there is', () => {
+    const s = slow();
+    startRaid(s);
+    s.run.raidLeft = 1e9;
+    s.run.raidIn = -5;
+    const back = fromCode(toCode(s)).run;
+    expect(back.raidLeft).toBe(RAID.seconds);
+    expect(back.raidIn).toBe(0);
+  });
+});

@@ -109,6 +109,9 @@ export interface RunState {
   dareFrom: number;
   /** Which dare comes next. */
   dareNext: number;
+  /** Seconds until the pantry can be raided again, and seconds left of the raid that is going on. */
+  raidIn: number;
+  raidLeft: number;
   /** The challenge this run is, or '' for a normal one. */
   challenge: string;
 }
@@ -196,6 +199,10 @@ export interface Stats {
   /** Stars won in Scrapbook games, and dares won. */
   starsWon: number;
   daresWon: number;
+  /** Raids started, the snacks caught in them, and the most points in one. */
+  raids: number;
+  snacksCaught: number;
+  bestRaid: number;
 }
 
 export const LOOKS = ['notebook', 'blocks', 'poly', 'real'] as const;
@@ -314,6 +321,8 @@ export function newRun(level: LevelDef, start: string): RunState {
     dareLeft: 0,
     dareFrom: 0,
     dareNext: 0,
+    raidIn: 0,
+    raidLeft: 0,
     roads: [],
     road: '',
     challenge: '',
@@ -416,6 +425,9 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       postcardsPlayed: 0,
       starsWon: 0,
       daresWon: 0,
+      raids: 0,
+      snacksCaught: 0,
+      bestRaid: 0,
     },
     settings: newSettings(),
     achievements: [],

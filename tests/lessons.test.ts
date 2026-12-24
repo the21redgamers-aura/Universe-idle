@@ -38,6 +38,7 @@ function everything(level = 'earth'): GameState {
   state.progress.firstCapitalDone = true;
   state.run.frenzy = 10;
   state.run.dare = 'quick';
+  state.stats.raids = 1;
   state.achievements = ['geologist'];
   state.progress.prestiges = RULES.prestige.trainingFrom;
   state.progress.perks = levelOf(state).perks.filter((perk) => perk.effect.quartermaster).map((perk) => perk.id);

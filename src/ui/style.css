@@ -279,7 +279,11 @@ b { font-weight: 400; color: var(--blue); }
 .page:not(.has-shop) .field { margin: 0 auto; width: 100%; grid-template-rows: minmax(0, 78%) auto; }
 
 .target { position: absolute; top: 2px; right: 0; width: 46%; max-width: 270px; text-align: right; pointer-events: none; }
-.target > button { pointer-events: auto; }
+.target button { pointer-events: auto; }
+.target-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 6px; }
+.raid-button { min-height: 36px; padding: 0 14px; font-variant-numeric: tabular-nums; }
+.raid-button.ready { background: var(--yellow); color: #333; border-color: var(--gray); }
+.raid-board { position: absolute; left: 50%; bottom: 0; translate: -50%; z-index: 5; padding: 2px 16px; font-size: 22px; white-space: nowrap; color: var(--note-ink); background: var(--note); border: 2px solid var(--gray); border-radius: var(--wonky); font-variant-numeric: tabular-nums; pointer-events: none; }
 .target-name { color: var(--red); font-size: 19px; line-height: 1.1; }
 .target .bar { margin: 3px 0 2px auto; }
 .target-status { font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -287,7 +291,7 @@ b { font-weight: 400; color: var(--blue); }
 .siege-button { pointer-events: auto; margin: 4px 0 0 2px; background: var(--paper); font-size: 24px; color: var(--red); border-color: var(--red); }
 .goal span { -webkit-box-decoration-break: clone; box-decoration-break: clone; background: linear-gradient(transparent 58%, color-mix(in srgb, var(--yellow) 45%, transparent) 58% 92%, transparent 92%); }
 .siege-estimate { padding: 2px 6px 3px; font-size: 16px; line-height: 1.15; background: var(--sheet); border-radius: 8px 5px 9px 4px; }
-.red-button { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; min-height: 44px; padding: 2px 12px 2px 6px; background: var(--paper); border: 2.5px solid var(--red); border-radius: var(--wonky); color: var(--red); cursor: pointer; font-variant-numeric: tabular-nums; }
+.red-button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 2px 12px 2px 6px; background: var(--paper); border: 2.5px solid var(--red); border-radius: var(--wonky); color: var(--red); cursor: pointer; font-variant-numeric: tabular-nums; }
 .red-button svg { width: 38px; height: 32px; }
 
 .corner { position: absolute; top: 2px; left: 0; width: 52%; max-width: 300px; display: grid; gap: 8px; justify-items: start; pointer-events: none; }

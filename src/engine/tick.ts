@@ -32,6 +32,8 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
   const { postcardRest } = state.progress;
   for (let i = 0; i < postcardRest.length; i++) postcardRest[i] = Math.max(0, postcardRest[i] - dt);
   run.nukeCooldown = Math.max(0, run.nukeCooldown - dt);
+  run.raidIn = Math.max(0, run.raidIn - dt);
+  run.raidLeft = Math.max(0, run.raidLeft - dt);
   for (let i = 0; i < run.moves.length; i++) run.moves[i] = Math.max(0, run.moves[i] - dt * (roadOf(state).moves ?? 1));
 
   // Income.

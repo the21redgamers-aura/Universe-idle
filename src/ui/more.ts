@@ -159,6 +159,7 @@ function statRows(state: GameState): [string, string][] {
   const { medalWord, placeWord, invaders } = levelOf(state);
   if (unlocked.map) rows.push(['Places ever taken', n(stats.territoriesEver)]);
   if (unlocked.siege) rows.push(['Sieges won', n(stats.siegesWon)], ['Sieges lost', n(stats.siegesLost)]);
+  if (stats.raids > 0) rows.push(['Pantries raided', n(stats.raids)], ['Snacks caught', n(stats.snacksCaught)], ['Best raid', `${n(stats.bestRaid)} points`]);
   if (unlocked.drops) rows.push(['Supply drops caught', n(stats.dropsCaught)], ['Geese caught', n(stats.geeseCaught)]);
   if (progress.prestiges > 0) {
     rows.push([`${capitalized(medalWord[1])} earned`, n(progress.medalsEarned)], ['Guys retired', n(generationOf(state) - 1)],

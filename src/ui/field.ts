@@ -2,6 +2,8 @@
 import { toPicture } from './sprites.ts';
 import { DARE_PRIZES, DARES } from '../data/dares.ts';
 import { acceptDare, dareCount, dropDare, prizeGift, prizeHelps, takePrize } from '../engine/dares.ts';
+import { RAID } from '../data/raids.ts';
+import { Raid, raidGift, raidPossible, snacksOf, startRaid } from '../engine/raids.ts';
 import { RULES } from '../data/rules.ts';
 import { nuke, setStance, startSiege, takeRoad, bribe, crush } from '../engine/actions.ts';
 import { HANDS, type DarePrizeDef, type Stance } from '../data/types.ts';
@@ -34,6 +36,8 @@ export interface Field extends Part {
   clearMessages(): void;
   /** Stops the needle of a Move, if one is swinging. */
   stopNeedle(): boolean;
+  /** The R key: kick the pantry open. */
+  raid(): void;
   /** The number keys press the Moves. */
   pressMove(index: number): void;
 }
@@ -77,7 +81,27 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
     };
   }, false);
   const duel = el('div', 'duel');
-  const target = el('div', 'target', name, bar.root, status, duel, redButton);
+  const raid = (): void => {
+    const { state } = ui.game;
+    if (battlefield.raid || !startRaid(state)) return;
+    battlefield.raid = new Raid(snacksOf(state), ui.game.rng);
+    ui.sound.play('siege');
+    ui.refresh();
+  };
+  const raidButton = button('mode raid-button', raid, 'Raid!');
+  withCard(raidButton, () => {
+    const { state } = ui.game;
+    return {
+      title: 'Raid the pantry',
+      lines: [
+        `Snacks fly out for ${RAID.seconds} seconds. Click them, or press Space for the lowest one. Not the boots!`,
+        `Each one pays <b>${number(state, raidGift(state))}</b> loot and ${atCapital(state) ? `breaks ${formatPercent(RAID.wallShare)} of the wall` : 'hits just as hard'}. ${RAID.streaks[0]} in a row count 2x, ${RAID.streaks[1]} in a row 3x.`,
+        state.run.raidIn > 0 ? `The pantry is full again in ${formatTime(state.run.raidIn)}.` : 'The R key works too.',
+      ],
+    };
+  }, false);
+  const raidBoard = el('div', 'raid-board');
+  const target = el('div', 'target', name, bar.root, status, duel, el('div', 'target-buttons', raidButton, redButton));
 
   // ---- notes and messages, top left
   const messages = el('div', 'messages');
@@ -244,7 +268,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   roadBox.setAttribute('aria-label', 'Which road to take');
 
   const strip = el('div', 'strip', el('div', 'choices', stanceBox, roadBox, handBox), el('div', 'strip-start', moves.root), bonkButton, el('div', 'strip-end', tools));
-  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, buffs, protest, dare, moves.needle), strip);
+  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, buffs, protest, dare, raidBoard, moves.needle), strip);
   root.setAttribute('aria-label', 'Battlefield');
 
   const waiting: { text: string; kind: string }[] = [];
@@ -266,6 +290,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   return {
     root,
     stopNeedle: () => moves.stop(),
+    raid,
     pressMove: (index) => moves.press(index),
     say(text, kind = 'good') {
       waiting.push({ text, kind });
@@ -345,9 +370,16 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
         setOff(crushButton, !canCrush(state));
         setOff(bribeButton, run.loot < bribeCost(state));
       }
+      const going = battlefield.raid;
+      setHidden(raidButton, !unlocked.map || !raidPossible(state));
+      setClass(raidButton, 'ready', run.raidIn === 0);
+      setOff(raidButton, run.raidIn > 0);
+      setText(raidButton, going ? 'Catch!' : run.raidIn > 0 ? `Raid in ${formatTime(run.raidIn)}` : 'Raid!');
+      setHidden(raidBoard, !going);
+      if (going) setText(raidBoard, `${Math.ceil(going.left)} s, ${going.points} points${going.mult > 1 ? `, ${going.mult}x!` : ''}`);
       const { dare: open, dareStage } = run;
       const def = DARES.find(({ id }) => id === open);
-      setHidden(dare, !def || run.rebels >= 0 || run.siege !== null);
+      setHidden(dare, !def || battlefield.raid !== null || run.rebels >= 0 || run.siege !== null);
       if (def) {
         const count = def.goal > 1 ? ` ${Math.floor(dareCount(state))} of ${def.goal},` : '';
         setText(dareText, dareStage === 'offer' ? `Dare: ${def.text}` : dareStage === 'on' ? `${def.text}${count} ${formatTime(run.dareLeft)} left` : 'You did it! Pick a prize:');

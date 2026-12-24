@@ -12,6 +12,9 @@ import {
   starArt, type GuyPose, type Looks,
 } from './art/scene.ts';
 import { handArt } from './art/icons.ts';
+import { bitArt } from './art/bits.ts';
+import { RAID } from '../data/raids.ts';
+import type { Catch, Raid, Snack } from '../engine/raids.ts';
 import { saucerArt, visitorArt } from './art/space.ts';
 import { gagArt, wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
 import { finaleArt, lookOf, projectileArt, weaponArt } from './art/looks.ts';
@@ -101,6 +104,9 @@ export interface BattlefieldHooks {
   /** Returns the loot, or null if it did not count. */
   bonk(weakSpot: boolean): number | null;
   claimDrop(): void;
+  /** Something was caught in a raid. Returns the loot. */
+  caught(points: number): number;
+  raidOver(raid: Raid): void;
   /** False if it did not count. */
   hitSaucer(i: number): boolean;
 }
@@ -157,6 +163,8 @@ export class Battlefield {
   private gooseKick = -1e9;
   private saucerHit = { i: 0, at: -1e9 };
 
+  raid: Raid | null = null;
+
   private held: { id: number; x: number; y: number } | null = null;
   private nextHold = 0;
   private now = 0;
@@ -192,6 +200,7 @@ export class Battlefield {
   reset(): void {
     this.squad = null;
     this.leaving = [];
+    this.raid = null;
     this.effects = [];
     this.shots = [];
     this.formationKey = '';
@@ -286,10 +295,77 @@ export class Battlefield {
       this.held = null;
       return;
     }
+    if (this.raid) {
+      // One click, one snack. Holding the button down is for bonking.
+      this.held = null;
+      const room = this.raidRoom();
+      const got = this.raid.grab((snack) => {
+        const at = this.snackPlace(snack, room);
+        return Math.hypot(x - at.x, y - at.y) / this.height;
+      });
+      return got ? this.showCatch(got, x, y) : this.bonk();
+    }
     const saucer = this.saucers().find((s) => Math.hypot(x - s.x, y - s.y) < s.radius);
     if (saucer) return this.shoot(saucer);
     const weak = this.weakSpot();
     this.bonk(weak !== null && Math.hypot(x - weak.x, y - weak.y) < weak.radius * 1.15);
+  }
+
+  /** The keyboard's way to catch: the lowest one. False when there was nothing to catch. */
+  grabLowest(): boolean {
+    const got = this.raid?.grabLowest();
+    if (!got) return false;
+    const { x, y } = this.snackPlace(got.snack, this.raidRoom());
+    this.showCatch(got, x, y);
+    return true;
+  }
+
+  private raidRoom(): number {
+    return this.height * GROUND - 24;
+  }
+  private snackPlace(snack: Snack, room: number): { x: number; y: number } {
+    const { x, y } = this.raid!.place(snack);
+    return { x: x * this.width, y: this.height * GROUND - y * room };
+  }
+
+  private showCatch({ snack, points }: Catch, x: number, y: number): void {
+    const loot = this.hooks.caught(points);
+    if (snack.kind === 'bad') {
+      this.add({ kind: 'word', text: 'EW!', x, y, vx: 0, vy: -30, size: clamp(this.height * 0.09, 24, 42), turn: random(-0.2, 0.2), life: 600, color: COLORS.red });
+      return;
+    }
+    this.addStars(x, y, snack.kind === 'gold' ? 7 : 3);
+    this.add({ kind: 'number', text: `+${format(loot, this.state.settings.numberStyle)}`, x: clamp(x, 30, this.width - 40), y: y - 14, vx: 0, vy: -60, size: clamp(this.height * 0.055, 17, 26) * (snack.kind === 'gold' ? 1.3 : 1), turn: 0, life: 750, color: COLORS.green });
+  }
+
+  private drawRaid(frame: number, dt: number): void {
+    const { raid, ctx } = this;
+    if (!raid) return;
+    raid.step(dt);
+    if (raid.done) {
+      this.raid = null;
+      this.hooks.raidOver(raid);
+      return;
+    }
+    const room = this.raidRoom();
+    for (const snack of raid.snacks) {
+      const { x, y } = this.snackPlace(snack, room);
+      const art = bitArt(snack.ref);
+      const [left, top, right, bottom] = art.box;
+      const size = clamp(this.height * RAID.size, 40, 96);
+      const scale = size / Math.max(right - left, bottom - top);
+      if (snack.kind === 'gold') {
+        ctx.strokeStyle = COLORS.yellow;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(x, y, size * 0.62, 0, TAU);
+        ctx.stroke();
+      }
+      const turn = this.motion.still ? 0 : snack.turn * snack.age * 0.5;
+      // Turn around the middle, not around the feet.
+      const [mx, my] = [((left + right) / 2) * scale, ((top + bottom) / 2) * scale];
+      this.put(art, x - mx * Math.cos(turn) + my * Math.sin(turn), y - mx * Math.sin(turn) - my * Math.cos(turn), scale, frame, { turn });
+    }
   }
 
   /** Guy throws his rock at it. It counts as a bonk like any other. */
@@ -527,6 +603,7 @@ export class Battlefield {
     if (started) this.drawShots(frame);
     this.drawSaucers(frame);
     this.drawDrop(frame);
+    this.drawRaid(frame, dt);
     this.drawEffects(frame, dt);
     ctx.restore();
     if (scene) {

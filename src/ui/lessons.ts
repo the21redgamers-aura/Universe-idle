@@ -3,6 +3,8 @@
  * Only text and conditions live here. `coach.ts` puts them on the page, and "How to play" lists the ones you have met.
  */
 import { DARE_RULES } from '../data/dares.ts';
+import { RAID } from '../data/raids.ts';
+import { raidPossible } from '../engine/raids.ts';
 import { RULES } from '../data/rules.ts';
 import type { SpecialKind } from '../data/types.ts';
 import { atCapital, canPrestige, captainMult, conquestOrder, enemyHand, handOf, landingGift, moveUnlocked, offers, perkTotals, pockets, stanceOf, teamUpPercent } from '../engine/formulas.ts';
@@ -181,6 +183,12 @@ export const LESSONS: Lesson[] = [
     ready: (s) => s.run.dare !== '', used: (s) => s.stats.daresWon > 0 || (s.run.dare !== '' && s.run.dareStage !== 'offer'), point: ['.dare'],
     note: () => 'Somebody dares you! Win and you pick a prize. Saying no or failing costs nothing.',
     more: () => `While a place takes long, a new dare comes by about every ${formatTime(DARE_RULES.everySeconds)}. Say "Go!" and do what it asks before the time is up. Then pick your prize: loot, a big hit on the place in front of you, or all your Moves back at once.`,
+  },
+  {
+    id: 'raid', title: 'Raids',
+    ready: (s) => s.stats.raids > 0 || (raidPossible(s) && s.run.raidIn === 0), used: (s) => s.stats.raids > 0, point: ['.raid-button'],
+    note: (_, c) => `This one takes a while. Raid the pantry! ${c.keyboard ? 'Click' : 'Tap'} the snacks out of the air, but not the boots.`,
+    more: (_, c) => `Kick the pantry open and catch what flies out for ${RAID.seconds} seconds${c.keyboard ? ': click a snack, or press Space for the lowest one' : ''}. Every snack is loot and a hit on the place, both worth ${RAID.pointSeconds} seconds of your army, and a coin counts ${RAID.goldPoints}x. ${RAID.streaks[0]} catches in a row make everything count 2x, ${RAID.streaks[1]} make it 3x. A boot or a miss starts your row again. The pantry needs ${RAID.restSeconds} seconds to fill up.`,
   },
   {
     id: 'autoSiege', title: 'Sieges that start alone',

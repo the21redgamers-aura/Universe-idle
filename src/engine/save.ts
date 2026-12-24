@@ -6,6 +6,7 @@
  */
 import { CHALLENGES } from '../data/challenges.ts';
 import { DARES } from '../data/dares.ts';
+import { RAID } from '../data/raids.ts';
 import { ENDINGS, HANDS } from '../data/types.ts';
 import { RULES } from '../data/rules.ts';
 import { LEVELS } from '../data/levels/index.ts';
@@ -227,6 +228,8 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   const { rebellions } = LEVELS[levelId];
   if (!rebellions || !Number.isInteger(run.rebels) || run.rebels >= run.conquered || numbers.capitals.includes(run.rebels)) run.rebels = -1;
   if (!DARES.some(({ id }) => id === run.dare) || !['offer', 'on', 'won'].includes(run.dareStage)) Object.assign(run, { dare: '', dareStage: 'offer', dareLeft: 0 });
+  run.raidLeft = Math.min(RAID.seconds, Math.max(0, run.raidLeft));
+  run.raidIn = Math.min(RAID.restSeconds, Math.max(0, run.raidIn));
   if (run.rebels < 0) run.rebelsLeft = run.crushLeft = run.crushHits = 0;
   if (rebellions) {
     run.unrest = Math.min(rebellions.full, Math.max(0, run.unrest));
