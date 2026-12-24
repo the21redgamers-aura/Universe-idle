@@ -2,7 +2,7 @@ import { RULES } from '../data/rules.ts';
 import { autoBuy, claimDrop, dealDamage, dropWait, findPostcards, findRelics, gainLoot, land, meetFriends, scoutLeaves, sendScout, spawnDrop, startSiege, warnOfLanding, winChallenge } from './actions.ts';
 import { checkAchievements, doFeat } from './achievements.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
-import { armySiegeShare, atCapital, bonkValue, canPrestige, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, ownBonks, ruleOf, special } from './formulas.ts';
+import { armySiegeShare, atCapital, bonkValue, canPrestige, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, ownBonks, roadOf, ruleOf, special } from './formulas.ts';
 import { pow } from './num.ts';
 import { between, type Rng } from './rng.ts';
 import { levelOf, type GameState, type UnlockId } from './state.ts';
@@ -31,7 +31,7 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
   const { postcardRest } = state.progress;
   for (let i = 0; i < postcardRest.length; i++) postcardRest[i] = Math.max(0, postcardRest[i] - dt);
   run.nukeCooldown = Math.max(0, run.nukeCooldown - dt);
-  for (let i = 0; i < run.moves.length; i++) run.moves[i] = Math.max(0, run.moves[i] - dt);
+  for (let i = 0; i < run.moves.length; i++) run.moves[i] = Math.max(0, run.moves[i] - dt * (roadOf(state).moves ?? 1));
 
   // Income.
   const strength = might(state);
@@ -120,7 +120,7 @@ function tickDrops(state: GameState, dt: number, rng: Rng, emit: EventSink): voi
     }
     return;
   }
-  run.dropIn -= dt;
+  run.dropIn -= dt * (roadOf(state).drops ?? 1);
   if (run.dropIn <= 1e-9) spawnDrop(state, rng, emit);
 }
 
@@ -132,7 +132,7 @@ function tickChance(state: GameState, dt: number): void {
     if (run.chanceLeft === 0) run.chanceIn = RULES.chance.everySeconds;
     return;
   }
-  run.chanceIn = Math.max(0, run.chanceIn - dt);
+  run.chanceIn = Math.max(0, run.chanceIn - dt * (roadOf(state).chance ?? 1));
   if (run.chanceIn === 0 && chanceHelps(state)) run.chanceLeft = RULES.chance.staySeconds;
 }
 

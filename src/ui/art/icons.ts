@@ -28,8 +28,19 @@ const CHALLENGE_ICONS = {
   gooseGovernment: (p: Pen) => { p.blob([-26, 14, -12, 2, 8, 4, 18, 14, 8, 26, -16, 26]).blob([8, 8, 8, -14, 18, -20, 22, -10, 18, 10]).dot(16, -13, 2.4).shape([21, -12, 33, -8, 21, -6], { fill: 'yellow' }).at(14, -10, () => hats.topHat(p), 0, 0.7).line([-6, 27, -6, 33]).line([4, 27, 4, 33]); },
 };
 
+/** The roads to late places, by id. */
+const ROAD_ICONS = {
+  shortcut: (p: Pen) => { p.shape([-8, -30, 8, -30, 8, 4, 28, 10, 28, 24, -10, 24], { fill: 'main' }).line([-10, 24, 28, 24], { width: 4 }).dot(-22, 18, 4).dot(-26, 4, 3).dot(22, -4, 3); },
+  market: (p: Pen) => { p.rect(-24, -4, 48, 30).shape([-30, -4, -24, -26, 24, -26, 30, -4], { fill: 'red' }).line([-10, -26, -12, -4], { width: 2 }).line([10, -26, 12, -4], { width: 2 }).circle(-10, 10, 6, { fill: 'yellow' }).circle(8, 10, 6, { fill: 'yellow' }); },
+  goose: (p: Pen) => { p.blob([-26, 12, -12, 0, 8, 2, 18, 12, 8, 24, -16, 24]).blob([8, 6, 8, -18, 18, -26, 24, -14, 18, 8]).dot(17, -17, 2.4).shape([23, -17, 35, -12, 22, -10], { fill: 'yellow' }).line([-6, 25, -6, 32]).line([4, 25, 4, 32]); },
+  scenic: (p: Pen) => { p.circle(16, -16, 9, { fill: 'yellow' }).shape([-32, 24, -12, -14, 4, 24], { fill: 'green' }).shape([-8, 24, 12, 0, 32, 24], { fill: 'green' }); },
+  gravel: (p: Pen) => { for (const [x, y, r] of [[-20, 14, 9], [0, 16, 8], [19, 13, 10], [-10, 0, 8], [9, -1, 9], [0, -16, 8]]) p.circle(x, y, r, { fill: 'faint' }); },
+  gym: (p: Pen) => { p.line([-22, 0, 22, 0], { width: 5 }); for (const x of [-26, 18]) p.rect(x, -18, 8, 36, { fill: 'main' }); for (const x of [-33, 27]) p.rect(x, -11, 6, 22, { fill: 'main' }); },
+};
+
 const ICONS = {
   ...CHALLENGE_ICONS,
+  ...ROAD_ICONS,
   medal,
   soundOn: (p: Pen) => { p.shape([-20, -7, -9, -7, 4, -19, 4, 19, -9, 7, -20, 7], { fill: 'main' }).arc(6, 0, 10, -50, 50).arc(6, 0, 19, -50, 50); },
   soundOff: (p: Pen) => { p.shape([-20, -7, -9, -7, 4, -19, 4, 19, -9, 7, -20, 7], { fill: 'faint' }).line([12, -9, 26, 9]).line([26, -9, 12, 9]); },

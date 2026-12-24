@@ -1,7 +1,7 @@
 /** Every formula from section 4. Pure functions: nothing in here changes the state. */
 import { beaterOf, handsAreOn, throwMult, throwsAt } from './guards.ts';
 import { CHALLENGES } from '../data/challenges.ts';
-import type { Bonus, ChallengeDef, ChallengeRule, FriendDef, Hand, LevelDef, RelicDef, RelicEffect, SpecialDef, SpecialKind, StanceDef, StartDef, TerritoryDef, TopicDef, TrophyReward } from '../data/types.ts';
+import type { Bonus, ChallengeDef, ChallengeRule, FriendDef, Hand, LevelDef, RelicDef, RelicEffect, SpecialDef, SpecialKind, StanceDef, RoadDef, StartDef, TerritoryDef, TopicDef, TrophyReward } from '../data/types.ts';
 import { RULES } from '../data/rules.ts';
 import { TRAINING } from '../data/training.ts';
 import { geometricAffordable, geometricCost, pow } from './num.ts';
@@ -411,7 +411,8 @@ export function globalMult(state: GameState, run: RunState = state.run): number 
     postcardMult(state) *
     kindsMult(state, run) *
     pagesMult(state) *
-    (ruleOf(state).lootMult ?? 1)
+    (ruleOf(state).lootMult ?? 1) *
+    (roadOf(state).loot ?? 1)
   );
 }
 
@@ -453,7 +454,7 @@ export function bonkValue(state: GameState, run: RunState = state.run): number {
   const doubles = Math.min(run.bonkUpgrades, doublingUpgrades);
   const shares = Math.max(0, run.bonkUpgrades - doublingUpgrades);
   const share = lootShare * shares + (perkTotals(state).relic.bonkShare ?? 0);
-  return (pow(2, doubles) * globalMult(state, run) + share * might(state, run) * frenzyMult(state)) * perkTotals(state).bonkMult;
+  return (pow(2, doubles) * globalMult(state, run) + share * might(state, run) * frenzyMult(state)) * perkTotals(state).bonkMult * (roadOf(state).bonk ?? 1);
 }
 
 export function feverMult(state: GameState): number {
@@ -538,8 +539,16 @@ export function nukeReady(state: GameState): boolean {
 // ---------------------------------------------------------------- conquest
 
 /** Damage done to the current territory or wall by each bit of loot earned. */
+/** The road you took to the current place, or an empty one. */
+export function roadOf(state: GameState): Partial<RoadDef> {
+  const { road } = state.run;
+  return (road && levelOf(state).roads?.choices.find(({ id }) => id === road)) || {};
+}
+
 export function conquestMult(state: GameState): number {
-  return startOf(state).conquestMult * perkTotals(state).conquestMult * wallMult(state) * handMult(state) * (stanceOf(state)?.conquestMult ?? 1);
+  // The loot of the road is already in the income, so it is taken out here again.
+  const { fight = 1, loot = 1 } = roadOf(state);
+  return (fight / loot) * startOf(state).conquestMult * perkTotals(state).conquestMult * wallMult(state) * handMult(state) * (stanceOf(state)?.conquestMult ?? 1);
 }
 
 // ---------------------------------------------------------------- rock, paper, scissors

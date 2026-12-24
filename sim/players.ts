@@ -1,6 +1,6 @@
 /** Fake players from section 21. They play the real engine, so this is how we know the game is not boring. */
 import {
-  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, hitSaucer, nuke, prestige, setStance, scorePostcard, startChallenge, startSiege, study, throwHand, train, useMove,
+  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, hitSaucer, nuke, prestige, setStance, scorePostcard, startChallenge, startSiege, study, takeRoad, throwHand, train, useMove,
 } from '../src/engine/actions.ts';
 import { RULES } from '../src/data/rules.ts';
 import { LEVELS } from '../src/data/levels/index.ts';
@@ -245,6 +245,7 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
 
     // Looks at each button about every ten seconds.
     if (player.usesMoves > 0 && now % 10 < STEP) {
+      if (run.roads.length > 0 && !run.road) takeRoad(state, run.roads[Math.floor(luck.next() * run.roads.length)]);
       for (let i = 0; i < run.moves.length; i++) {
         if (moveReady(state, i) && luck.next() < player.usesMoves) useMove(state, i, RULES.moves.goodPower, rng, emit);
       }

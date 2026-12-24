@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { openChrome, servePreview, URL_BUILT, watchErrors } from './browser.mjs';
 import { EARTH } from '../src/data/levels/earth.ts';
 import { codeFor, moment, startWith } from './moments.mjs';
+import { TRAINING } from '../src/data/training.ts';
 
 const EARLY = { weapons: [12, 4], conquered: 1, loot: 2000 };
 const MIDDLE = { weapons: [60, 52, 45, 38, 30, 22, 12, 3], conquered: 6, loot: 5e6, captains: 4, upgrades: 2 };
@@ -475,7 +476,7 @@ const CHECKS = {
     await arms.click(); await arms.click(); await arms.click();
     is((await page.locator('.skills li').first().innerText()).includes('level 3'), 'the level does not show');
     const after = (await hideThen(page)).progress;
-    is(after.training[0] === 3 && after.medalsSpent - before.medalsSpent === [0, 1, 2].reduce((sum, i) => sum + Math.ceil(4 * 1.5 ** i), 0), `paid ${after.medalsSpent - before.medalsSpent}`);
+    is(after.training[0] === 3 && after.medalsSpent - before.medalsSpent === [0, 1, 2].reduce((sum, i) => sum + Math.ceil(TRAINING[0].cost * TRAINING[0].growth ** i), 0), `paid ${after.medalsSpent - before.medalsSpent}`);
   }],
   'Scrapbook: open a postcard, play it and get paid': [WIDE, MIDDLE, async (page) => {
     await page.click('.tab-scrapbook');
@@ -582,6 +583,16 @@ const CHECKS = {
     const state = await hideThen(page);
     is(state.stats.landingsBlocked === 1 && state.run.lost === -1 && state.run.stance === 'attack', 'they did not go home');
     is((await page.locator('.messages').innerText()).includes('dents'), 'nobody says so');
+  }],
+  'roads: pick one, and the other one closes': [WIDE, { weapons: [150, 140, 130, 120, 110], conquered: 13, prestiges: 3, medals: 40 }, async (page) => {
+    const signs = page.locator('.roads .mode');
+    is((await signs.count()) === 2 && (await signs.first().isVisible()), 'no two roads');
+    await signs.first().click();
+    await wait(200);
+    await signs.nth(1).click({ force: true });
+    const { run } = await hideThen(page);
+    is(run.road === run.roads[0], 'the first pick does not stick');
+    is((await signs.first().getAttribute('aria-pressed')) === 'true' && (await signs.nth(1).getAttribute('aria-disabled')) === 'true', 'the signs do not show it');
   }],
   'challenge: start one, leave it, and the normal run is back': [WIDE, { weapons: [90, 80, 70, 60, 50, 40, 30], conquered: 9, loot: 1e8, captains: 5, prestiges: 3, medals: 40 }, async (page) => {
     const before = await hideThen(page);

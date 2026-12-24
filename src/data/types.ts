@@ -99,6 +99,21 @@ export interface PostcardDef {
   turned?: boolean;
 }
 
+/** A way to a place. Every number is a multiplier, and 1 when left out. It counts until the place is taken. */
+export interface RoadDef {
+  id: string;
+  name: string;
+  text: string;
+  /** Damage to the place. */
+  fight?: number;
+  loot?: number;
+  bonk?: number;
+  /** How fast drops, glowing spots and Moves come back. */
+  drops?: number;
+  chance?: number;
+  moves?: number;
+}
+
 export type Stance = 'attack' | 'defend' | 'loot';
 
 export interface StanceDef {
@@ -416,6 +431,8 @@ export interface LevelDef {
   endlessLines?: string[];
   /** Special runs with a rule and a goal. */
   challenges?: ChallengeDef[];
+  /** From position `from` on, every normal place can be reached by two of these roads. */
+  roads?: { from: number; choices: RoadDef[] };
   /** What the tab for this level's own rule is called. */
   extraTab?: string;
   numbers: LevelNumbers;

@@ -101,6 +101,8 @@ export const MOMENTS = {
   multiverseLate: { state: () => moment(MULTIVERSE_LATE) },
   multiverseSiege: { state: () => { const state = moment({ ...MULTIVERSE, conquered: 7 }); state.settings.autoSiege = false; return state; }, after: async (page) => { await page.locator('.siege-button').click(); } },
   multiverseBoss: { state: () => { const state = moment({ ...MULTIVERSE_LATE, conquered: 11 }); state.settings.autoSiege = false; return state; }, after: async (page) => { await page.locator('.siege-button').click(); } },
+  roads: { state: () => moment({ ...LATE, conquered: 20 }) },
+  roadsCapital: { state: () => moment({ ...LATE, conquered: 19 }) },
   challenges: { state: () => moment({ ...LATE, trophies: ['rockBottom', 'noCaptains'] }), after: openTab('Challenges') },
   challengeOn: { state: () => moment({ ...LATE, trophies: ['noCaptains'], challenge: 'rockBottom' }), after: openTab('Challenges') },
   pacifist: { state: () => moment({ ...LATE, challenge: 'pacifist' }) },

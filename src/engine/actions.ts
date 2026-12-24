@@ -9,7 +9,7 @@ import {
   weakSpotDamage, weaponUnlocked, type BuyMode, type Offer,
 } from './formulas.ts';
 import { guardAt } from './guards.ts';
-import { between, type Rng } from './rng.ts';
+import { between, rngFor, type Rng } from './rng.ts';
 import { generationOf, levelOf, newGame, newRun, type DropPrize, type GameState } from './state.ts';
 
 // ---------------------------------------------------------------- loot and damage
@@ -68,6 +68,26 @@ export function arriveAtTarget(state: GameState): void {
   run.capitalTime = 0;
   run.bestTry = 0;
   run.wall = atCapital(state) ? fullWall(state) : 0;
+  run.road = '';
+  run.roads = roadsHere(state);
+}
+
+/** Two different roads for a late place. The same place in the same life always has the same two. */
+function roadsHere(state: GameState): string[] {
+  const { roads } = levelOf(state);
+  const { run, progress } = state;
+  if (!roads || run.conquered < roads.from || atCapital(state) || levelIsDone(state)) return [];
+  const rng = rngFor({ seed: progress.guySeed + run.conquered * 7919 });
+  const left = [...roads.choices];
+  return Array.from({ length: 2 }, () => left.splice(Math.floor(rng.next() * left.length), 1)[0].id);
+}
+
+/** Take one of the two roads. There is no way back until the place is yours. */
+export function takeRoad(state: GameState, id: string): boolean {
+  const { run } = state;
+  if (run.road || !run.roads.includes(id)) return false;
+  run.road = id;
+  return true;
 }
 
 export function capture(state: GameState, how: 'army' | 'siege' | 'nuke', emit: EventSink = ignoreEvents): void {

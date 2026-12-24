@@ -1,3 +1,4 @@
+import { ROADS } from '../roads.ts';
 import { CHALLENGES } from '../challenges.ts';
 import { EARTH_POSTCARDS } from '../postcards.ts';
 import { EARTH_MOVES } from '../moves.ts';
@@ -14,6 +15,7 @@ export const EARTH: LevelDef = {
   medalWord: ['medal', 'medals'],
   next: 'solar',
   challenges: CHALLENGES,
+  roads: { from: 12, choices: ROADS },
   extraTab: 'Challenges',
   numbers: {
     costGrowth: 1.15,

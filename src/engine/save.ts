@@ -223,6 +223,9 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   progress.carried = [...new Set(progress.carried)].filter((place) => progress.relics.includes(place)).slice(0, pockets({ ...state, levelId }));
   if (run.loot < 0 || run.earned < 0) throw new Error(`${path}.run.loot is negative`);
   const stances = ['attack', 'defend', 'loot'];
+  const known = LEVELS[levelId].roads?.choices.map(({ id }) => id) ?? [];
+  run.roads = Array.isArray(run.roads) ? run.roads.filter((id) => known.includes(id)).slice(0, 2) : [];
+  if (!run.roads.includes(run.road)) run.road = '';
   if (!stances.includes(run.stance)) run.stance = 'attack';
   if (!stances.includes(run.stanceBefore)) run.stanceBefore = '';
   for (const name of ['lost', 'landingOn'] as const) {

@@ -62,6 +62,8 @@ export function bestHint(state: GameState): Hint {
   }
   if (run.siege) return { text: 'Hit the glowing spot as fast as you can. Your whole army strikes with you.', point: [] };
 
+  if (run.roads.length > 0 && !run.road) return { text: 'There are two roads to this place, and you have not picked one. Point at the signs to compare them.', point: ['.roads'] };
+
   const perk = level.perks.find((p) => canBuyPerk(state, p.id));
   if (perk) return { text: `You have ${medals(state, medalsToSpend(state))} to spend. "${perk.name}" costs ${number(state, perk.cost)} and lasts forever.`, point: [`#perk-${perk.id}`, '.tab-legends'] };
 

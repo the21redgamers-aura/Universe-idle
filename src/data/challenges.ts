@@ -19,7 +19,7 @@ export const CHALLENGES: ChallengeDef[] = [
     reward: { weaponCostMult: 0.9 },
   },
   {
-    id: 'pacifist', name: 'Pacifist-ish', goal: 13,
+    id: 'pacifist', name: 'Pacifist-ish', goal: 14,
     text: 'Guy keeps his hands in his pockets. No bonking at all.',
     rule: { noBonking: true },
     prize: 'Guy bonks 2 times a second by himself, even while you are away.',

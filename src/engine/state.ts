@@ -89,6 +89,9 @@ export interface RunState {
   retakeDamage: number;
   /** Topics the Lab has finished in this run. */
   research: string[];
+  /** The two roads to the current place (empty: no choice here), and the one taken or ''. */
+  roads: string[];
+  road: string;
   /** The challenge this run is, or '' for a normal one. */
   challenge: string;
 }
@@ -275,6 +278,8 @@ export function newRun(level: LevelDef, start: string): RunState {
     lost: -1,
     retakeDamage: 0,
     research: [],
+    roads: [],
+    road: '',
     challenge: '',
   };
 }

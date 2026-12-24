@@ -209,6 +209,8 @@ b { font-weight: 400; color: var(--blue); }
 .strip { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; min-height: 50px; }
 .stances { display: flex; gap: 4px; }
 .stances .mode { display: flex; align-items: center; gap: 4px; padding: 2px 8px; }
+.roads.empty { visibility: hidden; }
+.roads .mode[aria-disabled='true'] { opacity: 0.45; }
 .stances svg { flex: none; width: 26px; height: 26px; }
 .strip:has(.stances:not([hidden])) { grid-template-columns: auto auto 1fr; }
 .stances .mode[aria-pressed='true'] { background: var(--yellow); color: #333; border-color: var(--gray); }

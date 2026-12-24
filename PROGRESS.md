@@ -131,7 +131,7 @@ In this order. Tick off here when it was used in a real browser.
 - [x] The Multiverse and the ending
 - [x] Blorbs without stakes: scouts and saucers you bonk
 - [x] Challenges from the plan
-- [ ] Late Earth territories feel alike: a choice of two roads
+- [x] Late Earth territories feel alike: a choice of two roads (`src/data/roads.ts`)
 - [ ] Rebellions from the plan
 - [ ] An endless mode after the ending ("don't be afraid to use like 20e54 loot")
 - [ ] Known weak spots: Ceres is a big jump, the space map is a bit empty
@@ -151,6 +151,11 @@ In this order. Tick off here when it was used in a real browser.
   nothing, because captains already buy as many as they like: now the first weapon of every level hits 10x. Speed Bump's
   "auto-siege uses bonk upgrades" became 5 bonks per second by himself in sieges, on top of 2 everywhere from Pacifist-ish.
   The goals (7 to 15 places) come from the simulator, so that each takes about 10 minutes.
+- **Two roads.** From the 13th place on Earth, every normal place offers two of six roads. Each gives something and costs
+  something: over 24 seeds a player who picks blindly takes 1.48 h, the same as one who never picks. On the way it turned
+  out that Earth was already a little under the 1.5 h the test asks for (1.48 h on average, the 5 test seeds were lucky).
+  The plan allows 1.1 h once all of section 18 is in, but the test stayed: family training costs about 2.5x as many medals
+  as before, and Earth's strongest Moves rest longer. Now 1.55 h.
 - Challenges only finish while somebody is playing, so nobody misses the prize. They start without start perks.
 - Turning the page leaves the trophies behind, like everything except the three keepsakes of the ending.
 - Check of the formulas: with no start bonus and captains quiet, first-run weapon times match the plan's sample

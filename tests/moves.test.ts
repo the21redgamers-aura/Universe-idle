@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EARTH } from '../src/data/levels/earth.ts';
 import { LEVELS } from '../src/data/levels/index.ts';
 import { RULES } from '../src/data/rules.ts';
 import { useMove } from '../src/engine/actions.ts';
@@ -44,7 +45,7 @@ describe('Moves', () => {
   });
   it('find loot, start buffs and call a supply drop', () => {
     const state = strong();
-    const loot = 20 * lootPerSec(state);
+    const loot = EARTH.moves.find((m) => m.id === 'treasureDive')!.effect.lootSeconds! * lootPerSec(state);
     useMove(state, index('treasureDive'), 1, rng);
     expect(state.run.loot).toBeCloseTo(loot);
     useMove(state, index('peanutRush'), 1.5, rng);

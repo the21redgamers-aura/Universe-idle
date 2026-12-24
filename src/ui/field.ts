@@ -1,6 +1,6 @@
 /** Everything that lies on top of the battlefield canvas: the target, the siege, notes and messages. */
 import { RULES } from '../data/rules.ts';
-import { nuke, setStance, startSiege } from '../engine/actions.ts';
+import { nuke, setStance, startSiege, takeRoad } from '../engine/actions.ts';
 import { HANDS, type Stance } from '../data/types.ts';
 import { handsAreOn, throwMult } from '../engine/guards.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
@@ -9,7 +9,7 @@ import {
   armySiegeShare, atCapital, challengeOf, conquestMult, conquestOrder, currentTarget, enemyHand, handOf, landingGift, levelIsDone, lootPerSec, nukeReady, perkTotals, secondsToCapture, special, stanceOf,
 } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
-import { icon } from './art/icons.ts';
+import { icon, type IconName } from './art/icons.ts';
 import { toSvg } from './art/pen.ts';
 import type { Battlefield } from './battlefield.ts';
 import { withCard } from './cards.ts';
@@ -162,7 +162,28 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   const bigLoot = el('div', 'big-loot');
 
   const moves = createMoves(ui);
-  const strip = el('div', 'strip', el('div', 'strip-start', stanceBox, handBox, moves.root), bonkButton, el('div', 'strip-end', buffs, tools));
+  // Late places have two roads. The box keeps its space at a capital, so nothing jumps.
+  const roads = [0, 1].map((side) => {
+    const element = button('mode', () => {
+      const id = ui.game.state.run.roads[side];
+      if (id && takeRoad(ui.game.state, id)) ui.sound.play('paper');
+      ui.refresh();
+    });
+    withCard(element, () => {
+      const { state } = ui.game;
+      const { run } = state;
+      const def = levelOf(state).roads?.choices.find(({ id }) => id === run.roads[side]);
+      if (!def) return null;
+      const last = run.road === def.id ? 'You are on this road until the place is yours.' : run.road ? 'You took the other road.' : 'You can pick one road for each place. Not picking is fine too.';
+      return { title: def.name, lines: [def.text, `<i>${last}</i>`] };
+    }, false);
+    return element;
+  });
+  const roadBox = el('div', 'stances roads', ...roads);
+  roadBox.setAttribute('role', 'group');
+  roadBox.setAttribute('aria-label', 'Which road to take');
+
+  const strip = el('div', 'strip', el('div', 'strip-start', stanceBox, roadBox, handBox, moves.root), bonkButton, el('div', 'strip-end', buffs, tools));
   const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, moves.needle), strip);
   root.setAttribute('aria-label', 'Battlefield');
 
@@ -251,6 +272,17 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       fullButton.title = big ? 'Back to the whole page (Escape)' : 'Watch the fight on the full screen';
       const red = special(state, 'bigRedButton');
       setHidden(redButton, !red || atCapital(state));
+
+      const signs = levelOf(state).roads;
+      setHidden(roadBox, !signs || run.conquered < signs.from || levelIsDone(state));
+      setClass(roadBox, 'empty', run.roads.length === 0);
+      roads.forEach((element, side) => {
+        const def = signs?.choices.find(({ id }) => id === run.roads[side]);
+        if (!def) return;
+        setHtml(element, `${toSvg(icon(def.id as IconName))}<span>${def.name}</span>`);
+        element.setAttribute('aria-pressed', String(run.road === def.id));
+        setOff(element, run.road !== '' && run.road !== def.id);
+      });
 
       const stance = stanceOf(state);
       setHidden(stanceBox, !stance);

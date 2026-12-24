@@ -240,6 +240,13 @@ export const LESSONS: Lesson[] = [
     more: (s) => { const { win, tie, lose, perLesson } = levelOf(s).hands!; return `Every page is guarded by a Guy who retired. Win for ${times(win)} damage, the same hand is ${times(tie)}, and losing is ${times(lose)}. He changes his hand twice, so keep looking. Every Guy you beat teaches you his favorite hand: +${formatPercent(perLesson)} for good.`; },
   },
   {
+    id: 'roads', title: 'Two roads',
+    exists: (s) => levelOf(s).roads !== undefined,
+    ready: (s) => s.run.roads.length > 0, used: (s) => s.run.road !== '', point: ['.roads'],
+    note: () => 'A fork in the road! Pick a way to this place. Point at the signs to see what each road does.',
+    more: () => 'From the 13th place on, every normal place has two of six roads. Which one is better depends on you: some help people who bonk, some help people who wait. A road counts until the place is yours.',
+  },
+  {
     id: 'moves', title: 'Moves',
     ready: (s) => levelOf(s).moves.some((_, i) => moveUnlocked(s, i)), used: (s) => s.stats.movesUsed > 0, point: ['.moves'],
     note: () => 'New: a Move! Press its button, then press again when the needle is on the green. A perfect press counts double.',
