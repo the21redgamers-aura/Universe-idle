@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { GARAGE, PARTS, SLOTS } from '../src/data/garage.ts';
-import { arriveAtTarget, capture, startSiege, strike, turnedPage } from '../src/engine/actions.ts';
+import { arriveAtTarget, bonk, capture, startSiege, strike, turnedPage, useMove } from '../src/engine/actions.ts';
 import { conquestMult, lootPerSec } from '../src/engine/formulas.ts';
-import { buildMachine, buyPart, garageOpen, partCost, strikeEvery, strikeWorth, usePart } from '../src/engine/garage.ts';
+import { buildMachine, buyPart, garageOpen, partCost, partKnown, strikeEvery, strikeWorth, usePart } from '../src/engine/garage.ts';
 import { rngFor } from '../src/engine/rng.ts';
 import { fromCode, toCode } from '../src/engine/save.ts';
-import { newGame } from '../src/engine/state.ts';
+import { levelOf, newGame } from '../src/engine/state.ts';
 import { tick } from '../src/engine/tick.ts';
 import { machineBase, machineTool, partArt, wholeMachine } from '../src/ui/art/machine.ts';
 import { partLine } from '../src/ui/machine-words.ts';
@@ -113,6 +113,70 @@ describe('the Garage', () => {
     expect(fromCode(toCode(old)).garage.scrap).toBe(25);
   });
 
+  describe('gadgets', () => {
+    const inSpace = (gadget = '', level = 1) => {
+      const s = owner(1e4);
+      const there = newGame(1, 0, 'multiverse');
+      s.parked = { solar: { run: there.run, progress: there.progress, since: 0 } };
+      if (gadget) {
+        s.garage.gadget = gadget;
+        s.garage.levels[PARTS.findIndex(({ id }) => id === gadget)] = level;
+      }
+      return s;
+    };
+
+    it('are sold on their level and after it, and stay when somebody starts over', () => {
+      expect(buyPart(owner(1e4), 'dish')).toBe(false);
+      const s = inSpace();
+      expect(buyPart(s, 'alarm')).toBe(false);
+      expect(buyPart(s, 'dish')).toBe(true);
+      expect(s.garage.gadget).toBe('dish');
+      const again = turnedPage(s, 2, 0, '');
+      expect(partKnown(again, PARTS.find(({ id }) => id === 'dish')!)).toBe(true);
+      expect(partKnown(again, PARTS.find(({ id }) => id === 'crank')!)).toBe(false);
+      s.garage.gadget = 'mirror';
+      expect(fromCode(toCode(s)).garage.gadget).toBe('');
+      expect(fromCode(toCode(s)).garage.built).toBe(true);
+    });
+
+    it('each do exactly what they say', () => {
+      const hits = (s: ReturnType<typeof owner>, act: () => void): number => {
+        const before = s.run.territoryDamage;
+        act();
+        return (s.run.territoryDamage - before) / (strikeWorth(s) * lootPerSec(s) * conquestMult(s));
+      };
+      const dish = inSpace('dish', 4);
+      const { loot } = dish.run;
+      strike(dish);
+      expect(dish.run.loot - loot).toBeCloseTo(1.2 * lootPerSec(dish));
+
+      const crank = inSpace('crank', 5);
+      crank.garage.strikeIn = 7;
+      bonk(crank);
+      expect(crank.garage.strikeIn).toBeCloseTo(6.9);
+
+      const alarm = inSpace('alarm', 5);
+      const move = levelOf(alarm).moves.findIndex(({ effect }) => effect.feverSeconds);
+      alarm.run.owned[levelOf(alarm).moves[move].weapon] = levelOf(alarm).moves[move].owned;
+      alarm.run.moves[move] = 0;
+      const { events, emit } = recorder();
+      // Measured before: this hit can take the place, and a new place makes the army better.
+      const normal = strikeWorth(alarm) * lootPerSec(alarm);
+      expect(useMove(alarm, move, 1, rngFor({ seed: 1 }), emit)).toBe(true);
+      const [answer] = events.filter((event) => event.type === 'strike');
+      expect(answer.amount / normal).toBeCloseTo(2);
+
+      const magnet = inSpace('magnet', 5);
+      const { scrap } = magnet.garage;
+      for (let i = 0; i < 40; i++) strike(magnet);
+      expect(magnet.garage.scrap - scrap).toBe(4);
+
+      const mirror = inSpace('mirror', 3);
+      expect(hits(mirror, () => { for (let i = 0; i < 20; i++) strike(mirror); })).toBeCloseTo(26);
+      expect(hits(owner(), () => {})).toBe(0);
+    });
+  });
+
   it('has a picture and a clear line for every part and every machine', () => {
     expect(PARTS.filter(({ cost }) => cost === 0).map(({ slot }) => slot)).toEqual([...SLOTS]);
     for (const part of PARTS) {
@@ -121,8 +185,8 @@ describe('the Garage', () => {
       expect(partLine(part, 2)).not.toBe(partLine(part, 1));
     }
     const of = (slot: string) => PARTS.filter((part) => part.slot === slot).map(({ id }) => id);
-    for (const body of of('body')) for (const engine of of('engine')) for (const tool of of('tool')) {
-      const parts = { body, engine, tool };
+    for (const body of of('body')) for (const engine of of('engine')) for (const tool of of('tool')) for (const gadget of ['', ...of('gadget')]) {
+      const parts = { body, engine, tool, gadget };
       for (const art of [machineBase(parts), machineTool(parts), wholeMachine(parts)]) expect(art.shapes.length).toBeGreaterThan(2);
     }
   });

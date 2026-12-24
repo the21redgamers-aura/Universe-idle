@@ -44,6 +44,8 @@ function everything(level = 'earth'): GameState {
   state.stats.raids = 1;
   state.run.souvenirs = ['boots'];
   state.garage.built = true;
+  state.garage.levels = state.garage.levels.map(() => 1);
+  state.garage.gadget = 'dish';
   state.hats = ['pot'];
   state.settings.hat = 'pot';
   state.run.order = conquestOrder(state).map(({ id }) => id);

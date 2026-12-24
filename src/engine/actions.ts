@@ -1,6 +1,6 @@
 /** Everything a player (or a captain) can do. Each action returns false or 0 if it was not possible. */
 import { GARAGE } from '../data/garage.ts';
-import { addScrap, fitted, strikeWorth } from './garage.ts';
+import { addScrap, fitted, strikeWorth, trick } from './garage.ts';
 import { HANDS, type Hand, type Stance } from '../data/types.ts';
 import { doFeat } from './achievements.ts';
 import { RULES } from '../data/rules.ts';
@@ -109,13 +109,23 @@ export function capture(state: GameState, how: 'army' | 'siege' | 'nuke', emit: 
   emit({ type: 'captured', position, capital, how });
 }
 
-/** The machine does its thing. */
+/** The machine does its thing, and its gadget may do something on top. */
 export function strike(state: GameState, emit: EventSink = ignoreEvents): void {
-  const { garage, run } = state;
+  const { garage } = state;
   garage.strikes += 1;
+  // Something that happens at 0.3 of all strikes happens at every third or fourth one. No dice needed.
+  const often = (share: number): number => Math.floor(garage.strikes * share + 1e-9) - Math.floor((garage.strikes - 1) * share + 1e-9);
+  addScrap(state, often(trick(state, 'scrap')));
+  gainLoot(state, trick(state, 'find') * (fitted(state, 'engine').power ?? 1) * lootPerSec(state));
+  const times = 1 + often(trick(state, 'again'));
+  for (let i = 0; i < times; i++) swing(state, 1, emit);
+}
+
+function swing(state: GameState, size: number, emit: EventSink): void {
+  const { garage, run } = state;
   const { bigEvery } = fitted(state, 'engine');
   const big = bigEvery !== undefined && garage.strikes % bigEvery === 0;
-  const worth = strikeWorth(state, big);
+  const worth = strikeWorth(state, big) * size;
   const { does } = fitted(state, 'tool');
   let amount = worth;
   if (does === 'moves') run.moves = run.moves.map((rest) => Math.max(0, rest - worth));
@@ -134,6 +144,7 @@ export function bonk(state: GameState, weakSpot = false, emit: EventSink = ignor
   if (ruleOf(state).noBonking) return 0;
   const loot = bonkValue(state) * feverMult(state);
   const { siege } = state.run;
+  state.garage.strikeIn -= trick(state, 'wind');
   gainLoot(state, loot);
   state.stats.bonks += 1;
   state.stats.runBonks += 1;
@@ -507,6 +518,8 @@ export function useMove(state: GameState, i: number, power: number, rng: Rng, em
   if (feverSeconds) run.fever = Math.max(run.fever, feverSeconds * power);
   if (drop) spawnDrop(state, rng, emit);
   if (hitSeconds) dealDamage(state, hitSeconds * power * lootPerSec(state) * conquestMult(state), emit);
+  const answer = trick(state, 'answer');
+  if (answer > 0) swing(state, answer, emit);
   return true;
 }
 

@@ -243,6 +243,7 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
       if (run.raidLeft > 0 && now % 1 < STEP) raidCatch(state, player.raidPoints / RAID.seconds, emit);
       buildMachine(state);
       if (now % 10 < STEP) for (const slot of ['tool', 'engine', 'body'] as const) buyPart(state, state.garage[slot]);
+      if (now % 10 < STEP) buyPart(state, state.garage.gadget || 'dish');
       if (run.letter) answerLetter(state, luck.next() < 0.5 ? 0 : 1, rng, emit);
       const [gift] = souvenirShelf(state);
       if (gift) takeSouvenir(state, gift.id);

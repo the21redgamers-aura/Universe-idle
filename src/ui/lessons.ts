@@ -6,8 +6,8 @@ import { LETTERS } from '../data/letters.ts';
 import { letterOf } from '../engine/letters.ts';
 import { choices } from '../engine/specialties.ts';
 import { HATS } from '../data/hats.ts';
-import { GARAGE } from '../data/garage.ts';
-import { garageOpen } from '../engine/garage.ts';
+import { GARAGE, PARTS } from '../data/garage.ts';
+import { garageOpen, partKnown } from '../engine/garage.ts';
 import { DARE_RULES } from '../data/dares.ts';
 import { SOUVENIR_CHOICES } from '../data/souvenirs.ts';
 import { souvenirsDue } from '../engine/souvenirs.ts';
@@ -233,6 +233,12 @@ export const LESSONS: Lesson[] = [
     ready: (s) => garageOpen(s), used: (s) => s.garage.built, point: ['.garage-button'],
     note: (_, c) => `Guy found a shopping cart and a very big boot. ${c.keyboard ? 'Click' : 'Tap'} Garage and build a machine that fights by itself!`,
     more: () => `Your machine has a body, an engine and a tool. The engine decides how often it does something, the tool decides what, and the body helps all the time. You pay with scrap, which lies around in every place you take (${GARAGE.scrap.place}, or ${GARAGE.scrap.capital} in a capital). Dares and raids have some too. The machine stays yours when Guy retires, and it comes along to every level.`,
+  },
+  {
+    id: 'gadget', title: 'Gadgets',
+    ready: (s) => s.garage.built && PARTS.some((part) => part.slot === 'gadget' && partKnown(s, part)), used: (s) => s.garage.gadget !== '', point: ['.garage-button'],
+    note: () => 'They sell gadgets for the machine out here! Look in the Garage, all the way down.',
+    more: () => 'A gadget is the fourth part of the machine, and it only holds one. Each knows a different trick: one likes it when you bonk a lot, one wakes up when you use a Move, one finds scrap. Every new level sells more of them.',
   },
   {
     id: 'autoSiege', title: 'Sieges that start alone',

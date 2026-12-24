@@ -145,7 +145,7 @@ export interface SouvenirDef extends Partial<Record<SouvenirEffect, number>> {
   joke: string;
 }
 
-export type PartSlot = 'body' | 'engine' | 'tool';
+export type PartSlot = 'body' | 'engine' | 'tool' | 'gadget';
 /** A part of the machine in the Garage. Which of the numbers it has depends on the slot. */
 export interface PartDef {
   id: string;
@@ -166,6 +166,9 @@ export interface PartDef {
   does?: 'hit' | 'loot' | 'moves' | 'bonk';
   worth?: number;
   siege?: number;
+  /** Gadget: the trick it knows, with `per` for every level, and the level of the game where the shop has it. */
+  trick?: 'find' | 'wind' | 'answer' | 'scrap' | 'again';
+  from?: string;
 }
 
 /** A level where a conquered place can get fed up with you. Only while playing, one at a time, and it always ends. */

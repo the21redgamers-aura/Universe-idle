@@ -36,5 +36,13 @@ export const PARTS: PartDef[] = [
   { id: 'vacuum', slot: 'tool', name: 'Loot Vacuum', cost: 25, text: 'Finds loot under every couch on the planet.', does: 'loot', worth: 2 },
   { id: 'megaphone', slot: 'tool', name: 'Megaphone', cost: 50, text: 'Wakes up your Moves. And the neighbors.', does: 'moves', worth: 3 },
   { id: 'glove', slot: 'tool', name: 'Boxing Glove', cost: 90, text: 'On a spring, like all good ideas.', does: 'bonk', worth: 30 },
+
+  // The fourth place on the machine opens in space, and every level brings a gadget. New ones go at the end: a save counts them.
+  { id: 'dish', slot: 'gadget', name: 'Used Satellite', cost: 15, text: 'Finds loot from above. Also three TV channels.', trick: 'find', per: 0.3, from: 'solar' },
+  { id: 'crank', slot: 'gadget', name: 'Bonk Crank', cost: 30, text: 'Every bonk winds up the machine. Finally, teamwork.', trick: 'wind', per: 0.02, from: 'solar' },
+  { id: 'alarm', slot: 'gadget', name: 'Alarm Clock', cost: 45, text: 'Rings at every Move. The machine is a light sleeper.', trick: 'answer', per: 0.4, from: 'galaxy' },
+  { id: 'magnet', slot: 'gadget', name: 'Fridge Magnet', cost: 60, text: 'Collects scrap, spoons and somebody\'s fridge.', trick: 'scrap', per: 0.02, from: 'universe' },
+  { id: 'mirror', slot: 'gadget', name: 'Portal Mirror', cost: 90, text: 'Another machine from another universe helps out. It waves.', trick: 'again', per: 0.1, from: 'multiverse' },
 ];
+/** What the first machine is made of. A gadget is extra. */
 export const SLOTS = ['body', 'engine', 'tool'] as const;

@@ -923,6 +923,25 @@ const CHECKS = {
     const { garage } = await hideThen(page);
     is(garage.scrap >= 7 && garage.engine === 'kettle' && garage.levels[0] === 2 && garage.strikes > 0, `wrong machine: ${JSON.stringify(garage)}`);
   }],
+  'the Garage: gadgets are sold in space, and one can be put on': [WIDE, () => {
+    const s = MOMENTS.spaceLate.state();
+    s.settings.tutorial = false;
+    Object.assign(s.garage, { built: true, scrap: 40 });
+    s.garage.levels = s.garage.levels.map((_, i) => (i === 0 || i === 5 || i === 10 ? 1 : 0));
+    return s;
+  }, async (page) => {
+    await wait(800);
+    await page.locator('.garage-button').click();
+    is(await page.locator('.garage-row').count() === 4, 'there is no row for gadgets');
+    const crank = page.locator('.part', { hasText: 'Bonk Crank' });
+    is(await page.locator('.part', { hasText: 'Alarm Clock' }).count() === 0, 'the shop shows a gadget from a later level');
+    await crank.click();
+    is(await crank.getAttribute('aria-pressed') === 'true', 'the crank is not on the machine');
+    is((await page.locator('.garage-row').last().innerText()).includes('Every bonk makes the machine 0.02 s faster'), 'the crank does not say what it does');
+    const dialog = await page.locator('.dialog').boundingBox();
+    is(dialog.y >= 0 && dialog.y + dialog.height <= WIDE.viewport.height, 'the Garage does not fit on the screen');
+    is((await hideThen(page)).garage.gadget === 'crank', 'the crank is not saved');
+  }],
   'hats: earn one, put it on, and it is still there after a reload': [WIDE, () => {
     const s = MOMENTS.middle.state();
     s.stats.siegesWon = 3;

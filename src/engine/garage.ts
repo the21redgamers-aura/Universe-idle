@@ -5,7 +5,18 @@ import type { GameState } from './state.ts';
 
 export const partOf = (id: string): PartDef => PARTS.find((part) => part.id === id)!;
 export const partLevel = (state: GameState, id: string): number => state.garage.levels[PARTS.findIndex((part) => part.id === id)] ?? 0;
-export const fitted = (state: GameState, slot: PartSlot): PartDef => partOf(state.garage[slot]);
+export const fitted = (state: GameState, slot: Exclude<PartSlot, 'gadget'>): PartDef => partOf(state.garage[slot]);
+export const gadgetOf = (state: GameState): PartDef | undefined => (state.garage.gadget ? partOf(state.garage.gadget) : undefined);
+
+/** The shop has a part: a gadget only once somebody was on its level. What you own always stays. */
+export const partKnown = (state: GameState, { id, from }: PartDef): boolean =>
+  !from || from === state.levelId || from in state.parked || partLevel(state, id) > 0;
+
+/** How much the gadget on the machine does, if it is the one that knows this trick. */
+export function trick(state: GameState, name: PartDef['trick']): number {
+  const gadget = state.garage.built ? gadgetOf(state) : undefined;
+  return gadget?.trick === name ? gadget!.per! * partLevel(state, gadget!.id) : 0;
+}
 
 /** The door opens late in the first run, and then stays open. */
 export const garageOpen = (state: GameState): boolean => state.garage.built || state.levelId !== 'earth' || state.pages > 0 || state.progress.prestiges > 0 || state.run.conquered >= GARAGE.fromTaken;
@@ -34,7 +45,7 @@ export function partCost(state: GameState, id: string): number | null {
 export function buyPart(state: GameState, id: string): boolean {
   const { garage } = state;
   const cost = partCost(state, id);
-  if (!garage.built || cost === null || garage.scrap < cost) return false;
+  if (!garage.built || cost === null || !partKnown(state, partOf(id)) || garage.scrap < cost) return false;
   garage.scrap -= cost;
   if (partLevel(state, id) === 0) garage[partOf(id).slot] = id;
   garage.levels[PARTS.findIndex((part) => part.id === id)] += 1;

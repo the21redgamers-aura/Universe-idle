@@ -1,14 +1,15 @@
 /** The Garage: pick a body, an engine and a tool, and make each of them better. */
 import { GARAGE, PARTS, SLOTS } from '../data/garage.ts';
-import { buildMachine, buyPart, fitted, partCost, partLevel, usePart } from '../engine/garage.ts';
+import { buildMachine, buyPart, partCost, partKnown, partLevel, partOf, usePart } from '../engine/garage.ts';
 import { partArt, wholeMachine } from './art/machine.ts';
 import { openDialog } from './dialog.ts';
-import { button, el, setHtml, setOff, setText } from './dom.ts';
+import { button, el, setHidden, setHtml, setOff, setText } from './dom.ts';
 import { toPicture } from './sprites.ts';
 import type { Ui } from './ui.ts';
-import { machineName, partLine, strikeLine } from './machine-words.ts';
+import { machineName, nextGadget, partLine, strikeLine } from './machine-words.ts';
 
-const SLOT_NAMES = { body: 'Body', engine: 'Engine', tool: 'Tool' };
+const SLOT_NAMES = { body: 'Body', engine: 'Engine', tool: 'Tool', gadget: 'Gadget' };
+const ROWS = [...SLOTS, 'gadget'] as const;
 export function openGarage(ui: Ui): void {
   const { state } = ui.game;
   const { garage } = state;
@@ -35,14 +36,15 @@ export function openGarage(ui: Ui): void {
   const about = el('p', 'garage-strike');
   const scrap = el('p', 'garage-scrap');
   let shown = '';
-  const rows = SLOTS.map((slot) => {
+  // A gadget needs a level that has some.
+  const rows = ROWS.filter((slot) => PARTS.some((part) => part.slot === slot && partKnown(state, part))).map((slot) => {
     const act = button('mode garage-up', () => {
       if (!buyPart(state, garage[slot])) return;
       ui.sound.play('upgrade');
       update();
     });
     const line = el('span', 'garage-line');
-    const parts = PARTS.filter((part) => part.slot === slot).map((part) => {
+    const parts = PARTS.filter((part) => part.slot === slot && partKnown(state, part)).map((part) => {
       const art = el('span', 'part-art');
       art.innerHTML = toPicture(partArt(part.id));
       const tag = el('span', 'part-tag');
@@ -55,10 +57,11 @@ export function openGarage(ui: Ui): void {
       element.title = `${part.text} ${partLine(part, Math.max(1, partLevel(state, part.id)))}.`;
       return { part, element, tag };
     });
-    return { slot, act, line, parts, root: el('div', 'garage-row', el('div', 'garage-head', el('b', '', SLOT_NAMES[slot]), line, act), el('div', 'garage-parts', ...parts.map((p) => p.element))) };
+    const more = slot === 'gadget' && nextGadget(state) ? [el('p', 'garage-next', nextGadget(state))] : [];
+    return { slot, act, line, parts, root: el('div', 'garage-row', el('div', 'garage-head', el('b', '', SLOT_NAMES[slot]), line, act), el('div', 'garage-parts', ...parts.map((p) => p.element), ...more)) };
   });
   const update = (): void => {
-    const key = `${garage.body}/${garage.engine}/${garage.tool}`;
+    const key = `${garage.body}/${garage.engine}/${garage.tool}/${garage.gadget}`;
     if (key !== shown) {
       shown = key;
       picture.innerHTML = toPicture(wholeMachine(garage));
@@ -70,17 +73,21 @@ export function openGarage(ui: Ui): void {
     setHtml(about, strikeLine(state));
     setHtml(scrap, `You have <b>${garage.scrap}</b> scrap. A place has ${GARAGE.scrap.place}, a capital ${GARAGE.scrap.capital}, a dare you win ${GARAGE.scrap.dare}, and good raids have some too.`);
     for (const { slot, act, line, parts } of rows) {
-      const now = fitted(state, slot);
-      const level = partLevel(state, now.id);
-      const cost = partCost(state, now.id);
-      setText(line, `${now.name}, level ${level}: ${partLine(now, level)}`);
-      setText(act, cost === null ? 'Best there is' : `Better: ${cost} scrap`);
-      act.title = cost === null ? '' : `Level ${level + 1}: ${partLine(now, level + 1)}`;
-      act.classList.toggle('ready', cost !== null && garage.scrap >= cost);
-      setOff(act, cost === null || garage.scrap < cost);
+      const now = garage[slot];
+      setHidden(act, !now);
+      if (now) {
+        const part = partOf(now);
+        const level = partLevel(state, now);
+        const cost = partCost(state, now);
+        setText(line, `${part.name}, level ${level}: ${partLine(part, level)}`);
+        setText(act, cost === null ? 'Best there is' : `Better: ${cost} scrap`);
+        act.title = cost === null ? '' : `Level ${level + 1}: ${partLine(part, level + 1)}`;
+        act.classList.toggle('ready', cost !== null && garage.scrap >= cost);
+        setOff(act, cost === null || garage.scrap < cost);
+      } else setText(line, 'There is room for one on the pole at the back. Each one knows a different trick.');
       for (const { part, element, tag } of parts) {
         const owned = partLevel(state, part.id);
-        element.setAttribute('aria-pressed', String(part.id === now.id));
+        element.setAttribute('aria-pressed', String(part.id === now));
         element.classList.toggle('locked', owned === 0);
         setText(tag, owned > 0 ? `Level ${owned}` : `${part.cost} scrap`);
         element.classList.toggle('ready', owned === 0 && garage.scrap >= part.cost);
@@ -91,6 +98,7 @@ export function openGarage(ui: Ui): void {
   };
   update();
   openDialog('The Garage', [
-    el('div', 'garage-top', picture, el('div', 'garage-words', title, about, scrap)), ...rows.map((row) => row.root),
+    el('div', 'garage-top', picture, el('div', 'garage-words', title, about, scrap)),
+    el('div', rows.length > SLOTS.length ? 'garage-rows wide' : 'garage-rows', ...rows.map((row) => row.root)),
   ], [{ label: 'Back to work', main: true }]);
 }

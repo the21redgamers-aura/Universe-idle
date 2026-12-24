@@ -265,6 +265,8 @@ export interface GarageState {
   body: string;
   engine: string;
   tool: string;
+  /** Empty until one was bought. */
+  gadget: string;
   /** The level of every part in `data/garage.ts`, 0 for one that is still at the shop. */
   levels: number[];
   /** Seconds until the next strike, and how many there were. */
@@ -272,7 +274,7 @@ export interface GarageState {
   strikes: number;
 }
 
-export const newGarage = (scrap = 0): GarageState => ({ built: false, scrap, body: 'cart', engine: 'hamster', tool: 'boot', levels: PARTS.map(() => 0), strikeIn: 5, strikes: 0 });
+export const newGarage = (scrap = 0): GarageState => ({ built: false, scrap, body: 'cart', engine: 'hamster', tool: 'boot', gadget: '', levels: PARTS.map(() => 0), strikeIn: 5, strikes: 0 });
 
 export interface GameState {
   version: number;

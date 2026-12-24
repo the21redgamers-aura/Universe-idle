@@ -186,6 +186,7 @@ function checked(raw: RawSave): GameState {
     if (!owned.some(({ id }) => id === garage[slot])) garage[slot] = (owned[0] ?? PARTS.find((part) => part.slot === slot)!).id;
     if (owned.length === 0) garage.built = false;
   }
+  if (!PARTS.some((part, i) => part.slot === 'gadget' && part.id === garage.gadget && garage.levels[i] > 0)) garage.gadget = '';
   state.trophies = CHALLENGES.map(({ id }) => id).filter((id) => state.trophies.includes(id));
   state.endings = ENDINGS.filter((ending) => state.endings.includes(ending));
   if (!Number.isInteger(state.pages) || state.pages < 0 || state.pages > 1000) throw new Error('save.pages is out of range');
