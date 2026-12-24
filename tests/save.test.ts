@@ -69,6 +69,10 @@ describe('save folder', () => {
     const s = busyGame();
     for (const at of [15_000, 30_000, 45_000, 45_001, 45_002, 46_000]) folder.save(s, at);
     expect(keys('auto').map((key) => Number(key.split('/').at(-1)))).toEqual([15_000, 30_000, 46_000]);
+    // But a brand new game still gets several copies right away.
+    const young = new SaveFolder((store = new FakeStore()));
+    for (const at of [1, 2, 3]) young.save(s, at);
+    expect(keys('auto')).toHaveLength(3);
   });
 
   it('falls back when the newest save is broken, and never overwrites the broken one', () => {

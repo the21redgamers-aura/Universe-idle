@@ -268,11 +268,9 @@ export class SaveFolder {
     const older = known.filter((entry) => entry.kind === kind);
     // Broken saves do not count towards the limit and are never removed.
     const good = older.filter((entry) => !this.broken.has(entry.key) && this.isReadable(entry.key));
-    const newest = good[0];
-    if (kind === 'auto' && newest && now - newest.order < RULES.save.sameMomentSeconds * 1000) {
-      this.store.removeItem(newest.key);
-      good.shift();
-    }
+    const sameMoment = kind === 'auto' && now - (good[0]?.order ?? 0) < RULES.save.sameMomentSeconds * 1000;
+    // Only once all slots are full: then a save from the same moment goes, not the oldest one.
+    if (sameMoment && good.length >= keep) this.store.removeItem(good.shift()!.key);
     for (const entry of good.slice(keep - 1)) this.store.removeItem(entry.key);
   }
 
