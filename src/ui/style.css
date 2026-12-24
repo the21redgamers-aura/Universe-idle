@@ -190,7 +190,9 @@ b { font-weight: 400; color: var(--blue); }
 .mid-number { font-size: 26px; line-height: 1; color: var(--blue); }
 .top-label { margin-left: 6px; }
 .top-rate { color: var(--green); font-size: 16px; white-space: nowrap; }
-.buffs { display: flex; flex-wrap: wrap; gap: 6px; }
+/* On the ground in the fight, so they never push a button around. A bonk goes right through them. */
+.buffs { position: absolute; right: 0; bottom: 2px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: none; }
+.stage:has(.protest:not([hidden])) .buffs { bottom: 42px; }
 .tag { padding: 2px 12px; background: var(--yellow); border: 2px solid var(--gray); border-radius: var(--wonky); color: #333; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .top-medals { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 21px; color: var(--blue); }
 .top-medals svg { width: 30px; height: 34px; }
@@ -212,9 +214,7 @@ b { font-weight: 400; color: var(--blue); }
 .roads.empty { visibility: hidden; }
 .roads .mode[aria-disabled='true'] { opacity: 0.45; }
 .stances svg { flex: none; width: 26px; height: 26px; }
-.strip:has(.stances:not([hidden])) { grid-template-columns: auto auto minmax(0, 1fr); }
-/* Next to three big buttons there is no room for a bonus and the tools on one line. */
-.strip:has(.stances:not([hidden])) .strip-end { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; }
+.strip:has(.stances:not([hidden])) { grid-template-columns: auto auto minmax(0, 1fr); gap: 6px; }
 .stances .mode[aria-pressed='true'] { background: var(--yellow); color: #333; border-color: var(--gray); }
 .landing { padding: 3px 10px; background: var(--sheet); border: 2px solid var(--red); border-radius: var(--wonky); color: var(--red); line-height: 1.15; font-variant-numeric: tabular-nums; }
 .goal { justify-self: start; padding: 3px 10px; background: var(--note); border: 2px solid var(--gray); border-radius: var(--wonky); color: var(--note-ink); font-size: 18px; cursor: pointer; pointer-events: auto; }
@@ -258,6 +258,7 @@ b { font-weight: 400; color: var(--blue); }
 .big-loot { display: none; }
 .page.fight-big .big-loot { display: block; position: absolute; top: 2px; left: 50%; translate: -50%; font-size: 30px; color: var(--blue); font-variant-numeric: tabular-nums; pointer-events: none; }
 .bonk-button { min-width: 130px; min-height: 44px; padding: 2px 16px; font-size: 24px; }
+.strip:has(.stances:not([hidden])) .bonk-button { min-width: 108px; }
 .page:not(.has-shop) .field { margin: 0 auto; width: 100%; grid-template-rows: minmax(0, 78%) auto; }
 
 .target { position: absolute; top: 2px; right: 0; width: 46%; max-width: 270px; text-align: right; pointer-events: none; }

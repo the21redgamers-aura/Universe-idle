@@ -829,16 +829,27 @@ const CHECKS = {
     await tab(page, 'Army');
     is((await page.locator('.page svg.doodle image').count()) === 0, 'the models stayed');
   }],
-  'a bonus next to three big buttons does not push the tools onto the shop': [WIDE, () => {
-    const s = moment({ level: 'solar', weapons: [120, 100, 90, 80, 70, 60, 50, 40, 30, 20], conquered: 9, captains: 6 });
-    s.run.frenzy = 30;
-    s.run.fever = 30;
+  ...Object.fromEntries(['earth', 'solar', 'galaxy', 'universe', 'multiverse'].map((level) => [`two bonuses at once cover no button: ${level}`, [WIDE, () => {
+    const s = moment({ level, weapons: [160, 150, 130, 110, 90, 70, 50, 32, 14, 3], conquered: 9, loot: 4e11, captains: 8, upgrades: 4, prestiges: 4, medals: 300, perks: level === 'multiverse' ? ['paperStack', 'everyFamily', 'muscleMemory', 'ghostwriter'] : [] });
+    s.run.frenzy = 60;
+    s.run.fever = 60;
     return s;
   }, async (page) => {
-    const [field, ...tools] = await page.evaluate(() => [document.querySelector('.field'), ...document.querySelectorAll('.tool')].map((e) => e.getBoundingClientRect().right));
-    is(await page.getByText('War Frenzy').first().isVisible(), 'no bonus on the page');
-    is(tools.length > 0 && tools.every((right) => right <= field + 1), `the tools end at ${tools}, the fight at ${field}`);
-  }],
+    if (level === 'multiverse') is(await page.locator('.strip').getByText('Auto', { exact: true }).isVisible(), 'the Auto button is not there, so this tests nothing');
+    is(await page.getByText('War Frenzy').first().isVisible() && await page.getByText('Bonk Fever').first().isVisible(), 'no bonus on the page');
+    const bad = await page.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect();
+      const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+      const edge = box(document.querySelector('.field')).right + 1;
+      const buttons = [...document.querySelectorAll('.strip button')].filter((e) => e.offsetParent);
+      const tags = [...document.querySelectorAll('.buffs .tag')];
+      return [
+        ...buttons.filter((e) => box(e).right > edge).map((e) => `sticks out: ${e.className}`),
+        ...buttons.filter((e) => [...tags, ...buttons].some((t) => t !== e && hit(box(t), box(e)))).map((e) => `covered: ${e.className}`),
+      ];
+    });
+    is(bad.length === 0, bad.join(', '));
+  }]])),
   'text and button sizes on a phone': [PHONE, LATE, async (page) => {
     for (const name of ['Army', 'Map', 'Legends', 'More']) {
       await tab(page, name);

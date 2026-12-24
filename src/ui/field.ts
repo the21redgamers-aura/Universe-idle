@@ -212,8 +212,8 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   roadBox.setAttribute('role', 'group');
   roadBox.setAttribute('aria-label', 'Which road to take');
 
-  const strip = el('div', 'strip', el('div', 'strip-start', stanceBox, roadBox, handBox, moves.root), bonkButton, el('div', 'strip-end', buffs, tools));
-  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, protest, moves.needle), strip);
+  const strip = el('div', 'strip', el('div', 'strip-start', stanceBox, roadBox, handBox, moves.root), bonkButton, el('div', 'strip-end', tools));
+  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, buffs, protest, moves.needle), strip);
   root.setAttribute('aria-label', 'Battlefield');
 
   const waiting: { text: string; kind: string }[] = [];

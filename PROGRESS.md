@@ -168,6 +168,7 @@ In this order. Tick off here when it was used in a real browser.
 - **Three looks: Notebook, Low-poly, Blocks** (`settings.look`, in Settings under Graphics). `src/ui/art/blocks.ts` samples the flat drawing
   in a grid and turns every filled square into a cube; lines get extra votes, so faces stay readable.
 - Whoever looks over a wall stands on the wall's real height, and the wall shrinks until the head fits under the text (`ruler` in battlefield.ts).
+- War Frenzy and Bonk Fever are shown on the ground in the fight, not in the button row: there they pushed Hint onto the shop.
 - **Endless pages.** Before, a test player was still at e19 loot after 27 hours. Now every new page gives 2.25x loot for good:
   e54 after about 2 hours, e61 after 4. 2x crawls, 2.4x explodes. The last page is 460, because one computer number can not hold
   much more than e308. Loot, might and a bonk stop at e290: a bonk used to overflow to infinity, and infinity times zero
