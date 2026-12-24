@@ -22,7 +22,6 @@ const CORNER = 0.76;
 const WAVES = 0.7;
 const GUY_COMES = 0.78;
 const BUTTON = 0.95;
-const FADE_MS = 260;
 /** Hammering Space should not press the button the moment it shows up. */
 const BUTTON_REST_MS = 700;
 
@@ -310,7 +309,6 @@ export function playReveal(app: HTMLElement, { still, looks, paper, fight, sound
     }
 
     setText(text, CAPTIONS.filter(([from]) => t >= from).pop()![1]);
-    root.style.opacity = still ? '1' : String(Math.min(1, (now - began) / FADE_MS));
     if (t >= BUTTON && go.hidden) {
       go.hidden = false;
       setHidden(skip, true);

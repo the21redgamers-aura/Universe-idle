@@ -376,6 +376,17 @@ function retire(start: string): void {
 
 /** The Telescope. The trip is saved before the show starts, so closing the page halfway loses nothing. */
 function lookUp(): void {
+  if (!newLevelWaiting(game.state)) return;
+  const { name } = levelOf(game.state);
+  openDialog('Look through the Telescope?', [
+    el('p', '', `There is more out there. You start small again: one guy, one rock, no loot.`),
+    el('p', '', `${name} stays yours. It keeps running without you, and you can visit any time.`),
+  ], [
+    { label: 'Look up', main: true, run: goUp },
+    { label: 'Not yet' },
+  ], { careful: true });
+}
+function goUp(): void {
   const to = newLevelWaiting(game.state);
   if (!to) return;
   const fight = el('canvas');

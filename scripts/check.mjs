@@ -426,6 +426,8 @@ const CHECKS = {
   'the Telescope: zoom out, land in space, and nothing on Earth is lost': [WIDE, { ...LATE, conquered: 25 }, async (page) => {
     const before = await hideThen(page);
     await page.locator('.telescope-button').click();
+    is((await page.locator('.dialog').innerText()).includes('Earth stays yours'), 'it does not say that Earth is safe');
+    await page.getByRole('button', { name: 'Look up' }).click();
     await wait(300);
     // The trip is saved before the show starts.
     is((await hideThen(page)).levelId === 'solar', 'the trip was not saved first');

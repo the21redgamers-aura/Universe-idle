@@ -230,8 +230,8 @@ export const LESSONS: Lesson[] = [
   {
     id: 'stance', title: 'Attack, Defend or Loot',
     exists: (s) => levelOf(s).invaders !== undefined,
-    ready: (s) => has(s, 'stance'), point: ['.stances'], stays: true, used: (s) => s.run.stance !== 'attack',
-    note: (s) => `${levelOf(s).invaders!.name} are in the area. You can now pick how your army fights: Attack, Defend or Loot. Switch any time, for free.`,
+    ready: (s) => has(s, 'stance'), point: ['.stances'], used: (s) => s.run.stance !== 'attack',
+    note: (s) => `${levelOf(s).invaders!.name} are in the area! Attack hits harder. Defend keeps them out, and they pay for it. Loot earns more but hits softer. Switch any time.`,
     more: (s) => {
       const { attack, defend, loot } = levelOf(s).invaders!.stances;
       return `Attack: ${attack.text} Defend: ${defend.text} Loot: ${loot.text}`;
@@ -252,7 +252,7 @@ export const LESSONS: Lesson[] = [
     id: 'lostWorld', title: 'Taking a world back',
     exists: (s) => levelOf(s).invaders !== undefined,
     ready: (s) => s.run.lost >= 0 || s.stats.worldsRetaken > 0, urgent: true, used: (s) => s.run.lost < 0,
-    note: () => 'They moved in on one of your worlds. No harm done: your army takes it back first, and then carries on.',
+    note: () => 'They moved in on one of your worlds. No loot bonus from it until your army takes it back, and everything else waits. Defend keeps them out.',
     more: (s) => `A lost world stops giving its loot bonus until you take it back. That takes ${formatPercent(levelOf(s).invaders!.retakeShare)} of the damage it took the first time, and your army does it by itself.`,
   },
   {

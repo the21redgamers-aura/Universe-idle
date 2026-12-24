@@ -196,7 +196,7 @@ export const SOLAR: LevelDef = {
     everySeconds: [300, 480],
     warnSeconds: 60,
     retakeShare: 0.25,
-    giftIncomeSeconds: 60,
+    giftIncomeSeconds: 120,
     stances: {
       attack: { name: 'Attack', text: '25% more damage to worlds and walls. Blorbs can land.', conquestMult: 1.25, lootMult: 1 },
       defend: { name: 'Defend', text: 'Blorbs can not land. 25% less damage to worlds and walls.', conquestMult: 0.75, lootMult: 1, blocks: true },
