@@ -10,6 +10,7 @@ export type GameEvent =
   | { type: 'upgraded'; id: string; by: 'player' | 'quartermaster' }
   | { type: 'dropAppeared'; goose: boolean }
   | { type: 'chanceHit'; share: number; capital: boolean }
+  | { type: 'moveUsed'; move: number; power: number }
   | { type: 'dropMissed' }
   | { type: 'dropClaimed'; prize: DropPrize; goose: boolean; loot: number; seconds: number }
   | { type: 'achieved'; id: string }

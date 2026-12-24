@@ -4,8 +4,8 @@ import { doFeat } from './achievements.ts';
 import { RULES } from '../data/rules.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import {
-  atCapital, bonkValue, buyCount, canPrestige, chanceHelps, conquestMult, crateMult, currentTarget, feverMult, fullWall, landingGift, landingTarget,
-  levelIsDone, medalsFor, medalsToSpend, might, nukeReady, offers, perkTotals, retakeHealth, siegeSeconds, special, stanceOf, trainingCost, unitGains, weaponCost, weaponCostMult,
+  atCapital, bonkValue, buyCount, canPrestige, chanceHelps, conquestOrder, conquestMult, crateMult, currentTarget, feverMult, fullWall, landingGift, landingTarget,
+  levelIsDone, lootPerSec, medalsFor, medalsToSpend, might, moveReady, nukeReady, offers, perkTotals, retakeHealth, siegeSeconds, special, stanceOf, trainingCost, unitGains, weaponCost, weaponCostMult,
   weakSpotDamage, weaponUnlocked, type BuyMode, type Offer,
 } from './formulas.ts';
 import { between, type Rng } from './rng.ts';
@@ -320,6 +320,53 @@ export function claimDrop(state: GameState, rng: Rng, emit: EventSink = ignoreEv
   run.dropIn = dropWait(state, rng);
   emit({ type: 'dropClaimed', prize: drop.prize, goose: drop.goose, loot, seconds });
   return 'claimed';
+}
+
+// ---------------------------------------------------------------- moves
+
+/** Use a weapon's Move. `power` comes from the needle: 1 is an ordinary press. */
+export function useMove(state: GameState, i: number, power: number, rng: Rng, emit: EventSink = ignoreEvents): boolean {
+  if (!moveReady(state, i)) return false;
+  const { run, stats } = state;
+  const move = levelOf(state).moves[i];
+  const { hitSeconds, lootSeconds, frenzySeconds, feverSeconds, drop } = move.effect;
+  // A supply drop can't be twice as big, so a good press makes the wait shorter instead.
+  run.moves[i] = drop ? move.cooldown / power : move.cooldown;
+  stats.movesUsed += 1;
+  if (power >= RULES.moves.perfectPower) stats.perfectMoves += 1;
+  emit({ type: 'moveUsed', move: i, power });
+  if (lootSeconds) gainLoot(state, lootSeconds * power * lootPerSec(state));
+  if (frenzySeconds) run.frenzy = Math.max(run.frenzy, frenzySeconds * power);
+  if (feverSeconds) run.fever = Math.max(run.fever, feverSeconds * power);
+  if (drop) spawnDrop(state, rng, emit);
+  if (hitSeconds) dealDamage(state, hitSeconds * power * lootPerSec(state) * conquestMult(state), emit);
+  return true;
+}
+
+// ---------------------------------------------------------------- the Scrapbook
+
+/** Put a postcard in the Scrapbook for every place that was taken, and for the weapons that have one. */
+export function findPostcards(state: GameState): void {
+  const { run, progress } = state;
+  const { postcards } = levelOf(state);
+  const order = conquestOrder(state);
+  postcards.forEach(({ place, weapon = 0, owned = 0 }, i) => {
+    if (progress.postcards[i] >= 0) return;
+    if (place ? order.findIndex((t) => t.id === place) < run.conquered : run.owned[weapon] >= owned) progress.postcards[i] = 0;
+  });
+}
+
+/** Write down the result of a small game. Returns the loot it paid. */
+export function scorePostcard(state: GameState, i: number, stars: number): number {
+  const { progress, stats } = state;
+  if (!(progress.postcards[i] >= 0)) return 0;
+  stats.postcardsPlayed += 1;
+  progress.postcards[i] = Math.max(progress.postcards[i], stars);
+  if (stars === 0 || progress.postcardRest[i] > 0) return 0;
+  progress.postcardRest[i] = RULES.postcards.restSeconds;
+  const loot = RULES.postcards.paySeconds * stars * lootPerSec(state);
+  gainLoot(state, loot);
+  return loot;
 }
 
 // ---------------------------------------------------------------- prestige and perks

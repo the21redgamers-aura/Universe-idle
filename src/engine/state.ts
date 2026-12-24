@@ -64,6 +64,8 @@ export interface RunState {
   trampleTimer: number;
   /** Seconds until the Big Red Button works again. */
   nukeCooldown: number;
+  /** Seconds until each of the level's Moves can be used again. */
+  moves: number[];
   /** Seconds until the enemy drops their guard, and seconds left to hit that spot (0 means no spot). */
   chanceIn: number;
   chanceLeft: number;
@@ -96,6 +98,10 @@ export interface Progress {
   perks: string[];
   /** Levels of each skill in `data/training.ts`. */
   training: number[];
+  /** The best result on each postcard: -1 is not found yet, then 0 to 3 stars. */
+  postcards: number[];
+  /** Seconds until each postcard pays again. */
+  postcardRest: number[];
   hiredEver: boolean[];
   prestiges: number;
   recordTerritories: number;
@@ -140,6 +146,10 @@ export interface Stats {
   chancesHit: number;
   landingsBlocked: number;
   worldsRetaken: number;
+  /** Moves used, and how many of them with a perfect press. */
+  movesUsed: number;
+  perfectMoves: number;
+  postcardsPlayed: number;
 }
 
 export interface Settings {
@@ -217,6 +227,7 @@ export function newRun(level: LevelDef, start: string): RunState {
     drop: null,
     trampleTimer: 0,
     nukeCooldown: 0,
+    moves: level.moves.map(() => 0),
     chanceIn: RULES.chance.everySeconds,
     chanceLeft: 0,
     stance: 'attack',
@@ -256,6 +267,8 @@ export function newProgress(level: LevelDef, guySeed: number): Progress {
     medalsEarned: 0,
     medalsSpent: 0,
     perks: [],
+    postcards: level.postcards.map(() => -1),
+    postcardRest: level.postcards.map(() => 0),
     training: TRAINING.map(() => 0),
     hiredEver: Array(level.weapons.length).fill(false),
     prestiges: 0,
@@ -308,6 +321,9 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       chancesHit: 0,
       landingsBlocked: 0,
       worldsRetaken: 0,
+      movesUsed: 0,
+      perfectMoves: 0,
+      postcardsPlayed: 0,
     },
     settings: newSettings(),
     achievements: [],

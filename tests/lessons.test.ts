@@ -24,6 +24,7 @@ function everything(level: 'earth' | 'solar' = 'earth'): GameState {
   state.run.owned = levelOf(state).weapons.map(() => 30);
   state.run.earned = 1e30;
   state.run.conquered = 3;
+  state.progress.postcards[0] = 0;
   state.stats.bonks = 5;
   state.stats.siegesLost = 1;
   state.stats.siegesWon = 1;

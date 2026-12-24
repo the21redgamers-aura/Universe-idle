@@ -4,7 +4,7 @@
  */
 import { RULES } from '../data/rules.ts';
 import type { SpecialKind } from '../data/types.ts';
-import { atCapital, canPrestige, conquestOrder, landingGift, offers, perkTotals, stanceOf } from '../engine/formulas.ts';
+import { atCapital, canPrestige, conquestOrder, landingGift, moveUnlocked, offers, perkTotals, stanceOf } from '../engine/formulas.ts';
 import { newLevelWaiting } from '../engine/travel.ts';
 import { format, formatPercent, formatTime } from '../engine/num.ts';
 import { buyerName, levelOf, type GameState } from '../engine/state.ts';
@@ -201,6 +201,18 @@ export const LESSONS: Lesson[] = [
     ready: (s) => s.progress.prestiges >= RULES.prestige.trainingFrom, used: (s) => s.progress.training.some((n) => n > 0), point: ['.training-box', '.tab-legends'],
     note: () => 'New: family training! Spend medals on a skill as often as you like. Every level lasts forever.',
     more: () => 'Training is under Legends, below the perks. Perks are bought once. Skills can be trained again and again, and each level costs a bit more.',
+  },
+  {
+    id: 'scrapbook', title: 'The Scrapbook',
+    ready: (s) => s.progress.postcards.some((stars) => stars >= 0), used: (s) => s.stats.postcardsPlayed > 0, point: ['.tab-scrapbook'],
+    note: () => 'You got a postcard! Every place sends one, and each has a small game on it.',
+    more: () => `Each star you win is worth +${RULES.postcards.starBonus * 100}% loot, forever. Games also pay some loot. Your army keeps fighting while you play, and nothing happens if you never open it.`,
+  },
+  {
+    id: 'moves', title: 'Moves',
+    ready: (s) => levelOf(s).moves.some((_, i) => moveUnlocked(s, i)), used: (s) => s.stats.movesUsed > 0, point: ['.moves'],
+    note: () => 'New: a Move! Press its button, then press again when the needle is on the green. A perfect press counts double.',
+    more: () => `Some weapons can do a Move once you own enough of them. Then it rests for a while. Stop the needle on the yellow for ${RULES.moves.goodPower}x, or on the green for ${RULES.moves.perfectPower}x. If you do nothing, it still goes off by itself.`,
   },
   {
     id: 'quartermaster', title: 'Upgrades that buy themselves',

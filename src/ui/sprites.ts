@@ -12,6 +12,12 @@ const STEP = 1.25;
 const FADE_PER_LEVEL = 0.15;
 export const FADE_LEVELS = 4;
 
+/** How big one unit is on the screen, however the page is turned or flipped. */
+function pixelsPerUnit(ctx: CanvasRenderingContext2D): number {
+  const { a, b } = ctx.getTransform();
+  return Math.hypot(a, b);
+}
+
 export class Sprites {
   private readonly cache = new Map<Doodle, Map<number, Sprite>>();
 
@@ -21,7 +27,7 @@ export class Sprites {
     options: { fade?: number; flip?: boolean; turn?: number; stretch?: number } = {},
   ): void {
     const { fade = 0, flip = false, turn = 0, stretch = 1 } = options;
-    const sprite = this.get(art, scale * ctx.getTransform().a, frame, Math.min(FADE_LEVELS, fade));
+    const sprite = this.get(art, scale * pixelsPerUnit(ctx), frame, Math.min(FADE_LEVELS, fade));
     const [left, top] = art.box;
     const size = scale / sprite.scale;
     ctx.save();

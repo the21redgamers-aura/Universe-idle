@@ -25,6 +25,7 @@ import { createMap } from './ui/map.ts';
 import { createMore, openBackupDialog, openRestoreDialog } from './ui/more.ts';
 import { openReport } from './ui/report.ts';
 import { createCaptains } from './ui/captains.ts';
+import { createScrapbook } from './ui/scrapbook.ts';
 import { createShop } from './ui/shop.ts';
 import { Sound } from './ui/sound.ts';
 import { playReveal } from './ui/telescope.ts';
@@ -92,13 +93,14 @@ const topbar = createTopbar(ui);
 const coach = createCoach(ui, app);
 const field = createField(ui, battlefield, coach, () => battlefield.bonk());
 // These know the weapons, places and perks of one level, so another level gets new ones.
-const levelParts = () => ({ shop: createShop(ui), captains: createCaptains(ui), map: createMap(ui), legends: createLegends(ui), more: createMore(ui, applySettings) });
+const levelParts = () => ({ shop: createShop(ui), captains: createCaptains(ui), scrapbook: createScrapbook(ui), map: createMap(ui), legends: createLegends(ui), more: createMore(ui, applySettings) });
 let parts = levelParts();
 const ticker = createTicker(ui);
 
 const TABS: { id: TabId; label: string; ready: (state: GameState) => boolean }[] = [
   { id: 'army', label: 'Army', ready: (s) => Boolean(s.progress.unlocked.shop) },
   { id: 'captains', label: 'Captains', ready: (s) => Boolean(s.progress.unlocked.captains) },
+  { id: 'scrapbook', label: 'Scrapbook', ready: (s) => s.progress.postcards.some((stars) => stars >= 0) },
   { id: 'map', label: 'Map', ready: (s) => Boolean(s.progress.unlocked.map) },
   { id: 'legends', label: 'Legends', ready: (s) => Boolean(s.progress.unlocked.legends) },
   { id: 'more', label: 'More', ready: (s) => Boolean(s.progress.unlocked.shop) },
@@ -115,7 +117,7 @@ const reminder = el('div', 'reminder',
     refresh();
   }, 'No'));
 
-const page = el('div', 'page', banner, topbar.root, field.root, tabs, reminder, parts.shop.root, parts.captains.root, parts.map.root, parts.legends.root, parts.more.root, ticker.root);
+const page = el('div', 'page', banner, topbar.root, field.root, tabs, reminder, parts.shop.root, parts.captains.root, parts.scrapbook.root, parts.map.root, parts.legends.root, parts.more.root, ticker.root);
 app.append(page);
 mountCards(app);
 mountDialogs(app);
@@ -229,6 +231,7 @@ function refresh(): void {
   if (unlocked.shop && tab === 'army') parts.shop.update();
   if (unlocked.map) parts.map.update();
   if (tab === 'captains') parts.captains.update();
+  if (tab === 'scrapbook') parts.scrapbook.update();
   if (tab === 'legends') parts.legends.update();
   if (tab === 'more') parts.more.update();
   ticker.update();
@@ -351,6 +354,12 @@ game.onEvent((event) => {
       sound.play('paper');
       ui.say(`${conquestOrder(state)[event.position].name} is yours again!`);
       break;
+    case 'moveUsed': {
+      sound.play(event.power > 1 ? 'fanfare' : 'siege');
+      const { say } = levelOf(state).moves[event.move];
+      ui.say(event.power >= RULES.moves.perfectPower ? `Perfect! ${event.power}x. ${say}` : event.power > 1 ? `Nice! ${event.power}x. ${say}` : say);
+      break;
+    }
     case 'chanceHit':
       break;
     case 'dropMissed':
@@ -446,7 +455,7 @@ window.addEventListener('keydown', (event) => {
   if (event.key === ' ') {
     if (usesSpace(focus)) return;
     event.preventDefault();
-    if (event.repeat) return;
+    if (event.repeat || field.stopNeedle()) return;
     holdingSpace = true;
     nextHold = performance.now() + 1000 / RULES.bonk.holdPerSecond;
     battlefield.bonk();

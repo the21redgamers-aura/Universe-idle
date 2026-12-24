@@ -70,4 +70,8 @@ export const EARTH_ACHIEVEMENTS: AchievementDef[] = [
   { id: 'matchingSet', name: 'Matching Set', text: 'Own the same number, 10 or more, of 5 weapons in a row.', hint: 'Neat rows. Very neat rows.', need: { matching: [5, 10] } },
   { id: 'redHanded', name: 'Red Handed', text: 'Press the Big Red Button.', hint: 'You know you want to.', need: { feat: 'redHanded' } },
   { id: 'crowdedDinner', name: 'Crowded Dinner', text: 'Fill the family wall with 7 portraits.', hint: 'The family needs a longer table.', need: { prestiges: 6 } },
+  { id: 'makingMoves', name: 'Making Moves', text: 'Use 25 Moves.', need: { count: ['movesUsed', 25] } },
+  { id: 'steadyHand', name: 'Steady Hand', text: 'Stop the needle on the green 10 times.', need: { count: ['perfectMoves', 10] } },
+  { id: 'gluedIn', name: 'Glued In', text: 'Play 10 postcard games.', need: { count: ['postcardsPlayed', 10] } },
+  { id: 'starryAlbum', name: 'Starry Album', text: 'Collect 45 stars in your Scrapbook.', need: { postcardStars: 45 } },
 ];

@@ -237,6 +237,7 @@ export class Battlefield {
     const now = performance.now();
     if (event.type === 'bought') this.hops[event.weapon] = now;
     else if (event.type === 'trampled') this.stampede = now;
+    else if (event.type === 'moveUsed') this.volley(event.move, event.power);
     else if ((event.type === 'captured' || event.type === 'worldRetaken') && this.squad) {
       if (event.type === 'captured' && (event.how === 'nuke' || event.capital)) {
         this.add({ kind: 'poof', x: this.width * 0.8, y: this.height * GROUND, vx: 0, vy: -6, size: this.height * 0.5, turn: 0, life: 1100 });
@@ -244,6 +245,25 @@ export class Battlefield {
       this.squad.leftAt = now;
       this.leaving = [...this.leaving, this.squad].slice(-2);
       this.squad = null;
+    }
+  }
+
+  /** Everything flies at once. */
+  private volley(move: number, power: number): void {
+    const { levelId } = this.state;
+    const { weapon } = levelOf(this.state).moves[move];
+    if (this.motion.still) return;
+    const art = weaponArt(levelId, weapon, 'item');
+    const long = Math.max(art.box[2] - art.box[0], art.box[3] - art.box[1]);
+    const now = performance.now();
+    const count = Math.round(16 * power);
+    for (let i = 0; i < count; i++) {
+      this.shots.push({
+        art, size: (this.height * random(0.1, 0.17)) / long, straight: false,
+        x: random(0, this.guyX), y: this.height * GROUND - random(0.1, 0.6) * this.height,
+        toX: this.width * random(0.66, 0.96), toY: this.height * GROUND - this.enemyUnit() * random(0.1, 1),
+        born: now + i * 34, life: random(520, 760),
+      });
     }
   }
 
@@ -737,6 +757,7 @@ export class Battlefield {
     }
     this.shots = this.shots.filter((shot) => {
       const t = (this.now - shot.born) / shot.life;
+      if (t < 0) return true;
       if (t >= 1) {
         this.add({ kind: 'star', x: shot.toX, y: shot.toY, vx: 0, vy: -30, size: 9, turn: random(0, TAU), life: 220 });
         return false;

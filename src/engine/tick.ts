@@ -1,5 +1,5 @@
 import { RULES } from '../data/rules.ts';
-import { autoBuy, claimDrop, dealDamage, dropWait, gainLoot, land, spawnDrop, startSiege, warnOfLanding } from './actions.ts';
+import { autoBuy, claimDrop, dealDamage, dropWait, findPostcards, gainLoot, land, spawnDrop, startSiege, warnOfLanding } from './actions.ts';
 import { checkAchievements, doFeat } from './achievements.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import { armySiegeShare, atCapital, canPrestige, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, special } from './formulas.ts';
@@ -28,7 +28,10 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
   const frenzied = Math.min(run.frenzy, dt);
   run.frenzy = Math.max(0, run.frenzy - dt);
   run.fever = Math.max(0, run.fever - dt);
+  const { postcardRest } = state.progress;
+  for (let i = 0; i < postcardRest.length; i++) postcardRest[i] = Math.max(0, postcardRest[i] - dt);
   run.nukeCooldown = Math.max(0, run.nukeCooldown - dt);
+  for (let i = 0; i < run.moves.length; i++) run.moves[i] = Math.max(0, run.moves[i] - dt);
 
   // Income.
   const strength = might(state);
@@ -155,6 +158,7 @@ function checkUnlocks(state: GameState, emit: EventSink): void {
   unlock('shop', () => run.loot >= RULES.shopUnlocksAtLoot);
   unlock('rates', () => run.owned[1] > 0);
   unlock('upgrades', () => offers(state).length > 0);
+  findPostcards(state);
   unlock('map', () => run.conquered > 0);
   unlock('captains', () => {
     const ready = run.owned.some((count) => count >= numbers.captainAt);

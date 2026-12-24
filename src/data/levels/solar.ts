@@ -1,3 +1,5 @@
+import { SOLAR_POSTCARDS } from '../postcards.ts';
+import { SOLAR_MOVES } from '../moves.ts';
 import type { AchievementDef, LevelDef, NewsDef, PerkDef } from '../types.ts';
 
 /** Section 19 of GAME_PLAN.md. Everything starts from zero again: own loot, weapons, medals and perks. */
@@ -312,6 +314,8 @@ export const SOLAR: LevelDef = {
     { id: 'verytallstairs', name: 'Very Tall Stairs', bonus: '10% more loot', weaponCostMult: 1, conquestMult: 1, lootMult: 1.1, continentOrder: ['innerWorlds', 'middleWorlds', 'outerWorlds'] },
   ],
 
+  moves: SOLAR_MOVES,
+  postcards: SOLAR_POSTCARDS,
   perks: PERKS,
   achievements: ACHIEVEMENTS,
   news: NEWS,

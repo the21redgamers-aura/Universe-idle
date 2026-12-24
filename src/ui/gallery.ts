@@ -1,6 +1,7 @@
 /** Every drawing at real size, so bad ones stand out. Open /gallery.html in dev (add ?dark or ?space). It is not part of the build. */
 import './style.css';
 import { LEVELS } from '../data/levels/index.ts';
+import { ALL_BITS, bitArt } from './art/bits.ts';
 import { defenderArt, gregoryArt } from './art/defenders.ts';
 import { ALL_ICONS, icon } from './art/icons.ts';
 import { captainArt, finaleArt, projectileArt, weaponArt } from './art/looks.ts';
@@ -32,4 +33,5 @@ for (const { id, name, weapons, continents } of Object.values(LEVELS)) {
   section('Walls', [...capitals.map((t): [string, Doodle, string] => [t.wall!, wallArt(t.id), 'g-wall']), ...capitals.map((t): [string, Doodle, string] => [`${t.name} gag`, gagArt(t.id), 'g-item'])]);
 }
 section('Special guests', [['Emperor Gregory', gregoryArt(), 'g-troop'], ['Visitor', visitorArt(), 'g-troop'], ['Waving', wavingArt(), 'g-troop'], ['Saucer', saucerArt(), 'g-troop']]);
+section('Scrapbook', ALL_BITS.map((name) => [name, bitArt(name), 'g-item']));
 section('Icons and perks', ALL_ICONS.map((name) => [name, icon(name), 'g-item']));

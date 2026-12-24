@@ -200,6 +200,7 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   wholeInRange(run.conquered, numbers.territoryHealth.length, 'run.conquered');
   wholeInRange(run.bonkUpgrades, numbers.bonkUpgradeCosts.length, 'run.bonkUpgrades');
   wholeInRange(run.armyUpgrades, numbers.armyUpgradeCosts.length, 'run.armyUpgrades');
+  progress.postcards.forEach((stars, i) => wholeInRange(stars, 3, `progress.postcards[${i}]`, -1));
   progress.training.forEach((count, i) => wholeInRange(count, 1e4, `progress.training[${i}]`));
   run.owned.forEach((count, i) => wholeInRange(count, 1e6, `run.owned[${i}]`));
   run.upgrades.forEach((count, i) => wholeInRange(count, numbers.upgradeAt.length, `run.upgrades[${i}]`));

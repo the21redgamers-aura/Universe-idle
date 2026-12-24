@@ -87,8 +87,8 @@ In this order. Tick off here when it was used in a real browser.
 - [x] Bought upgrades move away faster
 - [x] Grammar of all text (`tests/texts.test.ts` keeps it that way)
 - [x] Maps with a little more detail
-- [ ] Weapon abilities you press
-- [ ] Notebook minigames, with an idea per country
+- [x] Weapon abilities you press (Moves: `src/data/moves.ts`, a needle to stop for 1.5x or 2x)
+- [x] Notebook minigames, with an idea per country (Scrapbook: 8 kinds of games in `src/engine/play.ts`, cards in `src/data/postcards.ts`, drawings in `src/ui/art/bits.ts`)
 - [ ] The Galaxy
 - [ ] The Universe
 - [ ] The Multiverse

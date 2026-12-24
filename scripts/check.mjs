@@ -400,7 +400,7 @@ const CHECKS = {
     await tab(page, 'More');
     await page.getByRole('button', { name: 'Achievements' }).click();
     await wait(200);
-    is(await page.locator('.achievements li').count() === 60, 'there are not 60 achievements');
+    is(await page.locator('.achievements li').count() === 64, 'there are not 64 achievements');
     const before = await page.locator('.achievements .done').count();
     is(before > 0 && (await page.locator('.morale-words').innerText()).includes(`+${before}% loot`), 'Morale does not match');
     is((await page.locator('.achievements').innerText()).includes('Some doodles look nice in chalk.'), 'a secret has no hint');
@@ -473,6 +473,49 @@ const CHECKS = {
     await page.locator('.training-box').screenshot({ path: 'shots-training.png' });
     const after = (await hideThen(page)).progress;
     is(after.training[0] === 3 && after.medalsSpent - before.medalsSpent === 4 + 6 + 8, `paid ${after.medalsSpent - before.medalsSpent}`);
+  }],
+  'Scrapbook: open a postcard, play it and get paid': [WIDE, MIDDLE, async (page) => {
+    await page.click('.tab-scrapbook');
+    is(await page.locator('.postcard:visible').count() === 6, 'not one postcard for each place');
+    const before = await hideThen(page);
+    await page.locator('.postcard').nth(1).click();
+    const sheet = page.locator('.play-sheet');
+    await sheet.click();
+    for (let i = 0; i < 40 && !(await page.locator('.play-result:visible').count()); i++) {
+      await page.keyboard.press(' ');
+      await wait(650);
+    }
+    is(await page.locator('.play-result').isVisible(), 'the game never ended');
+    const after = await hideThen(page);
+    is(after.stats.postcardsPlayed === before.stats.postcardsPlayed + 1, 'the game was not counted');
+    is(after.stats.bonks === before.stats.bonks, 'Space bonked behind the postcard');
+    is((after.progress.postcardRest[1] > 0) === (after.progress.postcards[1] > 0), 'stars and rest do not match');
+    await page.getByRole('button', { name: 'Play again' }).click();
+    is(!(await page.locator('.play-result').isVisible()), 'it did not start again');
+    await page.keyboard.press('Escape');
+    is(!(await sheet.isVisible()), 'Escape did not put it back');
+  }],
+  'Moves: press, stop the needle, watch it rest': [WIDE, MIDDLE, async (page) => {
+    const before = await hideThen(page);
+    const move = page.locator('#move-everybodyThrow');
+    is(await move.isVisible(), 'no Move with 60 Rocks');
+    await move.click();
+    is(await page.locator('.needle').isVisible(), 'no needle');
+    await page.waitForFunction(() => {
+      const pin = document.querySelector('.needle-pin').getBoundingClientRect();
+      const green = document.querySelector('.needle-perfect').getBoundingClientRect();
+      if (pin.left < green.left || pin.right > green.right) return false;
+      document.querySelector('.needle').click();
+      return true;
+    }, null, { polling: 'raf' });
+    await wait(200);
+    const after = await hideThen(page);
+    is(after.stats.movesUsed === before.stats.movesUsed + 1 && after.stats.perfectMoves === before.stats.perfectMoves + 1, 'the perfect press did not count');
+    is(after.run.moves[0] > 70, 'it does not rest');
+    is(!(await page.locator('.needle').isVisible()), 'the needle is still there');
+    await page.locator('#move-freeSandwiches').click();
+    await wait(4300);
+    is((await hideThen(page)).run.fever > 0, 'it did not go off by itself');
   }],
   'Space never retires anyone by accident': [WIDE, LATE, async (page) => {
     await tab(page, 'Legends');

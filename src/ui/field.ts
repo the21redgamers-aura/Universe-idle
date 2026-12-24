@@ -15,6 +15,7 @@ import { withCard } from './cards.ts';
 import type { Coach } from './coach.ts';
 import { Bar, button, el, setClass, setHidden, setHtml, setOff, setText } from './dom.ts';
 import { bestHint } from './hint.ts';
+import { createMoves } from './moves.ts';
 import type { Part, Ui } from './ui.ts';
 import { lostWorld, number, siegeEstimate } from './words.ts';
 
@@ -27,6 +28,8 @@ const STANCES: Stance[] = ['attack', 'defend', 'loot'];
 export interface Field extends Part {
   say(text: string, kind?: 'good' | 'bad'): void;
   clearMessages(): void;
+  /** Stops the needle of a Move, if one is swinging. */
+  stopNeedle(): boolean;
 }
 
 /** Late in a run the elephants do more than half of the work. Say so, or the numbers look wrong. */
@@ -129,8 +132,9 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
 
   const bigLoot = el('div', 'big-loot');
 
-  const strip = el('div', 'strip', stanceBox, bonkButton, el('div', 'strip-end', buffs, tools));
-  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner), strip);
+  const moves = createMoves(ui);
+  const strip = el('div', 'strip', el('div', 'strip-start', stanceBox, moves.root), bonkButton, el('div', 'strip-end', buffs, tools));
+  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, moves.needle), strip);
   root.setAttribute('aria-label', 'Battlefield');
 
   const waiting: { text: string; kind: string }[] = [];
@@ -151,6 +155,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
 
   return {
     root,
+    stopNeedle: () => moves.stop(),
     say(text, kind = 'good') {
       waiting.push({ text, kind });
       if (waiting.length > MOST_WAITING) waiting.shift();
@@ -203,6 +208,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
         run.frenzy > 0 ? `War Frenzy ${RULES.drops.frenzyMult}x: ${formatTime(run.frenzy)}` : '',
         run.fever > 0 ? `Bonk Fever ${RULES.drops.feverMult}x: ${formatTime(run.fever)}` : '',
       ].filter(Boolean).map((tag) => `<span class="tag">${tag}</span>`).join(''));
+      moves.update();
       setHidden(tools, !unlocked.shop);
       const big = ui.fightIsBig();
       if (big) setText(bigLoot, `${number(state, run.loot, 'down')} loot`);

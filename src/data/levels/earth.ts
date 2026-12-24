@@ -1,3 +1,5 @@
+import { EARTH_POSTCARDS } from '../postcards.ts';
+import { EARTH_MOVES } from '../moves.ts';
 import type { LevelDef } from '../types.ts';
 import { EARTH_PERKS } from '../perks.ts';
 import { EARTH_ACHIEVEMENTS } from './earth-achievements.ts';
@@ -439,6 +441,8 @@ export const EARTH: LevelDef = {
     },
   ],
 
+  moves: EARTH_MOVES,
+  postcards: EARTH_POSTCARDS,
   perks: EARTH_PERKS,
   achievements: EARTH_ACHIEVEMENTS,
   news: EARTH_NEWS,

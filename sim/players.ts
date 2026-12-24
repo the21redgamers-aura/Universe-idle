@@ -1,13 +1,14 @@
 /** Fake players from section 21. They play the real engine, so this is how we know the game is not boring. */
 import {
-  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, nuke, prestige, setStance, startSiege, train,
+  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, nuke, prestige, setStance, scorePostcard, startSiege, train, useMove,
 } from '../src/engine/actions.ts';
+import { RULES } from '../src/data/rules.ts';
 import { LEVELS } from '../src/data/levels/index.ts';
 import type { PerkDef } from '../src/data/types.ts';
 import type { EventSink } from '../src/engine/events.ts';
 import {
   armySiegeDamage, atCapital, bonkValue, canPrestige, conquestMult, isGoodTimeToRetire, levelIsDone,
-  lootPerSec, might, nextMilestone, offers, runWithOffer, siegeSeconds, trainingToBuy, unitGains, weaponCost, weaponCostMult, weaponUnlocked,
+  lootPerSec, might, moveReady, nextMilestone, offers, runWithOffer, siegeSeconds, trainingToBuy, unitGains, weaponCost, weaponCostMult, weaponUnlocked,
 } from '../src/engine/formulas.ts';
 import { rngFor } from '../src/engine/rng.ts';
 import { levelOf, newGame, type GameState } from '../src/engine/state.ts';
@@ -24,6 +25,10 @@ export interface Player {
   catchesDrops: number;
   /** Share of the open spots this player hits. */
   hitsChances: number;
+  /** Share of the time this player presses a Move once it is ready, always with a good press. */
+  usesMoves: number;
+  /** Stars this player wins on a new postcard. */
+  postcardStars: number;
   /**
    * Seconds between looks at the shop. 0 means always looking. Each look allows `buysPerLook` purchases, spent as
    * the loot comes in. Once they are used up, only captains and the Quartermaster buy until the next look.
@@ -37,15 +42,15 @@ export interface Player {
 export const PLAYERS: Record<'active' | 'casual' | 'checkIn', Player> = {
   active: {
     name: 'Active', openingBonks: 5, openingSeconds: 300, laterBonks: 1, siegeBonks: 6,
-    catchesDrops: 0.8, hitsChances: 0.6, looksEvery: 0, buysPerLook: Infinity, handful: 1,
+    catchesDrops: 0.8, hitsChances: 0.6, usesMoves: 0.2, postcardStars: 2, looksEvery: 0, buysPerLook: Infinity, handful: 1,
   },
   casual: {
     name: 'Casual', openingBonks: 3, openingSeconds: 180, laterBonks: 0, siegeBonks: 4,
-    catchesDrops: 0.35, hitsChances: 0.25, looksEvery: 45, buysPerLook: 15, handful: 1,
+    catchesDrops: 0.35, hitsChances: 0.25, usesMoves: 0.07, postcardStars: 1, looksEvery: 45, buysPerLook: 15, handful: 1,
   },
   checkIn: {
     name: 'Check-in', openingBonks: 2, openingSeconds: 120, laterBonks: 0, siegeBonks: 0,
-    catchesDrops: 0.05, hitsChances: 0, looksEvery: 1800, buysPerLook: 60, handful: 5,
+    catchesDrops: 0.05, hitsChances: 0, usesMoves: 0, postcardStars: 0, looksEvery: 1800, buysPerLook: 60, handful: 5,
   },
 };
 
@@ -73,6 +78,8 @@ export interface SimResult {
 const inModel = ({ effect }: PerkDef): boolean => !effect.offlineHours && !effect.extraDropSeconds;
 /** Achievements a player has by the time they leave for the second level. */
 const ACHIEVEMENTS_BY_THEN = 35;
+/** Opening it, playing it, reading the result. */
+const SECONDS_PER_POSTCARD = 30;
 const STEP = 0.25;
 const GIVE_UP_HOURS = 40;
 
@@ -139,6 +146,7 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
   let nextLook = 0;
   let purchasesLeft = 0;
   let bonkDebt = 0;
+  let playingUntil = 0;
   let willCatch: boolean | null = null;
   let willHit: boolean | null = null;
   let willDefend: boolean | null = null;
@@ -165,13 +173,15 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
   while (now < GIVE_UP_HOURS * 3600) {
     const { run } = state;
     const opening = now < player.openingSeconds;
-    const idleBonks = opening ? player.openingBonks : player.laterBonks;
+    // Nobody shops or bonks with a postcard in their hands.
+    const playing = now < playingUntil;
+    const idleBonks = playing ? 0 : opening ? player.openingBonks : player.laterBonks;
     if (now >= nextLook) {
       purchasesLeft = player.buysPerLook;
       nextLook = now + player.looksEvery;
     }
 
-    if (purchasesLeft > 0) {
+    if (purchasesLeft > 0 && !playing) {
       if (isGoodTimeToRetire(state) && canPrestige(state)) {
         closeRun();
         if (state.progress.prestiges === 0) result.firstPrestigeMinutes = now / 60;
@@ -210,6 +220,21 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
       willHit ??= luck.next() < player.hitsChances;
       if (willHit) hitChance(state, emit);
     } else willHit = null;
+
+    // Looks at each button about every ten seconds.
+    if (player.usesMoves > 0 && now % 10 < STEP) {
+      for (let i = 0; i < run.moves.length; i++) {
+        if (moveReady(state, i) && luck.next() < player.usesMoves) useMove(state, i, RULES.moves.goodPower, rng, emit);
+      }
+    }
+
+    if (player.postcardStars > 0 && purchasesLeft > 0 && !playing && !run.siege) {
+      const fresh = state.progress.postcards.indexOf(0);
+      if (fresh >= 0) {
+        scorePostcard(state, fresh, player.postcardStars);
+        playingUntil = now + SECONDS_PER_POSTCARD;
+      }
+    }
 
     if (run.landingLeft > 0) {
       willDefend ??= luck.next() < player.catchesDrops;

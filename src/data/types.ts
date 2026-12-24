@@ -55,6 +55,50 @@ export interface WeaponDef {
   special?: SpecialDef;
 }
 
+/** Something a weapon does when you press its button. Exactly one effect each. */
+export interface MoveDef {
+  id: string;
+  weapon: number;
+  /** Shows up once you own this many. */
+  owned: number;
+  name: string;
+  text: string;
+  cooldown: number;
+  effect: {
+    /** Damage worth this many seconds of the whole army. */
+    hitSeconds?: number;
+    lootSeconds?: number;
+    frenzySeconds?: number;
+    feverSeconds?: number;
+    drop?: boolean;
+  };
+  /** Said when it is used. */
+  say: string;
+}
+
+/** One postcard in the Scrapbook, with a small game. Pictures are names in ui/art/bits.ts or the id of a place. */
+export interface PostcardDef {
+  title: string;
+  how: string;
+  /** You get it by taking this place, or by owning this many of a weapon. */
+  place?: string;
+  weapon?: number;
+  owned?: number;
+  kind: 'stop' | 'stack' | 'catch' | 'memory' | 'odd' | 'throw' | 'whack' | 'steer';
+  /** The thing you control or watch. */
+  hero?: string;
+  good?: string[];
+  bad?: string[];
+  target?: string;
+  /** stop: it slides on after the press, like a train. */
+  slides?: boolean;
+  /** throw: the target walks around. */
+  moves?: boolean;
+  gravity?: number;
+  /** odd: the crowd lies on its side. */
+  turned?: boolean;
+}
+
 export type Stance = 'attack' | 'defend' | 'loot';
 
 export interface StanceDef {
@@ -195,6 +239,10 @@ export interface AchievementNeed {
   headlinesSkipped?: number;
   landingsBlocked?: number;
   worldsRetaken?: number;
+  /** Any other counter in the stats, and how high it has to be. */
+  count?: ['movesUsed' | 'perfectMoves' | 'postcardsPlayed', number];
+  /** Stars in this level's Scrapbook. */
+  postcardStars?: number;
   /** Loot in hand, in seconds of income. */
   savedSeconds?: number;
 }
@@ -219,6 +267,8 @@ export interface LevelDef {
   invaders?: InvaderDef;
   numbers: LevelNumbers;
   weapons: WeaponDef[];
+  moves: MoveDef[];
+  postcards: PostcardDef[];
   teamUpNames: string[];
   bonkUpgradeNames: string[];
   armyUpgradeNames: string[];

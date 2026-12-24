@@ -254,8 +254,17 @@ export function globalMult(state: GameState, run: RunState = state.run): number 
     perkTotals(state).lootMult *
     startOf(state).lootMult *
     (stanceOf(state)?.lootMult ?? 1) *
-    moraleMult(state)
+    moraleMult(state) *
+    postcardMult(state)
   );
+}
+
+/** All stars in the Scrapbook of this level. */
+export function postcardStars(state: GameState): number {
+  return state.progress.postcards.reduce((sum, stars) => sum + Math.max(0, stars), 0);
+}
+export function postcardMult(state: GameState): number {
+  return 1 + RULES.postcards.starBonus * postcardStars(state);
 }
 
 /** Army strength. Loot per second is the same number, times War Frenzy. */
@@ -504,6 +513,21 @@ export function isGoodTimeToRetire(state: GameState): boolean {
     medalsEarned + medalsFor(state) >= medalsEarned * RULES.prestige.goodTimeTotalMult &&
     state.run.conquered > recordTerritories
   );
+}
+
+/** A weapon's Move shows up once you own enough of it. */
+export function moveUnlocked(state: GameState, i: number): boolean {
+  const { weapon, owned } = levelOf(state).moves[i];
+  return state.run.owned[weapon] >= owned;
+}
+
+/** Hits wait for someone to hit, and a second supply drop would only push away the first. */
+export function moveReady(state: GameState, i: number): boolean {
+  const { effect } = levelOf(state).moves[i];
+  if (!moveUnlocked(state, i) || state.run.moves[i] > 0) return false;
+  if (effect.drop) return state.run.drop === null;
+  if (effect.hitSeconds) return !levelIsDone(state) && (!atCapital(state) || state.run.siege !== null || state.run.lost >= 0);
+  return true;
 }
 
 /** Medals for the next level of skill `i`. */

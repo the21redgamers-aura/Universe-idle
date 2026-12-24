@@ -2,7 +2,7 @@
 import type { Game } from '../game.ts';
 import type { Sound } from './sound.ts';
 
-export type TabId = 'army' | 'captains' | 'map' | 'legends' | 'more';
+export type TabId = 'army' | 'captains' | 'scrapbook' | 'map' | 'legends' | 'more';
 
 export interface Ui {
   game: Game;

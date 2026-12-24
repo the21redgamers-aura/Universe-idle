@@ -49,6 +49,29 @@ export const RULES = {
     minSecondsLeft: 20,
   },
 
+  /** Moves: press a weapon's button, then stop the needle. */
+  moves: {
+    swingSeconds: 0.95,
+    /** It goes off by itself after this many swings. */
+    swings: 4,
+    /** Where the middle of the yellow can be, and how wide the zones are, in parts of the whole. */
+    spot: [0.25, 0.85],
+    goodWidth: 0.26,
+    perfectWidth: 0.09,
+    goodPower: 1.5,
+    perfectPower: 2,
+  },
+
+  /** The Scrapbook. Stars are for keeps, and every game after that still pays a little. */
+  postcards: {
+    /** Loot bonus for each star. */
+    starBonus: 0.001,
+    /** Seconds of income for each star of a game. */
+    paySeconds: 5,
+    /** Before a postcard pays again. Playing for fun is always fine. */
+    restSeconds: 300,
+  },
+
   achievements: {
     /** Extra loot for each one, added up. */
     morale: 0.01,
