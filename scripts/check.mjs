@@ -24,6 +24,8 @@ const is = (value, message) => {
 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The game exactly as it is now, read back from its own newest save. */
+/** How full the bar of the current place is, 0 to 1. */
+const barLeft = (page) => page.evaluate(() => document.querySelector('.target .bar-fill').getBoundingClientRect().width / document.querySelector('.target .bar').getBoundingClientRect().width);
 const saved = (page) => page.evaluate(() => {
   document.dispatchEvent(new Event('visibilitychange'));
   const keys = Object.keys(localStorage).filter((k) => /\/(auto|prestige)\/\d+$/.test(k)).sort((a, b) => Number(b.split('/').pop()) - Number(a.split('/').pop()));
@@ -828,6 +830,23 @@ const CHECKS = {
     await look('Notebook').click();
     await tab(page, 'Army');
     is((await page.locator('.page svg.doodle image').count()) === 0, 'the models stayed');
+  }],
+  'a dare: say go, do it, pick a prize': [WIDE, () => {
+    const s = moment({ level: 'galaxy', weapons: [70, 55, 40, 28, 14, 4], conquered: 5, loot: 5e6, captains: 4 });
+    s.run.dareIn = 0.5;
+    return s;
+  }, async (page) => {
+    await page.getByText('Dare: Bonk 45 times').waitFor();
+    await page.getByRole('button', { name: 'Go!' }).click();
+    // As fast as a quick hand, not faster: more than 15 bonks a second do not count.
+    await page.evaluate(() => { const hand = setInterval(() => document.querySelector('#bonk').click(), 90); setTimeout(() => clearInterval(hand), 7000); });
+    await page.getByText('You did it! Pick a prize:').waitFor();
+    const before = await barLeft(page);
+    await page.getByRole('button', { name: 'One big bonk' }).click();
+    is(await page.locator('.dare').isHidden(), 'the note stays after the prize');
+    await page.waitForTimeout(600);
+    const after = await barLeft(page);
+    is(after < before - 0.04, `the prize did nothing: ${before} to ${after}`);
   }],
   ...Object.fromEntries(['earth', 'solar', 'galaxy', 'universe', 'multiverse'].map((level) => [`two bonuses at once cover no button: ${level}`, [WIDE, () => {
     const s = moment({ level, weapons: [160, 150, 130, 110, 90, 70, 50, 32, 14, 3], conquered: 9, loot: 4e11, captains: 8, upgrades: 4, prestiges: 4, medals: 300, perks: level === 'multiverse' ? ['paperStack', 'everyFamily', 'muscleMemory', 'ghostwriter'] : [] });

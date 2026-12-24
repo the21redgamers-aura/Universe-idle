@@ -1,7 +1,9 @@
 /** Everything that lies on top of the battlefield canvas: the target, the siege, notes and messages. */
+import { DARE_PRIZES, DARES } from '../data/dares.ts';
+import { acceptDare, dareCount, dropDare, prizeGift, prizeHelps, takePrize } from '../engine/dares.ts';
 import { RULES } from '../data/rules.ts';
 import { nuke, setStance, startSiege, takeRoad, bribe, crush } from '../engine/actions.ts';
-import { HANDS, type Stance } from '../data/types.ts';
+import { HANDS, type DarePrizeDef, type Stance } from '../data/types.ts';
 import { handsAreOn, throwMult } from '../engine/guards.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { newLevelWaiting } from '../engine/travel.ts';
@@ -38,6 +40,12 @@ export interface Field extends Part {
 function stampedesHelp(state: GameState, seconds: number): boolean {
   const target = currentTarget(state);
   return target !== null && lootPerSec(state) * conquestMult(state) * seconds < (target.health - state.run.territoryDamage) / 2;
+}
+
+function prizeLine(state: GameState, prize: DarePrizeDef): string {
+  if (prize.lootSeconds) return `<b>${number(state, prizeGift(state, prize))}</b> loot, as much as your army makes in ${prize.lootSeconds} seconds.`;
+  if (prize.moves) return 'Every Move can be used again right away.';
+  return atCapital(state) ? `Breaks ${formatPercent(prize.healthShare!)} of what is left of the wall.` : `Takes ${formatPercent(prize.healthShare!)} of the full health of ${currentTarget(state)?.name}.`;
 }
 
 export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, startBonk: () => void): Field {
@@ -103,6 +111,27 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
     const rules = levelOf(state).rebellions;
     return rules ? { title: `Unrest: ${Math.floor(state.run.unrest)} of ${rules.full}`, lines: [`Every place you take adds ${rules.perCapture}, and the Big Red Button adds ${rules.perNuke}. It goes down by ${rules.calmPerMinute} a minute.`, `At ${rules.full}, one of your places starts to protest.`] } : null;
   });
+
+  // Somebody dares you: yes or no, then the count, then the prizes.
+  const dare = el('div', 'dare');
+  const dareText = el('span', 'dare-text');
+  const dareYes = button('mode ready', () => {
+    if (acceptDare(ui.game.state)) ui.sound.play('siege');
+    ui.refresh();
+  }, 'Go!');
+  const dareNo = button('mode', () => {
+    dropDare(ui.game.state);
+    ui.refresh();
+  }, 'No thanks');
+  const prizes = DARE_PRIZES.map((prize) => {
+    const element = button('mode ready', () => {
+      if (takePrize(ui.game.state, prize.id, ui.game.emit)) ui.sound.play('claim');
+      ui.refresh();
+    }, prize.name);
+    withCard(element, () => ({ title: prize.name, lines: [prizeLine(ui.game.state, prize)] }), false);
+    return { prize, element };
+  });
+  dare.append(dareText, dareYes, dareNo, ...prizes.map(({ element }) => element));
 
   const landing = el('div', 'landing');
   // After the last page, the pencil waits in the same corner.
@@ -213,7 +242,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   roadBox.setAttribute('aria-label', 'Which road to take');
 
   const strip = el('div', 'strip', el('div', 'strip-start', stanceBox, roadBox, handBox, moves.root), bonkButton, el('div', 'strip-end', tools));
-  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, buffs, protest, moves.needle), strip);
+  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, buffs, protest, dare, moves.needle), strip);
   root.setAttribute('aria-label', 'Battlefield');
 
   const waiting: { text: string; kind: string }[] = [];
@@ -312,6 +341,16 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
         setHidden(bribeButton, fighting);
         setOff(crushButton, !canCrush(state));
         setOff(bribeButton, run.loot < bribeCost(state));
+      }
+      const { dare: open, dareStage } = run;
+      const def = DARES.find(({ id }) => id === open);
+      setHidden(dare, !def || run.rebels >= 0 || run.siege !== null);
+      if (def) {
+        const count = def.goal > 1 ? ` ${Math.floor(dareCount(state))} of ${def.goal},` : '';
+        setText(dareText, dareStage === 'offer' ? `Dare: ${def.text}` : dareStage === 'on' ? `${def.text}${count} ${formatTime(run.dareLeft)} left` : 'You did it! Pick a prize:');
+        setHidden(dareYes, dareStage !== 'offer');
+        setHidden(dareNo, dareStage !== 'offer');
+        for (const { prize, element } of prizes) setHidden(element, dareStage !== 'won' || !prizeHelps(state, prize));
       }
       setHidden(unrest, !rebellions || !unlocked.rebellions || run.rebels >= 0 || run.unrest < rebellions.showFrom);
       if (rebellions) {

@@ -99,6 +99,28 @@ export interface PostcardDef {
   turned?: boolean;
 }
 
+/** Something to do within a few seconds. `kind` is what gets counted; `still` counts what should not happen. */
+export interface DareDef {
+  id: string;
+  kind: 'bonks' | 'perfect' | 'recruits' | 'still' | 'stars' | 'spots';
+  goal: number;
+  seconds: number;
+  text: string;
+  won: string;
+  lost: string;
+}
+
+export interface DarePrizeDef {
+  id: string;
+  name: string;
+  /** Loot worth this many seconds of your army. */
+  lootSeconds?: number;
+  /** Share of a place's full health, or of what is left of a wall. */
+  healthShare?: number;
+  /** Every Move can be used again right away. */
+  moves?: boolean;
+}
+
 /** A way to a place. Every number is a multiplier, and 1 when left out. It counts until the place is taken. */
 export interface RoadDef {
   id: string;

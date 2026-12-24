@@ -167,6 +167,7 @@ In this order. Tick off here when it was used in a real browser.
   Models do not wobble. Measured 60 frames a second in both looks.
 - **Three looks: Notebook, Low-poly, Blocks** (`settings.look`, in Settings under Graphics). `src/ui/art/blocks.ts` samples the flat drawing
   in a grid and turns every filled square into a cube; lines get extra votes, so faces stay readable.
+- **Dares** (`src/data/dares.ts`, `src/engine/dares.ts`): for the slow stretch before a first retirement. From the third place of a run, about every 80 seconds without one, somebody dares Guy to do one small thing. Failing is free. The winner picks loot (45 s), 5% of the place, or fresh Moves. Holding the button gives 5 bonks a second, so the 45 bonks need real clicking. The simulated players do not take dares, so the pacing numbers are for someone who ignores them.
 - **A view behind every fight** (`src/ui/art/scenery.ts`): one per territory, all 73, in every look. It holds still and is faded, so the fight stays in front. A new territory needs one: `tests/scenery.test.ts` fails without it.
 - Whoever looks over a wall stands on the wall's real height, and the wall shrinks until the head fits under the text (`ruler` in battlefield.ts).
 - War Frenzy and Bonk Fever are shown on the ground in the fight, not in the button row: there they pushed Hint onto the shop.

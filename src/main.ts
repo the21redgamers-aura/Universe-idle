@@ -1,5 +1,6 @@
 /** Puts the page together: the loop, input, tabs and messages. */
 import './ui/style.css';
+import { DARES } from './data/dares.ts';
 import { RULES } from './data/rules.ts';
 import { bonk, claimDrop, hitChance, hitSaucer, ruleNotebook, endChallenge, startChallenge, wantsToRetire } from './engine/actions.ts';
 import { PENS } from './data/pens.ts';
@@ -454,6 +455,15 @@ game.onEvent((event) => {
     case 'crushFailed':
       ui.say('They are still standing. Their signs are very well made.', 'bad');
       break;
+    case 'dareOffered':
+      sound.play('paper');
+      break;
+    case 'dareOver': {
+      const dare = DARES.find(({ id }) => id === event.id)!;
+      if (event.won) sound.play('fanfare');
+      ui.say(event.won ? dare.won : dare.lost, event.won ? 'good' : 'bad');
+      break;
+    }
     case 'scoutCame':
       sound.play('goose');
       break;

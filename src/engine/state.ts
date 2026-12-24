@@ -1,3 +1,4 @@
+import { DARE_RULES } from '../data/dares.ts';
 import type { Ending, Hand, LevelDef, Stance } from '../data/types.ts';
 import type { NumberStyle } from './num.ts';
 import { LEVELS } from '../data/levels/index.ts';
@@ -98,6 +99,16 @@ export interface RunState {
   /** The two roads to the current place (empty: no choice here), and the one taken or ''. */
   roads: string[];
   road: string;
+  /** The dare on the table ('' for none), and how far it is. A won one waits until a prize is picked. */
+  dare: string;
+  dareStage: 'offer' | 'on' | 'won';
+  /** Seconds until the next dare, and seconds left to answer or to do it. */
+  dareIn: number;
+  dareLeft: number;
+  /** What the count was when it started. */
+  dareFrom: number;
+  /** Which dare comes next. */
+  dareNext: number;
   /** The challenge this run is, or '' for a normal one. */
   challenge: string;
 }
@@ -182,6 +193,9 @@ export interface Stats {
   movesUsed: number;
   perfectMoves: number;
   postcardsPlayed: number;
+  /** Stars won in Scrapbook games, and dares won. */
+  starsWon: number;
+  daresWon: number;
 }
 
 export const LOOKS = ['notebook', 'poly', 'blocks'] as const;
@@ -294,6 +308,12 @@ export function newRun(level: LevelDef, start: string): RunState {
     rebelsLeft: 0,
     crushLeft: 0,
     crushHits: 0,
+    dare: '',
+    dareStage: 'offer',
+    dareIn: DARE_RULES.everySeconds,
+    dareLeft: 0,
+    dareFrom: 0,
+    dareNext: 0,
     roads: [],
     road: '',
     challenge: '',
@@ -394,6 +414,8 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       movesUsed: 0,
       perfectMoves: 0,
       postcardsPlayed: 0,
+      starsWon: 0,
+      daresWon: 0,
     },
     settings: newSettings(),
     achievements: [],

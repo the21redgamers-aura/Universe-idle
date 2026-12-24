@@ -2,6 +2,7 @@
  * The tutorial: one short lesson for every new thing, shown one at a time and never skipped.
  * Only text and conditions live here. `coach.ts` puts them on the page, and "How to play" lists the ones you have met.
  */
+import { DARE_RULES } from '../data/dares.ts';
 import { RULES } from '../data/rules.ts';
 import type { SpecialKind } from '../data/types.ts';
 import { atCapital, canPrestige, captainMult, conquestOrder, enemyHand, handOf, landingGift, moveUnlocked, offers, perkTotals, pockets, stanceOf, teamUpPercent } from '../engine/formulas.ts';
@@ -174,6 +175,12 @@ export const LESSONS: Lesson[] = [
     ready: (s) => s.run.frenzy > 0 || s.run.fever > 0 || s.stats.dropsCaught > 1, used: (s) => s.run.frenzy <= 0 && s.run.fever <= 0 && s.stats.dropsCaught > 3, urgent: true, point: ['.buffs .tag'],
     note: (s) => (s.run.fever > 0 ? `Bonk Fever! Your bonks count ${RULES.drops.feverMult}x until the timer runs out.` : `War Frenzy! Your army earns and fights ${RULES.drops.frenzyMult}x as fast until the timer runs out.`),
     more: () => `War Frenzy makes your army ${RULES.drops.frenzyMult}x as fast for a while. Bonk Fever makes every bonk count ${RULES.drops.feverMult}x, so bonk like mad. Both come from supply drops.`,
+  },
+  {
+    id: 'dares', title: 'Dares',
+    ready: (s) => s.run.dare !== '', used: (s) => s.stats.daresWon > 0 || (s.run.dare !== '' && s.run.dareStage !== 'offer'), point: ['.dare'],
+    note: () => 'Somebody dares you! Win and you pick a prize. Saying no or failing costs nothing.',
+    more: () => `While a place takes long, a new dare comes by about every ${formatTime(DARE_RULES.everySeconds)}. Say "Go!" and do what it asks before the time is up. Then pick your prize: loot, a big hit on the place in front of you, or all your Moves back at once.`,
   },
   {
     id: 'autoSiege', title: 'Sieges that start alone',

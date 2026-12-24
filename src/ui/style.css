@@ -192,7 +192,7 @@ b { font-weight: 400; color: var(--blue); }
 .top-rate { color: var(--green); font-size: 16px; white-space: nowrap; }
 /* On the ground in the fight, so they never push a button around. A bonk goes right through them. */
 .buffs { position: absolute; right: 0; bottom: 2px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: none; }
-.stage:has(.protest:not([hidden])) .buffs { bottom: 42px; }
+.stage:has(.dare:not([hidden])) .buffs, .stage:has(.protest:not([hidden])) .buffs { bottom: 42px; }
 .tag { padding: 2px 12px; background: var(--yellow); border: 2px solid var(--gray); border-radius: var(--wonky); color: #333; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .top-medals { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 21px; color: var(--blue); }
 .top-medals svg { width: 30px; height: 34px; }
@@ -221,7 +221,8 @@ b { font-weight: 400; color: var(--blue); }
 .friend.busy { opacity: 0.55; cursor: help; }
 .auto-retire { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .protest { position: absolute; left: 0; right: 0; bottom: -4px; margin: auto; width: fit-content; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; padding: 2px 8px; background: var(--note); color: var(--note-ink); border: 2px solid var(--gray); border-radius: var(--wonky); line-height: 1.15; }
-.protest .mode { min-height: 28px; padding: 0 10px; }
+.dare { position: absolute; left: 0; bottom: -4px; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 2px 8px; background: var(--note); color: var(--note-ink); border: 2px solid var(--gray); border-radius: var(--wonky); line-height: 1.15; }
+.dare .mode, .protest .mode { min-height: 28px; padding: 0 10px; }
 .unrest { padding: 2px 10px; border: 2px solid var(--red); border-radius: var(--wonky); color: var(--red); background: linear-gradient(90deg, #d0202a33 var(--share, 0%), var(--sheet) var(--share, 0%)); cursor: help; pointer-events: auto; font-variant-numeric: tabular-nums; }
 .landing.ready { border-color: var(--green); color: var(--green); }
 :is(.telescope-button, .pencil-button) { display: flex; align-items: center; gap: 8px; padding: 4px 16px 4px 8px; font-size: 22px; pointer-events: auto; }

@@ -487,6 +487,7 @@ export function scorePostcard(state: GameState, i: number, stars: number): numbe
   const { progress, stats } = state;
   if (!(progress.postcards[i] >= 0)) return 0;
   stats.postcardsPlayed += 1;
+  stats.starsWon += stars;
   progress.postcards[i] = Math.max(progress.postcards[i], stars);
   if (stars === 0 || progress.postcardRest[i] > 0) return 0;
   progress.postcardRest[i] = RULES.postcards.restSeconds;

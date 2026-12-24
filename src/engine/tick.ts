@@ -1,5 +1,6 @@
 import { RULES } from '../data/rules.ts';
 import { autoBuy, claimDrop, dealDamage, dropWait, endRebellion, findPostcards, findRelics, gainLoot, land, meetFriends, scoutLeaves, sendScout, spawnDrop, startRebellion, startSiege, warnOfLanding, winChallenge } from './actions.ts';
+import { dropDare, tickDare } from './dares.ts';
 import { checkAchievements, doFeat } from './achievements.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import { armySiegeShare, atCapital, bonkValue, canPrestige, capitalsTaken, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, ownBonks, roadOf, ruleOf, special } from './formulas.ts';
@@ -48,9 +49,12 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
     tickChance(state, dt);
     tickInvaders(state, dt, rng, emit);
     tickRebels(state, dt, rng, emit);
+    tickDare(state, dt, emit);
   } else {
     // Nothing bad happens while you are away: they get bored and go home.
     endRebellion(state, 'ignored');
+    // A prize that was won keeps waiting.
+    if (state.run.dare && state.run.dareStage !== 'won') dropDare(state);
   }
   checkUnlocks(state, emit);
   // Not while away: the report should be about one run.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/data/levels/index.ts';
+import { DARES, DARE_PRIZES } from '../src/data/dares.ts';
 import { TRAINING } from '../src/data/training.ts';
 
 function texts(value: unknown, path: string): [string, string][] {
@@ -9,7 +10,7 @@ function texts(value: unknown, path: string): [string, string][] {
 }
 
 describe('every text in the data', () => {
-  it.each(texts({ ...LEVELS, TRAINING }, '').filter(([, text]) => text.includes(' ')))('%s: %s', (path, text) => {
+  it.each(texts({ ...LEVELS, TRAINING, DARES, DARE_PRIZES }, '').filter(([, text]) => text.includes(' ')))('%s: %s', (path, text) => {
     expect(text, 'spacing').not.toMatch(/ {2}|^ | $| [,.!?]/);
     expect(text, "can't").not.toMatch(/\bcan not\b/i);
     expect(text, 'a comma or period goes inside the quotes').not.toMatch(/["'][.,](\s|$)/);
@@ -17,6 +18,6 @@ describe('every text in the data', () => {
     expect(text, 'a or an').not.toMatch(/\ba [aeio][a-z]*\b(?<!one)|\ban [bcdfgjklmnpqrstvwxyz]/);
     expect(text, 'a long dash').not.toMatch(/[\u2013\u2014]/);
     // Whole sentences end like sentences.
-    if (/(captureLine|shopLine|unlockLine|text)$/.test(path) || /captainLines|quietLines|news/.test(path)) expect(text, 'the end').toMatch(/[.!?*)'"%]$/);
+    if (/(captureLine|shopLine|won|lost|unlockLine|text)$/.test(path) || /captainLines|quietLines|news/.test(path)) expect(text, 'the end').toMatch(/[.!?*)'"%]$/);
   });
 });
