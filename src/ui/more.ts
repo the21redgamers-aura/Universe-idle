@@ -1,25 +1,29 @@
 /** The More tab: the Collection of jokes, the stats, and the settings. */
 import { can3D } from './three/stage.ts';
+import { HATS } from '../data/hats.ts';
 import { RULES } from '../data/rules.ts';
 import { globalMult, might, moraleMult, weaponMight } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
+import { wear } from '../engine/hats.ts';
 import type { SaveInfo } from '../engine/save.ts';
 import { LOOKS, type Look, generationOf, levelOf, type GameState } from '../engine/state.ts';
 import { lookNow, toPicture } from './sprites.ts';
-import { cheererArt, stampArt } from './art/scene.ts';
+import { cheererArt, looksOf, portraitArt, stampArt } from './art/scene.ts';
 import { lessonContext, replayTutorial } from './coach.ts';
 import { closeDialog, openDialog } from './dialog.ts';
-import { button, el, setHidden, setHtml, setText } from './dom.ts';
+import { withCard } from './cards.ts';
+import { button, el, setClass, setHidden, setOff, setHtml, setText } from './dom.ts';
 import { penButtons } from './ending.ts';
 import { knownLessons } from './lessons.ts';
 import { offerArt } from './shop.ts';
 import type { Part, Ui } from './ui.ts';
 import { achievementLines, capitalized, medals, number, offerEffect, ofAll, offerName, parseOffer, places } from './words.ts';
 
-type Page = 'help' | 'achievements' | 'collection' | 'stats' | 'settings';
+type Page = 'help' | 'achievements' | 'hats' | 'collection' | 'stats' | 'settings';
 const PAGES: { id: Page; label: string }[] = [
   { id: 'help', label: 'How to play' },
   { id: 'achievements', label: 'Achievements' },
+  { id: 'hats', label: 'Hats' },
   { id: 'collection', label: 'Collection' },
   { id: 'stats', label: 'Stats' },
   { id: 'settings', label: 'Settings' },
@@ -30,6 +34,7 @@ export function createMore(ui: Ui, applySettings: () => void): Part {
   const pages: Record<Page, Part> = {
     help: createHelp(ui),
     achievements: createAchievements(ui),
+    hats: createHats(ui),
     collection: createCollection(ui),
     stats: createStats(ui),
     settings: createSettings(ui, applySettings),
@@ -49,7 +54,7 @@ export function createMore(ui: Ui, applySettings: () => void): Part {
       const { progress, achievements } = ui.game.state;
       // Pages stay hidden until there is something in them.
       const empty = (id: Page): boolean =>
-        (id === 'collection' && progress.collection.length === 0) || (id === 'achievements' && achievements.length === 0);
+        (id === 'hats' && ui.game.state.hats.length === 0) || (id === 'collection' && progress.collection.length === 0) || (id === 'achievements' && achievements.length === 0);
       if (empty(page)) page = 'help';
       for (const { id, element } of tabs) {
         element.setAttribute('aria-pressed', String(id === page));
@@ -102,6 +107,42 @@ function createCollection(ui: Ui): Part {
         picture.innerHTML = toPicture(offerArt(ui, offer));
         return el('li', '', picture, el('div', '', el('b', '', offerName(state, offer)), el('div', '', offerEffect(state, offer))));
       }));
+    },
+  };
+}
+
+// ---------------------------------------------------------------- Hats
+
+function createHats(ui: Ui): Part {
+  const count = el('p');
+  const list = el('div', 'hats');
+  const put = (id: string) => (): void => {
+    wear(ui.game.state, id);
+    ui.sound.play('buy');
+    ui.refresh();
+  };
+  const cards = [null, ...HATS].map((hat) => {
+    const picture = el('span', 'hat-art');
+    const how = el('small');
+    const element = button('mode hat', put(hat?.id ?? ''), picture, el('b', '', hat?.name ?? 'Family look'), how);
+    withCard(element, () => ({ title: hat?.name ?? 'Family look', lines: [hat?.joke ?? 'Whatever grows on this Guy, or was left in the hall.'] }), false);
+    return { hat, picture, how, element };
+  });
+  list.append(...cards.map(({ element }) => element));
+  return {
+    root: el('div', '', count, list),
+    update() {
+      const { state } = ui.game;
+      setText(count, `${state.hats.length} of ${HATS.length} hats found. They change nothing except how good Guy looks. They stay for good.`);
+      const looks = looksOf(generationOf(state), state.progress.guySeed);
+      for (const { hat, picture, how, element } of cards) {
+        const found = !hat || state.hats.includes(hat.id);
+        setHtml(picture, toPicture(portraitArt({ ...looks, wear: hat?.id }, 13)));
+        setText(how, !hat ? 'no hat from the box' : found ? `for ${hat.how}` : `${number(state, Math.min(hat.need, state.stats[hat.stat]))} of ${hat.how}`);
+        setClass(element, 'missing', !found);
+        setOff(element, !found);
+        element.setAttribute('aria-pressed', String((hat?.id ?? '') === state.settings.hat));
+      }
     },
   };
 }

@@ -5,6 +5,7 @@
 import { LETTERS } from '../data/letters.ts';
 import { letterOf } from '../engine/letters.ts';
 import { choices } from '../engine/specialties.ts';
+import { HATS } from '../data/hats.ts';
 import { GARAGE } from '../data/garage.ts';
 import { garageOpen } from '../engine/garage.ts';
 import { DARE_RULES } from '../data/dares.ts';
@@ -220,6 +221,12 @@ export const LESSONS: Lesson[] = [
     ready: (s) => letterOf(s) !== undefined, used: (s) => s.stats.letters > 0, point: ['.letter-button'],
     note: () => 'A place you took wrote you a letter. Open it and pick an answer!',
     more: () => `About every ${formatTime(LETTERS.everySeconds)} one of your places writes. Each letter has two answers, and both show what they give: loot, scrap, War Frenzy, a hit on the place you attack, or fresh Moves. Some answers are a gamble. A letter never runs away, and there is no wrong answer.`,
+  },
+  {
+    id: 'hats', title: 'Hats',
+    ready: (s) => s.hats.length > 0, used: (s) => s.settings.hat !== '', point: ['.tab-more'],
+    note: () => 'Guy earned a hat! Look under More, then Hats, and put it on him.',
+    more: () => `There are ${HATS.length} hats, each for something you did. They change nothing except how good Guy looks, and they stay through retirements, new levels and even a new notebook.`,
   },
   {
     id: 'garage', title: 'The Garage',

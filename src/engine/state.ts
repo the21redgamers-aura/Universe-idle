@@ -236,6 +236,8 @@ export interface Settings {
   dark: boolean;
   /** Doodles, little low-poly models, or models made of cubes. */
   look: Look;
+  /** What Guy wears. Empty is whatever runs in the family. */
+  hat: string;
   tutorial: boolean;
   autoSiege: boolean;
   captainsOn: boolean;
@@ -289,6 +291,8 @@ export interface GameState {
   pages: number;
   pen: string;
   garage: GarageState;
+  /** Hats that were earned, by id. For good. */
+  hats: string[];
   /** Challenges won, by id. */
   trophies: string[];
   /** The other levels, by id. */
@@ -380,6 +384,7 @@ export function newSettings(): Settings {
     bonkWords: true,
     dark: false,
     look: 'notebook',
+    hat: '',
     tutorial: true,
     autoSiege: true,
     captainsOn: true,
@@ -479,6 +484,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
     pages: 0,
     pen: '',
     garage: newGarage(),
+    hats: [],
     trophies: [],
     parked: {},
   };

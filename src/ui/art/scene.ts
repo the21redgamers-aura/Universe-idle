@@ -1,5 +1,6 @@
 /** Guy himself, and the small things that fly around the battlefield. */
 import { face, hats, HEAD, stickman, type Face, type Pose } from './figures.ts';
+import { WEAR } from './hats.ts';
 import { doodle, type Doodle, type Pen } from './pen.ts';
 import { fishbowl, spaceRock } from './space-weapons.ts';
 
@@ -33,6 +34,8 @@ const HATS: ((pen: Pen) => void)[] = [
 export interface Looks {
   hair: number;
   hat: number;
+  /** Something from the hat box, on top of all that. */
+  wear?: string;
 }
 
 /** The first Guy has nothing on his head. His descendants roll for hair and a hat. */
@@ -48,17 +51,22 @@ export function theRock(p: Pen): void {
 
 const guys = new Map<string, Doodle>();
 /** Hair and hat, on a head around 0,0. */
-export const onHead = (p: Pen, looks: Looks): void => { HAIR[looks.hair](p); HATS[looks.hat](p); };
+export const onHead = (p: Pen, looks: Looks): void => {
+  const worn = WEAR[looks.wear ?? ''];
+  // Hair that stands up would come out through the top.
+  if (!worn || looks.hair === 2 || looks.hair === 3) HAIR[looks.hair](p);
+  (worn ?? HATS[looks.hat])(p);
+};
 
 export function guyArt(looks: Looks, pose: GuyPose, inSpace = false): Doodle {
-  const key = `${looks.hair}/${looks.hat}/${pose}/${inSpace}`;
+  const key = `${looks.hair}/${looks.hat}/${looks.wear ?? ''}/${pose}/${inSpace}`;
   let art = guys.get(key);
   if (!art) {
     const { pose: body, rock } = POSES[pose];
     art = doodle((p) => {
       stickman(p, { ...body, hero: true }, {
         hat: () => {
-          p.at(HEAD.x + (body.lean ?? 3), HEAD.y, () => { HAIR[looks.hair](p); HATS[looks.hat](p); });
+          p.at(HEAD.x + (body.lean ?? 3), HEAD.y, () => onHead(p, looks));
           if (inSpace) fishbowl(p, body.lean ?? 3);
         },
       });
@@ -83,8 +91,7 @@ export function portraitArt(looks: Looks, seed: number): Doodle {
     p.curve([-27, 40, -24, 24, -8, 19, 0, 17, 8, 19, 24, 24, 27, 40]);
     p.circle(0, 0, HEAD.r);
     face(p, moods[Math.abs(Math.floor(seed / 13)) % moods.length], 1, 1);
-    HAIR[looks.hair](p);
-    HATS[looks.hat](p);
+    onHead(p, looks);
   });
 }
 

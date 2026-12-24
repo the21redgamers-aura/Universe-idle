@@ -641,6 +641,15 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .more > .modes { margin-bottom: 10px; }
 .collection { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; margin-top: 8px; }
 .collection li { display: flex; gap: 10px; align-items: center; padding: 5px 9px; background: var(--sheet); border: 1.5px solid var(--faint); border-radius: var(--wonky2); line-height: 1.15; }
+.hats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
+.hat { display: grid; justify-items: center; gap: 2px; height: auto; padding: 6px; line-height: 1.1; text-align: center; }
+.hat b, .hat small { color: inherit; }
+.hat-art { width: 84px; height: 84px; }
+.hat-art svg, .hat-art img { width: 100%; height: 100%; display: block; }
+/* The picture keeps a light sheet behind it: a blue hat on a blue button is no hat. */
+.hat[aria-pressed='true'] .hat-art { background: var(--sheet); border-radius: var(--wonky2); }
+.hat.missing .hat-art { filter: brightness(0) opacity(0.28); }
+.dark .hat.missing .hat-art { filter: brightness(0) invert(1) opacity(0.28); }
 .collection .offer-art { flex: none; width: 46px; height: 46px; }
 .stats { max-width: 520px; margin-bottom: 14px; }
 .stats div { display: flex; justify-content: space-between; gap: 12px; height: var(--pitch); align-items: center; border-bottom: 1.5px dashed var(--faint); }

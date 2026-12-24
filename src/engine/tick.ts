@@ -5,6 +5,7 @@ import { dropDare, tickDare } from './dares.ts';
 import { checkAchievements, doFeat } from './achievements.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import { armySiegeShare, atCapital, bonkValue, canPrestige, capitalsTaken, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, ownBonks, roadOf, ruleOf, special } from './formulas.ts';
+import { findHats } from './hats.ts';
 import { strikeEvery } from './garage.ts';
 import { gearMult } from './souvenirs.ts';
 import { pow } from './num.ts';
@@ -68,7 +69,10 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
   // Not while away: the report should be about one run.
   if (state.run.challenge && !options.offline) winChallenge(state, emit);
   // Once a second is plenty.
-  if (Math.floor(run.time) !== Math.floor(run.time - dt)) checkAchievements(state, emit);
+  if (Math.floor(run.time) !== Math.floor(run.time - dt)) {
+    checkAchievements(state, emit);
+    findHats(state, emit);
+  }
 }
 
 function fight(state: GameState, dt: number, income: number, offline: boolean, emit: EventSink): void {

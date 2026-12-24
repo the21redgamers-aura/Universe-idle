@@ -923,6 +923,25 @@ const CHECKS = {
     const { garage } = await hideThen(page);
     is(garage.scrap >= 7 && garage.engine === 'kettle' && garage.levels[0] === 2 && garage.strikes > 0, `wrong machine: ${JSON.stringify(garage)}`);
   }],
+  'hats: earn one, put it on, and it is still there after a reload': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.stats.siegesWon = 3;
+    s.stats.letters = 3;
+    s.settings.tutorial = false;
+    return s;
+  }, async (page) => {
+    await wait(1500);
+    is((await page.locator('.messages').innerText()).includes('New hat: Cooking Pot'), 'nobody said there is a new hat');
+    await tab(page, 'More');
+    await page.getByRole('button', { name: 'Hats', exact: true }).click();
+    const pot = page.locator('.hat', { hasText: 'Cooking Pot' });
+    await pot.click();
+    is(await pot.getAttribute('aria-pressed') === 'true', 'the pot is not on');
+    is((await page.locator('.hat', { hasText: 'Paper Boat' }).innerText()).includes('3 of 4'), 'the boat does not say how far it is');
+    await page.locator('.hat', { hasText: 'Paper Boat' }).click({ force: true });
+    is(await pot.getAttribute('aria-pressed') === 'true', 'a hat that was not earned can be worn');
+    is((await hideThen(page)).settings.hat === 'pot', 'the pot is not saved');
+  }],
   'the map: attack the place you pick': [WIDE, () => {
     const s = MOMENTS.middle.state();
     s.run.conquered = 4;

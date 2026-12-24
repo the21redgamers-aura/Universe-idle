@@ -44,6 +44,8 @@ function everything(level = 'earth'): GameState {
   state.stats.raids = 1;
   state.run.souvenirs = ['boots'];
   state.garage.built = true;
+  state.hats = ['pot'];
+  state.settings.hat = 'pot';
   state.run.order = conquestOrder(state).map(({ id }) => id);
   state.run.letter = LETTER_TEXTS.find(({ level }) => level === state.levelId)!.id;
   state.achievements = ['geologist'];

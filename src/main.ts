@@ -25,7 +25,7 @@ import { createLegends, openRetireDialog } from './ui/legends.ts';
 import { Limiter } from './ui/limiter.ts';
 import { sunsetOf } from './data/lands.ts';
 import { lookOf } from './ui/art/looks.ts';
-import { guyArt, looksOf } from './ui/art/scene.ts';
+import { guyArt, looksOf, type Looks } from './ui/art/scene.ts';
 import { playFarewell, sceneOpen } from './ui/retirement.ts';
 import { createTicker } from './ui/ticker.ts';
 import { createMap } from './ui/map.ts';
@@ -38,6 +38,7 @@ import { createShop } from './ui/shop.ts';
 import { Sound } from './ui/sound.ts';
 import { playReveal, playZoomOut } from './ui/telescope.ts';
 import { GARAGE } from './data/garage.ts';
+import { HATS } from './data/hats.ts';
 import { addScrap, garageOpen } from './engine/garage.ts';
 import { openLetter } from './ui/letters.ts';
 import { openGarage } from './ui/garage.ts';
@@ -323,6 +324,12 @@ function refresh(): void {
   }
 }
 
+/** Hats of this very moment: somebody with an old save finds many at once. */
+const newHats: string[] = [];
+
+/** Guy as he looks today, with whatever is on his head. */
+const guyLooks = (): Looks => ({ ...looksOf(generationOf(game.state), game.state.progress.guySeed), wear: game.state.settings.hat });
+
 function openVictory(): void {
   const { state } = game;
   const { progress, stats, run } = state;
@@ -332,7 +339,7 @@ function openVictory(): void {
   const people = [...wholeFamily(state).slice(-7), { generation: generationOf(state), seed: progress.guySeed }];
   const crowd = el('div', 'victory-family', ...people.map(({ generation, seed }) => {
     const guy = el('span');
-    guy.innerHTML = toPicture(guyArt(looksOf(generation, seed), 'lift', space));
+    guy.innerHTML = toPicture(guyArt(generation === generationOf(state) ? guyLooks() : looksOf(generation, seed), 'lift', space));
     guy.title = guyName(generation);
     return guy;
   }));
@@ -360,7 +367,7 @@ function sawEnding(ending: Ending): void {
 }
 const decisions: Decisions = {
   watch() {
-    const looks = looksOf(generationOf(game.state), game.state.progress.guySeed);
+    const looks = guyLooks();
     playFinale(app, { looks, still: battlefield.motion.still, sound }, () => {
       refresh();
       ui.decide();
@@ -519,6 +526,15 @@ game.onEvent((event) => {
       ui.say(`${friend.name} joined you! ${friend.joins}`);
       break;
     }
+    case 'hatFound': {
+      if (newHats.push(event.id) > 1) break;
+      queueMicrotask(() => {
+        const [first, ...others] = newHats.splice(0).map((id) => HATS.find((hat) => hat.id === id)!);
+        sound.play('claim');
+        ui.say(`${others.length > 0 ? `${others.length + 1} new hats!` : `New hat: ${first.name}! For ${first.how}.`} Try ${others.length > 0 ? 'them' : 'it'} on under More, Hats.`);
+      });
+      break;
+    }
     case 'relicFound': {
       const relic = levelOf(state).relics![event.relic];
       sound.play('claim');
@@ -569,14 +585,14 @@ function changeRun(id: string): void {
 
 function retire(start: string): void {
   const generation = generationOf(game.state);
-  const parent = looksOf(generation, game.state.progress.guySeed);
+  const parent = guyLooks();
   const medals = game.retire(start);
   if (medals === 0) return;
   sound.play('fanfare');
   playFarewell(app, {
     seconds: generation === 1 ? RULES.farewell.firstSeconds : RULES.farewell.laterSeconds,
     still: battlefield.motion.still,
-    parent, kid: looksOf(generation + 1, game.state.progress.guySeed),
+    parent, kid: guyLooks(),
     inSpace: lookOf(game.state.levelId).space,
     land: sunsetOf(game.state.levelId),
     goodbye: levelOf(game.state).goodbye.replace('{guy}', guyName(generation)).replace('{medals}', medalText(game.state, medals)),
@@ -611,8 +627,8 @@ function goUp(): void {
 }
 /** The zoom that led to this level. On Earth it is the one that leaves it. */
 function zoomOut(fight: HTMLCanvasElement | null, left?: Paper): void {
-  const { progress, settings, levelId } = game.state;
-  const looks = looksOf(generationOf(game.state), progress.guySeed);
+  const { settings, levelId } = game.state;
+  const looks = guyLooks();
   const { still } = battlefield.motion;
   const done = (): void => {
     // The scene used other inks, so everything gets drawn again.

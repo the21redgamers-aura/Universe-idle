@@ -865,10 +865,10 @@ export class Battlefield {
       this.army.ground.sort((a, b) => b.row - a.row || b.x - a.x);
     }
     const generation = generationOf(state);
-    const looksKey = `${generation}/${progress.guySeed}`;
+    const looksKey = `${generation}/${progress.guySeed}/${state.settings.hat}`;
     if (looksKey !== this.looksKey) {
       this.looksKey = looksKey;
-      this.looks = looksOf(generation, progress.guySeed);
+      this.looks = { ...looksOf(generation, progress.guySeed), wear: state.settings.hat };
     }
 
     const { ground, air, depth } = this.army;
