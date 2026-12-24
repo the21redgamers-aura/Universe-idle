@@ -1,4 +1,5 @@
 /** Everything a player (or a captain) can do. Each action returns false or 0 if it was not possible. */
+import { countBonk, megaDamage, megaLoot } from './combo.ts';
 import { turnGolden } from './golden.ts';
 import { cleanMarks } from './marks.ts';
 import { STICKER } from '../data/stickers.ts';
@@ -159,6 +160,13 @@ export function bonk(state: GameState, weakSpot = false, emit: EventSink = ignor
     if (state.run.crushHits >= levelOf(state).rebellions!.crushBonks) endRebellion(state, 'crushed', emit);
   }
   dealDamage(state, siege && weakSpot ? weakSpotDamage(state, feverMult(state)) : loot * conquestMult(state), emit);
+  if (countBonk(state)) {
+    const [more, damage] = [megaLoot(state), megaDamage(state)];
+    state.stats.megaBonks += 1;
+    gainLoot(state, more);
+    emit({ type: 'megaBonk', damage });
+    dealDamage(state, damage, emit);
+  }
   return loot;
 }
 

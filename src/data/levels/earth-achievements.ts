@@ -85,6 +85,8 @@ export const EARTH_ACHIEVEMENTS: AchievementDef[] = [
   { id: 'wrenchGuy', name: 'Guy With a Wrench', text: 'Build a machine in the Garage.', need: { machineParts: 3 } },
   { id: 'overEngineered', name: 'Over-Engineered', text: 'Get the parts of your machine to 25 levels together.', need: { machineLevels: 25 } },
   { id: 'noRoomForACar', name: 'No Room for a Car', text: 'Own all 15 parts in the Garage.', need: { machineParts: 15 } },
+  { id: 'firstMega', name: 'All in the Wrist', text: 'Land a MEGA BONK: 50 bonks without a break.', need: { count: ['megaBonks', 1] } },
+  { id: 'manyMegas', name: 'Ice Pack, Please', text: 'Land 250 MEGA BONKS.', need: { count: ['megaBonks', 250] } },
   { id: 'gregoryTalk', name: 'Ice Breaker', text: 'Win the showdown with Emperor Gregory.', need: { showdownStars: 1 } },
   { id: 'gregoryStars', name: 'No Fish Landed', text: 'Win the showdown with Emperor Gregory without getting hit.', need: { showdownStars: 3 } },
   { id: 'oneGold', name: 'The Gold Rock Standard', text: 'Own 250 of a weapon, so it turns golden.', need: { golden: 1 } },

@@ -8,7 +8,7 @@ import { captainOnFoot, lookOf, weaponArt } from './art/looks.ts';
 import { partArt, wholeMachine } from './art/machine.ts';
 import type { Doodle } from './art/pen.ts';
 import { stickerArt } from './art/stickers.ts';
-import { boxArt, ourFlagArt, portraitArt } from './art/scene.ts';
+import { boxArt, ourFlagArt, portraitArt, rockArt } from './art/scene.ts';
 import { openDialog } from './dialog.ts';
 import { el } from './dom.ts';
 import { toPicture } from './sprites.ts';
@@ -19,6 +19,7 @@ const ART: Record<NewsDef['id'], (state: GameState) => Doodle> = {
   stickers: () => stickerArt('star'),
   showdown: (s) => lookOf(s.levelId).boss(),
   builds: (s) => buildArt(s.levelId, 5),
+  mega: () => rockArt(),
   golden: (s) => weaponArt(s.levelId, 0, 'item'),
   race: () => portraitArt({ hair: 1, hat: 1 }, 13),
   souvenirs: () => icon('snowGlobe'),

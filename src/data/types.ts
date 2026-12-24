@@ -447,7 +447,7 @@ export interface AchievementNeed {
   carried?: number;
   carriedAtMost?: number;
   /** Any other counter in the stats, and how high it has to be. */
-  count?: ['movesUsed' | 'perfectMoves' | 'postcardsPlayed' | 'snacksCaught' | 'bestRaid' | 'lunches' | 'daresWon' | 'letters', number];
+  count?: ['megaBonks' | 'movesUsed' | 'perfectMoves' | 'postcardsPlayed' | 'snacksCaught' | 'bestRaid' | 'lunches' | 'daresWon' | 'letters', number];
   /** Levels of all parts in the Garage together, and how many different parts. */
   machineLevels?: number;
   machineParts?: number;

@@ -408,7 +408,8 @@ const CHECKS = {
     await tab(page, 'More');
     await page.getByRole('button', { name: 'Achievements' }).click();
     await wait(200);
-    is(await page.locator('.achievements li').count() === 77, 'there are not 77 achievements');
+    const { length } = EARTH.achievements;
+    is(await page.locator('.achievements li').count() === length, `there are not ${length} achievements`);
     const before = await page.locator('.achievements .done').count();
     is(before > 0 && (await page.locator('.morale-words').innerText()).includes(`+${before}% loot`), 'Morale does not match');
     is((await page.locator('.achievements').innerText()).includes('Some doodles look nice in chalk.'), 'a secret has no hint');
@@ -1047,6 +1048,24 @@ const CHECKS = {
     await page.waitForTimeout(300);
     is(await reveal.isHidden(), 'the second one is news too');
   }],
+  'fifty bonks without a break land a MEGA BONK, and a pause starts the count over': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.settings.tutorial = false;
+    s.settings.newsSeen = 99;
+    return s;
+  }, async (page) => {
+    const bonk = page.locator('#bonk');
+    const spot = await bonk.boundingBox();
+    await page.mouse.move(spot.x + 20, spot.y + 20);
+    await page.mouse.down();
+    await page.getByText(/^\d\d of 50$/).waitFor();
+    await page.mouse.up();
+    await bonk.getByText('Bonk.').waitFor();
+    await page.mouse.down();
+    await page.getByText('MEGA BONK! Every 50 bonks', { exact: false }).waitFor();
+    await page.mouse.up();
+    is((await hideThen(page)).stats.megaBonks === 1, 'it was not counted');
+  }],
   'a new capital: Guy and its ruler are introduced once, and the siege goes on underneath': [WIDE, () => {
     const s = MOMENTS.siege.state();
     s.settings.tutorial = false;
@@ -1101,8 +1120,13 @@ const CHECKS = {
       before = now;
       await page.waitForTimeout(250);
     }
-    await rival.hover({ force: true });
-    await page.getByText('He wants to give you a high five.').waitFor();
+    // The page moves a little when a siege starts, so a pointer can miss him once.
+    const wish = page.getByText('He wants to give you a high five.');
+    for (let i = 0; i < 8 && !(await wish.isVisible()); i++) {
+      await rival.hover({ force: true });
+      await page.waitForTimeout(400);
+    }
+    await wish.waitFor({ timeout: 2000 });
     await rival.click({ force: true });
     await page.getByText('High five!', { exact: false }).first().waitFor();
     const { fives } = (await hideThen(page)).run;

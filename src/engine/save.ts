@@ -276,6 +276,8 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   if (!mail.includes(run.letter)) run.letter = run.letterFrom = '';
   run.letterIn = Math.min(LETTERS.everySeconds, Math.max(0, run.letterIn));
   run.souvenirs = Array.isArray(run.souvenirs) ? [...new Set(run.souvenirs)].filter((id) => SOUVENIRS.some((one) => one.id === id)).slice(0, numbers.capitals.filter((at) => at < run.conquered).length) : [];
+  run.combo = Number.isInteger(run.combo) ? Math.min(RULES.combo.every - 1, Math.max(0, run.combo)) : 0;
+  run.comboLeft = Math.min(RULES.combo.keepSeconds, Math.max(0, run.comboLeft));
   run.raidLeft = Math.min(RAID.seconds, Math.max(0, run.raidLeft));
   run.raidIn = Math.min(RAID.restSeconds, Math.max(0, run.raidIn));
   if (run.rebels < 0) run.rebelsLeft = run.crushLeft = run.crushHits = 0;

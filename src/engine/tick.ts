@@ -1,3 +1,4 @@
+import { tickCombo } from './combo.ts';
 import { turnGolden } from './golden.ts';
 import { RULES } from '../data/rules.ts';
 import { autoBuy, claimDrop, dealDamage, dropWait, endRebellion, findPostcards, findRelics, gainLoot, land, meetFriends, scoutLeaves, sendScout, spawnDrop, startRebellion, startSiege, strike, warnOfLanding, winChallenge } from './actions.ts';
@@ -40,6 +41,7 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
   run.nukeCooldown = Math.max(0, run.nukeCooldown - dt);
   run.raidIn = Math.max(0, run.raidIn - dt * gearMult(state, 'refill'));
   run.raidLeft = Math.max(0, run.raidLeft - dt);
+  tickCombo(state, dt);
   for (let i = 0; i < run.moves.length; i++) run.moves[i] = Math.max(0, run.moves[i] - dt * (roadOf(state).moves ?? 1) * gearMult(state, 'moves'));
 
   // Income.

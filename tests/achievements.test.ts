@@ -24,11 +24,11 @@ function atWall(): GameState {
 }
 
 describe('the list', () => {
-  it('has 79, of which 10 are secret, all different', () => {
-    expect(EARTH.achievements).toHaveLength(79);
+  it('has 81, of which 10 are secret, all different', () => {
+    expect(EARTH.achievements).toHaveLength(81);
     expect(EARTH.achievements.filter((a) => a.hint)).toHaveLength(10);
-    expect(new Set(EARTH.achievements.map((a) => a.id)).size).toBe(79);
-    expect(new Set(EARTH.achievements.map((a) => a.name)).size).toBe(79);
+    expect(new Set(EARTH.achievements.map((a) => a.id)).size).toBe(81);
+    expect(new Set(EARTH.achievements.map((a) => a.name)).size).toBe(81);
   });
   it('asks for things that exist, and gives nothing away for free', () => {
     const places = conquestOrder(newGame(1)).map((t) => t.id);

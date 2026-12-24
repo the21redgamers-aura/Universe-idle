@@ -60,6 +60,8 @@ const AIR_BASE = 1.4;
 const VIEW_BACK = 0.95;
 /** The giant machine stands behind the army: where, how tall next to the picture, and how far back in 3D. */
 const GIANT = { x: 0.43, tall: 0.6, back: 0.6, units: 190, hopMs: 900, copies: 9 };
+/** The count over Guy's head, and the rock that comes down at the end of it. */
+const COMBO = { radius: 0.06, above: 1.28, closeFrom: 0.8, rock: 0.42, fallMs: 330, hopMs: 420, shakeMs: 260, wordX: 0.45, wordY: 0.47 };
 const ROW_BACK = 0.85;
 /** The line about rock, paper, scissors under it. */
 const HAND_ROOM = 28;
@@ -95,6 +97,8 @@ interface Shot {
   straight: boolean;
   /** Lands with a cloud. */
   big?: boolean;
+  /** The rock of a MEGA BONK. */
+  mega?: boolean;
 }
 
 interface Squad {
@@ -147,6 +151,8 @@ const CREW = { most: 4, share: 0.95, least: 0.15, tall: 0.25, units: 122, talkMs
 
 export class Battlefield {
   readonly canvas: HTMLCanvasElement;
+  /** When the last MEGA BONK hit the ground. */
+  private landed = -1e9;
   motion: MotionSettings = { still: false, shake: true, words: true };
 
   private readonly ctx: CanvasRenderingContext2D;
@@ -753,6 +759,7 @@ export class Battlefield {
 
   onEvent(event: GameEvent): void {
     const now = performance.now();
+    if (event.type === 'megaBonk') this.megaBonk(event.damage);
     if (event.type === 'bought') this.hops[event.weapon] = now;
     else if (event.type === 'trampled') this.stampede = now;
     else if (event.type === 'strike') this.machineStrikes(event);
@@ -917,6 +924,11 @@ export class Battlefield {
       const push = this.shaken = 2.5 * this.punch * (1 - sinceBonk / 110);
       ctx.translate(push, -push * 0.6);
     }
+    const sinceMega = now - this.landed;
+    if (this.motion.shake && !this.motion.still && sinceMega < COMBO.shakeMs) {
+      const push = this.shaken = Math.sin(sinceMega / 26) * 6 * (1 - sinceMega / COMBO.shakeMs);
+      ctx.translate(push, -push * 0.6);
+    }
     this.sprites.floor = this.height * GROUND - 3;
     const outside = Boolean(state.progress.unlocked.shop);
     const look = lookNow();
@@ -942,6 +954,7 @@ export class Battlefield {
     this.drawDrop(frame);
     this.drawRaid(frame, dt);
     this.drawEffects(frame, dt);
+    if (started) this.drawCombo();
     this.drawPaper();
     if (started) this.drawTalk();
     ctx.restore();
@@ -1369,6 +1382,8 @@ export class Battlefield {
       const running = gone > 0.55;
       if (gone < 0) {
         if (!this.motion.still) y -= Math.abs(Math.sin(this.now / 300 + member.phase * TAU)) * unit * 0.03;
+        const sinceMega = this.now - this.landed;
+        if (!this.motion.still && sinceMega < COMBO.hopMs) y -= Math.sin((sinceMega / COMBO.hopMs) * Math.PI) * unit * (0.45 + member.phase * 0.35);
         if (order === 0) x += recoil * unit * 0.16;
         if (order < dizzy) turn = this.motion.still ? 0.12 : Math.sin(this.now / 260 + member.phase * 9) * 0.13;
       } else if (running) {
@@ -1549,7 +1564,12 @@ export class Battlefield {
       if (t >= 1) {
         if (shot.big) {
           this.add({ kind: 'burst', x: shot.toX, y: shot.toY, vx: 0, vy: 0, size: this.enemyUnit() * 0.9, turn: random(0, 1), life: 220 });
-          this.addStars(shot.toX, shot.toY, 5);
+          this.addStars(shot.toX, shot.toY, shot.mega ? 12 : 5);
+          if (shot.mega) {
+            this.landed = this.now;
+            // Dust rolls away to both sides.
+            for (const side of [-1, 1]) this.add({ kind: 'poof', x: shot.toX + side * this.enemyUnit() * 0.5, y: this.height * GROUND - this.enemyUnit() * 0.12, vx: side * 90, vy: -14, size: this.enemyUnit() * 0.6, turn: 0, life: 650 });
+          }
         } else this.add({ kind: 'star', x: shot.toX, y: shot.toY, vx: 0, vy: -30, size: 9, turn: random(0, TAU), life: 220 });
         return false;
       }
@@ -1580,6 +1600,55 @@ export class Battlefield {
     const sway = this.motion.still ? 0 : Math.sin(this.now / 480) * 0.12;
     if (drop!.goose) this.put(gooseArt(), place.x, place.y + 42 * place.scale, place.scale, frame, { flip: place.flip, turn: sway * 0.5 });
     else this.put(crateArt(), place.x, place.y + 42 * place.scale, place.scale, frame, { turn: sway });
+  }
+
+  /** How many bonks in a row, over Guy's head, with a ring that fills up. */
+  private drawCombo(): void {
+    const { run: { combo, comboLeft } } = this.state;
+    const { every, showFrom, keepSeconds } = RULES.combo;
+    if (combo < showFrom || comboLeft <= 0) return;
+    const { ctx } = this;
+    const share = combo / every;
+    const radius = clamp(this.height * COMBO.radius, 17, 38) * (0.85 + 0.35 * share);
+    // Out of the way of whatever Guy does with his arms, and never off the page.
+    const x = this.strikeX() - this.guyUnit() * 0.42;
+    const y = Math.max(radius + 6, this.height * GROUND - this.guyUnit() * COMBO.above - radius);
+    const color = share >= COMBO.closeFrom ? COLORS.red : COLORS.blue;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (comboLeft / keepSeconds) * 2.5);
+    ctx.lineWidth = radius * 0.2;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, TAU);
+    ctx.fillStyle = COLORS.paper;
+    ctx.fill();
+    ctx.strokeStyle = COLORS.faint;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, radius, -TAU / 4, TAU * (share - 0.25));
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    ctx.restore();
+    this.text(String(combo), x, y + radius * 0.04, radius * 1.02, color, 0);
+  }
+
+  /** The biggest rock around comes down on whoever is in front. */
+  private megaBonk(damage: number): void {
+    if (!this.unit) return;
+    const now = performance.now();
+    const [toX, toY] = [this.width * 0.8, this.height * GROUND - this.enemyUnit() * 0.55];
+    // No smaller words on top of this one.
+    this.lastWord = now + 1000;
+    this.effects = this.effects.filter((effect) => effect.kind !== 'word');
+    const art = weaponArt(this.state.levelId, 0, 'item');
+    const [left, top, right, bottom] = art.box;
+    if (!this.motion.still) {
+      this.shots.push({
+        art, size: (this.height * COMBO.rock) / Math.max(right - left, bottom - top), straight: false, big: true, mega: true,
+        x: this.guyX, y: -this.height * 0.1, toX, toY, born: now, life: COMBO.fallMs,
+      });
+    }
+    this.add({ kind: 'word', text: 'MEGA BONK!', x: this.width * COMBO.wordX, y: this.height * COMBO.wordY, vx: 0, vy: -12, size: clamp(this.height * 0.15, 34, 84), turn: -0.07, life: 1300, color: COLORS.red });
+    this.add({ kind: 'number', text: `${format(damage, this.state.settings.numberStyle)} damage`, x: this.width * COMBO.wordX, y: this.height * COMBO.wordY + clamp(this.height * 0.12, 30, 64), vx: 0, vy: -12, size: clamp(this.height * 0.07, 20, 36), turn: 0, life: 1300, color: COLORS.red });
   }
 
   private drawEffects(frame: number, dt: number): void {

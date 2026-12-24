@@ -11,6 +11,7 @@ export type GameEvent =
   | { type: 'fired' }
   /** The last Guy on this level gives you one. */
   | { type: 'highFive'; loot: number }
+  | { type: 'megaBonk'; damage: number }
   | { type: 'golden'; weapon: number }
   | { type: 'bought'; weapon: number; count: number; by: 'player' | 'captain' }
   | { type: 'upgraded'; id: string; by: 'player' | 'quartermaster' }

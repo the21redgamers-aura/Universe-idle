@@ -127,6 +127,9 @@ export interface RunState {
   /** Seconds until the pantry can be raided again, and seconds left of the raid that is going on. */
   raidIn: number;
   raidLeft: number;
+  /** Bonks without a break, and how long the next one can take. */
+  combo: number;
+  comboLeft: number;
   /** When each place of this run was taken, in seconds, and the high fives given by the last Guy. */
   marks: number[];
   fives: number;
@@ -233,6 +236,8 @@ export interface Stats {
   raids: number;
   snacksCaught: number;
   bestRaid: number;
+  /** Runs of bonks that ended in a big one. */
+  megaBonks: number;
   /** Lunches sent back to a ruler. */
   lunches: number;
 }
@@ -397,6 +402,8 @@ export function newRun(level: LevelDef, start: string): RunState {
     souvenirs: [],
     raidIn: 0,
     raidLeft: 0,
+    combo: 0,
+    comboLeft: 0,
     roads: [],
     road: '',
     marks: [],
@@ -515,6 +522,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       raids: 0,
       snacksCaught: 0,
       bestRaid: 0,
+      megaBonks: 0,
       lunches: 0,
     },
     settings: newSettings(),

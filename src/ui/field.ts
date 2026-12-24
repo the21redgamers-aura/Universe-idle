@@ -401,7 +401,10 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       const challenge = challengeOf(state);
       setHidden(goal, !challenge);
       if (challenge) setText(goal, `${challenge.name}: ${run.conquered} of ${challenge.goal}`);
-      setText(bonkButton, challenge?.rule.noBonking ? 'No bonking.' : 'Bonk.');
+      const { every, showFrom } = RULES.combo;
+      const count = run.combo >= showFrom ? run.combo : 0;
+      setText(bonkButton, challenge?.rule.noBonking ? 'No bonking.' : count ? `${count} of ${every}` : 'Bonk.');
+      bonkButton.style.setProperty('--full', `${(count / every) * 100}%`);
       setOff(bonkButton, Boolean(challenge?.rule.noBonking));
       setHidden(tools, !unlocked.shop);
       const { garage } = state;

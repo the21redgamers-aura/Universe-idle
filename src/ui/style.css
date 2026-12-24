@@ -281,6 +281,9 @@ b { font-weight: 400; color: var(--blue); }
 .big-loot { display: none; }
 .page.fight-big .big-loot { display: block; position: absolute; top: 2px; left: 50%; translate: -50%; font-size: 30px; color: var(--blue); font-variant-numeric: tabular-nums; pointer-events: none; }
 .bonk-button { min-width: 130px; min-height: 44px; padding: 2px 16px; font-size: 24px; }
+/* It fills up on the way to a MEGA BONK. */
+.bonk-button { position: relative; isolation: isolate; overflow: hidden; font-variant-numeric: tabular-nums; }
+.bonk-button::before { content: ''; position: absolute; z-index: -1; inset: 0 auto 0 0; width: var(--full, 0%); background: var(--yellow); opacity: 0.55; }
 .page:not(.has-shop) .field { margin: 0 auto; width: 100%; grid-template-rows: minmax(0, 78%) auto; }
 
 .target { position: absolute; top: 2px; right: 0; width: 46%; max-width: 270px; text-align: right; pointer-events: none; }

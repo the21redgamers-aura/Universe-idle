@@ -458,6 +458,12 @@ game.onEvent((event) => {
       ui.say(buildDone(state) ? def.done : `${def.pieces[event.piece].name}: done! Everything takes ${formatPercent(BUILD.damage * state.progress.build)} more damage here.`);
       break;
     }
+    case 'megaBonk': {
+      sound.play('mega');
+      const { every } = RULES.combo;
+      if (state.stats.megaBonks === 1) ui.say(`MEGA BONK! Every ${every} bonks without a break land one, and your whole army hits along with it.`);
+      break;
+    }
     case 'golden':
       field.unveil(event.weapon, true);
       sound.play('fanfare');

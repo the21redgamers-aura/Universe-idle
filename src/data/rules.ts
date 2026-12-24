@@ -14,6 +14,9 @@ export const RULES = {
     weakSpotArmySeconds: 0.15,
   },
 
+  /** Bonks without a break. Every so many of them is a MEGA BONK: worth this many bonks, plus this many seconds of the army. */
+  combo: { every: 50, keepSeconds: 0.7, bonks: 10, armySeconds: 0.6, showFrom: 10 },
+
   /** In a siege the ruler throws lunch at Guy. A bonk at the right moment sends it back into the wall. */
   lunch: {
     firstAfter: 3.5,
