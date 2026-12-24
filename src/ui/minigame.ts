@@ -17,7 +17,7 @@ const { width: W, height: H, ground: GROUND } = PLAY;
 const LAND_SHOWS = 0.5;
 const NOTE_SECONDS = 0.9;
 
-class Stage {
+export class Stage {
   readonly canvas = el('canvas', 'play-sheet');
   readonly ctx = this.canvas.getContext('2d')!;
   readonly sprites = new Sprites();
@@ -202,9 +202,12 @@ function drawSteer(s: Stage, play: SteerPlay): void {
 
 /** A few faint lines, so the sheet looks like a place. */
 function drawBackdrop(s: Stage, play: Play): void {
+  drawPlace(s, play instanceof SteerPlay ? play.far : 0, !(play instanceof MemoryPlay || play instanceof OddPlay || play instanceof WhackPlay));
+}
+export function drawPlace(s: Stage, far = 0, lines = true): void {
   if (s.land) {
     // Rides roll past it. Every second copy is mirrored, so there is no seam.
-    const rolled = play instanceof SteerPlay ? (play.far * 0.2) % (2 * W) : 0;
+    const rolled = (far * 0.2) % (2 * W);
     for (const [x, way] of [[-rolled, 1], [2 * W - rolled, -1], [2 * W - rolled, 1]]) {
       s.ctx.save();
       s.ctx.translate(x, 0);
@@ -218,8 +221,8 @@ function drawBackdrop(s: Stage, play: Play): void {
     s.ctx.globalAlpha = 1;
     return;
   }
-  if (play instanceof MemoryPlay || play instanceof OddPlay || play instanceof WhackPlay) return;
-  const drift = play instanceof SteerPlay ? play.far * 0.2 : 0;
+  if (!lines) return;
+  const drift = far * 0.2;
   const faint = COLORS.faint;
   s.ctx.globalAlpha = 0.6;
   const at = (x: number): number => ((((x - drift) % 760) + 760) % 760) - 60;

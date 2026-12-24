@@ -209,4 +209,10 @@ describe('migrate', () => {
     expect(broken((raw) => (raw.levelId = 'atlantis'))).toThrow();
     expect(() => migrate(null)).toThrow();
   });
+
+  it('closes what a level does not have', () => {
+    const s = game((x) => { x.progress.unlocked.research = x.progress.unlocked.relics = x.progress.unlocked.map = true; });
+    const { unlocked } = fromCode(toCode(s)).progress;
+    expect([unlocked.research, unlocked.relics, unlocked.map]).toEqual([undefined, undefined, true]);
+  });
 });

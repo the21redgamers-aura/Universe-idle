@@ -984,6 +984,52 @@ const CHECKS = {
     for (let i = 0; i < 6; i++) await page.getByRole('button', { name: /^News/ }).click();
     await page.getByText('You did it! Pick a prize:').waitFor();
   }],
+  'the showdown: lose one, fight again, win it, and get the stars': [WIDE, () => {
+    const s = MOMENTS.telescope.state();
+    s.settings.tutorial = false;
+    s.progress.notesDone.world = true;
+    return s;
+  }, async (page) => {
+    await page.getByRole('button', { name: 'Showdown!' }).click();
+    await page.keyboard.press('Space');
+    await page.getByText('Nothing lost. Try again!').waitFor({ timeout: 25000 });
+    await page.getByRole('button', { name: 'Fight again' }).click();
+    // Looks at the picture like a player: something low, something high, or something yellow comes close.
+    await page.evaluate(() => {
+      const canvas = document.querySelector('.play-sheet');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const one = canvas.width / 640;
+      const key = (type, name) => window.dispatchEvent(new KeyboardEvent(type, { key: name, bubbles: true }));
+      const count = (y, tall, like) => {
+        const { data } = ctx.getImageData(212 * one, y * one, 34 * one, tall * one);
+        let n = 0;
+        for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 200 && like(data[i], data[i + 1], data[i + 2])) n += 1;
+        return n / one / one;
+      };
+      const ink = (r, g, b) => b > r + 70 && b > 90;
+      const yellow = (r, g, b) => r > 200 && b < r - 60 && g > 150;
+      let rest = 0;
+      let last = 0;
+      const look = (now) => {
+        if (!canvas.isConnected) return;
+        requestAnimationFrame(look);
+        if (now - last > 160 && document.querySelector('.play-status').textContent) { last = now; if (now > rest) key('keydown', ' '); }
+        if (now < rest) return;
+        const what = count(230, 55, yellow) > 150 ? ' ' : count(276, 38, ink) > 25 ? 'ArrowUp' : count(198, 45, ink) > 25 ? 'ArrowDown' : '';
+        if (!what) return;
+        rest = now + 420;
+        if (what !== ' ') key('keydown', what);
+        setTimeout(() => key('keyup', what), 300);
+        if (what === ' ') for (const wait of [0, 60, 120, 180, 240]) setTimeout(() => key('keydown', ' '), wait);
+      };
+      requestAnimationFrame(look);
+    });
+    await page.getByText('Gregory bows.').waitFor({ timeout: 70000 });
+    await page.getByRole('button', { name: 'Leave' }).click();
+    is(await page.locator('.showdown-button').isHidden(), 'the button is still there');
+    const state = await hideThen(page);
+    is(state.showdowns[0] > 0 && state.stats.bossesBeaten === 1 && state.hats.includes('fish'), `stars ${state.showdowns}`);
+  }],
   'an older save hears what is new, once': [WIDE, () => {
     const s = MOMENTS.late.state();
     s.settings.tutorial = false;

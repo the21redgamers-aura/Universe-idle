@@ -1,4 +1,5 @@
 import { PARTS } from '../data/garage.ts';
+import { SHOWDOWNS } from '../data/showdown.ts';
 import { STICKERS, type StickerId } from '../data/stickers.ts';
 import { WHATS_NEW } from '../data/whats-new.ts';
 import { LETTERS } from '../data/letters.ts';
@@ -215,6 +216,8 @@ export interface Stats {
   /** Stars won in Scrapbook games, and dares won. */
   starsWon: number;
   daresWon: number;
+  /** Levels whose showdown was won. */
+  bossesBeaten: number;
   /** Letters answered. */
   letters: number;
   /** Raids started, the snacks caught in them, and the most points in one. */
@@ -306,6 +309,8 @@ export interface GameState {
   hats: string[];
   /** Stickers that were found, by id. For good, on every level. */
   stickers: StickerId[];
+  /** Best stars in the showdown of every level, in the order of the list. For good, on every level. */
+  showdowns: number[];
   /** Challenges won, by id. */
   trophies: string[];
   /** The other levels, by id. */
@@ -489,6 +494,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       postcardsPlayed: 0,
       starsWon: 0,
       daresWon: 0,
+      bossesBeaten: 0,
       letters: 0,
       raids: 0,
       snacksCaught: 0,
@@ -503,6 +509,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
     garage: newGarage(),
     hats: [],
     stickers: [],
+    showdowns: SHOWDOWNS.map(() => 0),
     trophies: [],
     parked: {},
   };

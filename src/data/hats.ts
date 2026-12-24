@@ -1,5 +1,5 @@
 /** Things Guy can wear. They change nothing but how he looks. Each one is for something you did, and they stay for good. */
-export type HatStat = 'bonks' | 'territoriesEver' | 'siegesWon' | 'snacksCaught' | 'letters' | 'dropsCaught' | 'geeseCaught' | 'perfectMoves' | 'daresWon' | 'lunches' | 'chancesHit' | 'starsWon' | 'headlinesSkipped';
+export type HatStat = 'bonks' | 'territoriesEver' | 'siegesWon' | 'snacksCaught' | 'letters' | 'dropsCaught' | 'geeseCaught' | 'perfectMoves' | 'daresWon' | 'lunches' | 'chancesHit' | 'starsWon' | 'headlinesSkipped' | 'bossesBeaten';
 
 export interface HatDef {
   id: string;
@@ -26,6 +26,9 @@ export const HATS: HatDef[] = [
   { id: 'news', name: 'Newspaper Hat', how: '60 headlines read', stat: 'headlinesSkipped', need: 60, joke: 'Page one says he looks great.' },
   { id: 'crown', name: 'Borrowed Crown', how: '25 sieges won', stat: 'siegesWon', need: 25, joke: 'The Lost and Found has eleven more.' },
   { id: 'rock', name: 'Another Rock', how: '10,000 bonks', stat: 'bonks', need: 10_000, joke: 'One for the hand, one for the head.' },
+  { id: 'fish', name: 'Gregory\'s Fish', how: '1 showdown won', stat: 'bossesBeaten', need: 1, joke: 'He would like it back. He says so every day.' },
+  { id: 'nightcap', name: 'Whale-Size Nightcap', how: '3 showdowns won', stat: 'bossesBeaten', need: 3, joke: 'Size: whale. It was the smallest one they had.' },
+  { id: 'orbit', name: 'Own Orbit', how: '5 showdowns won', stat: 'bossesBeaten', need: 5, joke: 'So many bonks that the rocks now follow him.' },
 ];
 
 /** The flag that drops on every place you take. The cloth is the name of an ink, so every look has its own shade of it. */

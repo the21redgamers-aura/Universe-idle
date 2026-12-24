@@ -9,6 +9,7 @@ import { checkOrder } from './specialties.ts';
 import { LETTERS, LETTER_TEXTS } from '../data/letters.ts';
 import { DARES } from '../data/dares.ts';
 import { CLOTHS, HATS, SIGNS } from '../data/hats.ts';
+import { SHOWDOWNS } from '../data/showdown.ts';
 import { STICKERS } from '../data/stickers.ts';
 import { WHATS_NEW } from '../data/whats-new.ts';
 import { GARAGE, PARTS, SLOTS } from '../data/garage.ts';
@@ -179,6 +180,7 @@ function checked(raw: RawSave): GameState {
   state.hats = HATS.map(({ id }) => id).filter((id) => state.hats.includes(id));
   state.stickers = STICKERS.map(({ id }) => id).filter((id) => state.stickers.includes(id));
   for (const { progress } of [state, ...Object.values(state.parked)]) progress.stuck = progress.stuck.map((weapon, i) => (state.stickers.includes(STICKERS[i].id) ? weapon : -1));
+  state.showdowns = state.showdowns.slice(0, SHOWDOWNS.length).map((stars) => (Number.isInteger(stars) ? Math.min(3, Math.max(0, stars)) : 0));
   if (!state.hats.includes(state.settings.hat)) state.settings.hat = '';
   const { newsSeen = 0 } = source.settings;
   state.settings.newsSeen = Math.min(WHATS_NEW.length, Math.max(0, Math.floor(newsSeen)));
@@ -228,6 +230,10 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   if (run.drop && run.drop.left > MAX_DROP_SECONDS) run.drop = null;
   progress.unlocked = { ...source.progress.unlocked };
   progress.notesDone = { ...source.progress.notesDone };
+  // Something this level does not have can't be open here: its page would look for it.
+  const { challenges, rebellions: protests } = LEVELS[levelId];
+  const has = { research: research.length > 0, friends: friends.length > 0, relics: relics.length > 0, hands: Boolean(hands), stance: Boolean(invaders), challenges: Boolean(challenges), rebellions: Boolean(protests) };
+  for (const id of Object.keys(has) as (keyof typeof has)[]) if (!has[id]) delete progress.unlocked[id];
 
   const wholeInRange = (value: number, max: number, name: string, min = 0): void => {
     if (!Number.isInteger(value) || value < min || value > max) throw new Error(`${path}.${name} is out of range`);

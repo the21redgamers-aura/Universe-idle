@@ -65,6 +65,8 @@
 .look-poly.dark :is(.weapon, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .dare, .protest, .landing, .goal, .unrest, .needle, .red-button, .hud, .code, .erase-word, .play-sheet) { border-color: #ffffff1f; box-shadow: 0 2px 0 #00000040, 0 5px 14px #0000003d; }
 .look-poly :is(.big, .mode, .switch, .tab, .card-action) { border: 1.5px solid transparent; border-radius: 13px; box-shadow: 0 3px 0 #2a234838; }
 .look-poly :is(.mode[aria-pressed='true'], .switch[aria-pressed='true'], .tab[aria-current='true']) { background: #5a54d1; color: #fff; }
+/* A dialog has the color of a button, so in there the buttons get a shade of their own. */
+.look-poly .dialog :is(.big, .mode:not([aria-pressed='true'], .ready)) { background: color-mix(in srgb, var(--sheet) 80%, #8a84f0); }
 .look-poly :is(.big.main, .bonk-button) { background: linear-gradient(#ff9d5c, #f47a48); color: #fff; text-shadow: 0 1px 2px #7a2c10; }
 .look-poly .bar { border: 0; border-radius: 99px; background: #2a234826; }
 .look-poly.dark .bar { background: #00000059; }

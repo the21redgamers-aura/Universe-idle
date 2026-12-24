@@ -607,7 +607,7 @@ export function ruleNotebook(state: GameState): boolean {
   return true;
 }
 
-/** Everything from the start with a new pen. What stays: achievements, hats, stickers, settings, endings, and one more turned page. */
+/** Everything from the start with a new pen. What stays: achievements, hats, stickers, showdowns, settings, endings, and one more turned page. */
 export function turnedPage(state: GameState, seed: number, now: number, pen: string): GameState {
   const old = state.levelId === 'earth' ? state.progress : state.parked.earth?.progress;
   const next = newGame(seed, now);
@@ -619,6 +619,7 @@ export function turnedPage(state: GameState, seed: number, now: number, pen: str
   next.garage = state.garage;
   next.hats = state.hats;
   next.stickers = state.stickers;
+  next.showdowns = state.showdowns;
   // They know how all of it works by now.
   next.progress.notesDone = { ...old?.notesDone, world: false };
   next.progress.firstCapitalDone = true;

@@ -16,5 +16,8 @@ export const WEAR: Record<string, (pen: Pen) => void> = {
   star: (p) => { p.shape([-11, -11, -2, -40, 2, -40, 11, -11], { fill: 'pink' }).line([-7, -22, 7, -22], { width: 3, ink: 'red' }).circle(0, -42, 4.5, { fill: 'yellow' }); },
   news: (p) => { p.shape([-23, -9, 0, -34, 23, -9]).line([-23, -9, 23, -9], { width: 4 }).line([-7, -21, 7, -21], { width: 1.6, ink: 'gray' }).line([-10, -16, 10, -16], { width: 1.6, ink: 'gray' }); },
   crown: (p) => hats.crown(p),
+  fish: (p) => { p.blob([-20, -17, -6, -27, 12, -25, 22, -16, 12, -8, -6, -8], { fill: 'faint' }).shape([-19, -17, -32, -27, -30, -7], { fill: 'faint' }).dot(13, -18, 2.2).curve([4, -25, 0, -17, 4, -9], { width: 2 }); },
+  nightcap: (p) => { p.shape([-15, -7, -8, -27, 8, -38, 26, -26, 13, -24, 15, -7], { fill: 'main' }).line([-17, -7, 17, -7], { ink: 'paper', width: 7 }).line([-18, -3, 18, -3], { width: 2 }).line([-18, -11, 18, -11], { width: 2 }).circle(28, -23, 5.5); },
+  orbit: (p) => { p.oval(0, -22, 27, 7, { fill: null, width: 2, ink: 'gray' }); for (const [x, y, r] of [[-24, -25, 5], [-4, -15, 6.5], [22, -18, 5.5], [6, -29, 4]]) p.shape([x - r, y + r * 0.6, x - r * 0.8, y - r * 0.7, x + r * 0.2, y - r, x + r, y - r * 0.2, x + r * 0.5, y + r * 0.9], { fill: 'faint' }); },
   rock: (p) => { p.shape([-14, -10, -17, -22, -8, -33, 6, -34, 16, -24, 14, -10]).line([-8, -33, -3, -22, 16, -24], { width: 2 }).line([-3, -22, -6, -10], { width: 2 }); },
 };

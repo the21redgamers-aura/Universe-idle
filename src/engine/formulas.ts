@@ -2,6 +2,7 @@
 import { gearMult } from './souvenirs.ts';
 import { stuckOn, wallHelp } from './stickers.ts';
 import { STICKER } from '../data/stickers.ts';
+import { showdownMult } from './showdown.ts';
 import { beaterOf, handsAreOn, throwMult, throwsAt } from './guards.ts';
 import { CHALLENGES } from '../data/challenges.ts';
 import type { Bonus, ChallengeDef, ChallengeRule, FriendDef, Hand, LevelDef, RelicDef, RelicEffect, SpecialDef, SpecialKind, StanceDef, RoadDef, StartDef, TerritoryDef, TopicDef, TrophyReward } from '../data/types.ts';
@@ -421,6 +422,7 @@ export function globalMult(state: GameState, run: RunState = state.run): number 
     (stanceOf(state)?.lootMult ?? 1) *
     moraleMult(state) *
     postcardMult(state) *
+    showdownMult(state) *
     kindsMult(state, run) *
     pagesMult(state) *
     rulerMult(state) *

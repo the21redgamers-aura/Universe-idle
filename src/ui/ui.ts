@@ -19,6 +19,8 @@ export interface Ui {
   confirmRetire(): void;
   /** Where to? Shows every level you can visit. */
   openTravel(): void;
+  /** One last round with whoever ran this level. */
+  openShowdown(): void;
   /** Look through the Telescope: the zoom out from this page to the next level. */
   lookUp(): void;
   /** Somebody wrote. */

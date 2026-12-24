@@ -1,6 +1,9 @@
 /** Everything that lies on top of the battlefield canvas: the target, the siege, notes and messages. */
 import { toPicture } from './sprites.ts';
 import { garageHasWork, garageLines } from './machine-words.ts';
+import { SHOWDOWN } from '../data/showdown.ts';
+import { showdownOf, showdownWaits } from '../engine/showdown.ts';
+import { lookOf } from './art/looks.ts';
 import { garageOpen } from '../engine/garage.ts';
 import { wholeMachine } from './art/machine.ts';
 import { DARE_PRIZES, DARES } from '../data/dares.ts';
@@ -181,7 +184,13 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   pencil.innerHTML = `${toPicture(icon('penPage'))}<span>Your pencil</span>`;
   // What a challenge run is about.
   const goal = button('goal', () => ui.openTab('extra'));
-  const corner = el('div', 'corner', goal, unrest, telescope, pencil, landing, siegeButton, estimate, coach.note, messages);
+  const rematch = button('showdown-button big ready', () => ui.openShowdown());
+  rematch.innerHTML = `${toPicture(lookOf(levelOf(ui.game.state).id).boss())}<span>Showdown!</span>`;
+  withCard(rematch, () => {
+    const { how } = showdownOf(ui.game.state);
+    return { title: 'Showdown!', lines: [how, `Three rounds, up to three stars, and you can't lose anything. Each star makes loot and might ${formatPercent(SHOWDOWN.starBonus)} bigger on every level, forever.`] };
+  }, false);
+  const corner = el('div', 'corner', goal, unrest, rematch, telescope, pencil, landing, siegeButton, estimate, coach.note, messages);
   const buffs = el('div', 'buffs');
 
   // ---- the one button on the first page
@@ -478,6 +487,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
         for (const { hand, element } of hands) element.setAttribute('aria-pressed', String(hand === mine));
       }
       setHidden(pencil, !levelOf(state).hands || !levelIsDone(state));
+      setHidden(rematch, !showdownWaits(state));
       setHidden(telescope, newLevelWaiting(state) === null);
       if (red) {
         setOff(redButton, !nukeReady(state));

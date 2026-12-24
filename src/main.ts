@@ -44,6 +44,8 @@ import { STICKERS } from './data/stickers.ts';
 import { addScrap, garageOpen } from './engine/garage.ts';
 import { openLetter } from './ui/letters.ts';
 import { openGarage } from './ui/garage.ts';
+import { openShowdown } from './ui/showdown.ts';
+import { showdownWaits } from './engine/showdown.ts';
 import { openSouvenirDialog } from './ui/souvenirs.ts';
 import { openTravelDialog } from './ui/travel.ts';
 import { createTopbar } from './ui/topbar.ts';
@@ -128,6 +130,7 @@ const ui: Ui = {
   fightIsBig: () => page.classList.contains('fight-big'),
   openLetter: () => openLetter(ui),
   openGarage: () => openGarage(ui),
+  openShowdown: () => openShowdown(ui, guyLooks()),
   openSouvenirs: () => openSouvenirDialog(ui),
   openTravel: () => openTravelDialog(ui, travel, () => zoomOut(null)),
   lookUp,
@@ -361,7 +364,8 @@ function openVictory(): void {
       el('li', '', `Guys who helped: ${generationOf(state)}.`))),
     el('p', '', ending.text),
     ...(hands ? [] : [el('p', '', 'You can keep playing here too: finish the corkboard, hunt achievements, or retire and see how fast the next Guy can do it.')]),
-  ], [{ label: ending.button, main: true, run: () => { if (hands) setTimeout(decisions.watch); } }], { big: true });
+  ], [{ label: ending.button, main: true, run: () => { if (hands) setTimeout(decisions.watch); } },
+    ...(showdownWaits(state) && !hands ? [{ label: 'Showdown!', run: () => void setTimeout(ui.openShowdown) }] : [])], { big: true });
 }
 
 // ---------------------------------------------------------------- the end of the notebook

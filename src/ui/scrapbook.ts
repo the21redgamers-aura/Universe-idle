@@ -6,7 +6,9 @@ import { conquestOrder, postcardMult, postcardStars } from '../engine/formulas.t
 import { formatPercent, formatTime } from '../engine/num.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { bitArt } from './art/bits.ts';
-import { weaponArt } from './art/looks.ts';
+import { SHOWDOWN } from '../data/showdown.ts';
+import { showdownOf, showdownOpen, showdownStars } from '../engine/showdown.ts';
+import { lookOf, weaponArt } from './art/looks.ts';
 import { toPicture } from './sprites.ts';
 import { stampArt } from './art/scene.ts';
 import { closeDialog, openDialog } from './dialog.ts';
@@ -15,7 +17,7 @@ import { createPlaySheet } from './minigame.ts';
 import type { Part, Ui } from './ui.ts';
 import { number } from './words.ts';
 
-const starsHtml = (stars: number): string => [1, 2, 3].map((n) => toPicture(stampArt(n <= stars))).join('');
+export const starsHtml = (stars: number): string => [1, 2, 3].map((n) => toPicture(stampArt(n <= stars))).join('');
 
 /** The picture on the front of a postcard. */
 function frontArt(card: PostcardDef, levelId: string): string {
@@ -65,6 +67,17 @@ export function createScrapbook(ui: Ui): Part {
   const bonus = el('p', 'about');
   const grid = el('div', 'postcards');
   const missing = el('p', 'about');
+  // The last round with the boss can be played again, for the missing stars or for fun.
+  const def = showdownOf(ui.game.state);
+  const bossArt = el('span', 'postcard-art');
+  bossArt.innerHTML = toPicture(lookOf(def.level).boss());
+  const bossStars = el('span', 'postcard-stars');
+  const rematch = button('postcard showdown-card', () => {
+    closeDialog();
+    ui.openShowdown();
+  }, bossArt, el('span', 'postcard-words', el('b', '', def.title), el('span', 'postcard-place', def.how), bossStars,
+    el('span', 'postcard-rest', `Every star makes loot and might ${formatPercent(SHOWDOWN.starBonus)} bigger, on every level.`)));
+  grid.append(rematch);
   const { levelId } = ui.game.state;
   const cards = levelOf(ui.game.state).postcards.map((card, i) => {
     const art = el('span', 'postcard-art');
@@ -84,6 +97,8 @@ export function createScrapbook(ui: Ui): Part {
       const { state } = ui.game;
       const { postcards, postcardRest } = state.progress;
       setText(bonus, `${postcardStars(state)} of ${cards.length * 3} stars. Each star is worth +${formatPercent(RULES.postcards.starBonus)} loot, forever: +${formatPercent(postcardMult(state) - 1)} so far. Every game with a star also pays loot, once every ${formatTime(RULES.postcards.restSeconds)}.`);
+      setHidden(rematch, !showdownOpen(state));
+      setHtml(bossStars, starsHtml(showdownStars(state)));
       let hidden = 0;
       cards.forEach(({ root, stars, rest }, i) => {
         const found = postcards[i] >= 0;

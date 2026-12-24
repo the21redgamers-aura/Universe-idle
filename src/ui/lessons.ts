@@ -2,6 +2,8 @@
  * The tutorial: one short lesson for every new thing, shown one at a time and never skipped.
  * Only text and conditions live here. `coach.ts` puts them on the page, and "How to play" lists the ones you have met.
  */
+import { SHOWDOWN } from '../data/showdown.ts';
+import { showdownOf, showdownOpen, showdownWaits } from '../engine/showdown.ts';
 import { STICKERS } from '../data/stickers.ts';
 import { LETTERS } from '../data/letters.ts';
 import { letterOf } from '../engine/letters.ts';
@@ -335,6 +337,12 @@ export const LESSONS: Lesson[] = [
   specialLesson('cargoHold', 'Bigger crates'),
   specialLesson('pickupCrew', 'Pickup Crew'),
   specialLesson('bigRedButton', 'The Big Red Button', ['.red-button']),
+  {
+    id: 'showdown', title: 'The Showdown',
+    ready: showdownOpen, used: (s) => !showdownWaits(s), point: ['.showdown-button'],
+    note: (s) => `${showdownOf(s).boss} wants one last round! Jump, duck, and bonk back whatever glows. You can't lose anything.`,
+    more: () => `Every level has one, against whoever ran it. Three rounds, and the fewer hits you take, the more stars you get. Each star makes loot and might ${formatPercent(SHOWDOWN.starBonus)} bigger, on every level, forever. The Scrapbook keeps the fight, so you can try again for the missing stars.`,
+  },
   {
     id: 'telescope', title: 'The Telescope',
     exists: (s) => levelOf(s).next !== undefined,

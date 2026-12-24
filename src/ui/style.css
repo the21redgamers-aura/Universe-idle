@@ -233,8 +233,8 @@ b { font-weight: 400; color: var(--blue); }
 .dare .mode, .protest .mode { min-height: 28px; padding: 0 10px; }
 .unrest { padding: 2px 10px; border: 2px solid var(--red); border-radius: var(--wonky); color: var(--red); background: linear-gradient(90deg, #d0202a33 var(--share, 0%), var(--sheet) var(--share, 0%)); cursor: help; pointer-events: auto; font-variant-numeric: tabular-nums; }
 .landing.ready { border-color: var(--green); color: var(--green); }
-:is(.telescope-button, .pencil-button) { display: flex; align-items: center; gap: 8px; padding: 4px 16px 4px 8px; font-size: 22px; pointer-events: auto; }
-:is(.telescope-button, .pencil-button) svg { width: 44px; height: 46px; }
+:is(.telescope-button, .pencil-button, .showdown-button) { display: flex; align-items: center; gap: 8px; padding: 4px 16px 4px 8px; font-size: 22px; pointer-events: auto; }
+:is(.telescope-button, .pencil-button, .showdown-button) svg { width: 44px; height: 46px; }
 .strip .bonk-button { grid-column: 2; }
 .strip > * { align-self: end; }
 /* Choices sit above the Bonk button, so it never moves aside for them. */
@@ -510,6 +510,10 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .play-sheet { display: block; width: 100%; aspect-ratio: 16 / 9; border: 2px solid var(--gray); border-radius: 10px 6px 11px 7px; cursor: crosshair; touch-action: none; user-select: none; }
 .play-result { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 20px; text-align: center; font-size: 20px; background: var(--sheet); }
 .play-result.off { display: none; }
+.fight-keys { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
+.fight-keys .mode { min-width: 128px; min-height: 48px; font-size: 19px; touch-action: none; user-select: none; }
+.fight-keys small { display: block; font-size: 15px; opacity: 0.8; }
+.showdown-card { grid-column: 1 / -1; }
 .play-stars svg { width: 58px; height: 58px; }
 .crew { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .crew li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: var(--sheet); border: 2px solid var(--gray); border-radius: var(--wonky); }
