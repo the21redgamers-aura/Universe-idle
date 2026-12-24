@@ -27,6 +27,15 @@ export const RULES = {
     firstGuidedWaitSeconds: 25,
   },
 
+  /** When the "Next up" line starts to mention something. */
+  goals: {
+    /** Owning this many of a weapon. */
+    captainNear: 14,
+    /** Things further away than this are not worth saving for yet. */
+    farSeconds: 900,
+    medalsNear: 4,
+  },
+
   /** How long the retirement scene takes, the first time and later. */
   farewell: { firstSeconds: 6, laterSeconds: 1 },
 

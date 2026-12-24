@@ -12,7 +12,7 @@ import { withCard } from './cards.ts';
 import type { Coach } from './coach.ts';
 import { Bar, button, el, setClass, setHidden, setHtml, setOff, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
-import { number, siegeEstimate } from './words.ts';
+import { nextGoal, number, siegeEstimate } from './words.ts';
 
 const MESSAGE_MS = 5200;
 
@@ -30,6 +30,8 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
     if (startSiege(ui.game.state, ui.game.emit)) ui.refresh();
   }, 'Siege!');
   const estimate = el('div', 'siege-estimate');
+  const goalText = el('span');
+  const goal = el('div', 'goal', goalText);
   const redButton = button('red-button', () => {
     if (nuke(ui.game.state, ui.game.emit)) ui.refresh();
   });
@@ -52,7 +54,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   // ---- notes and messages, top left
   const messages = el('div', 'messages');
   messages.setAttribute('role', 'log');
-  const corner = el('div', 'corner', siegeButton, estimate, coach.note, messages);
+  const corner = el('div', 'corner', siegeButton, estimate, goal, coach.note, messages);
   const buffs = el('div', 'buffs');
 
   // ---- the one button on the first page
@@ -101,6 +103,10 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
           setClass(siegeButton, 'ready', armySiegeShare(state) >= 0.6);
         }
       }
+      // One text at a time: a lesson goes first.
+      const next = coach.current() || run.siege ? null : nextGoal(state);
+      setHidden(goal, next === null);
+      if (next) setText(goalText, next);
       if (!current) for (const element of [siegeButton, estimate]) setHidden(element, true);
       setHtml(buffs, [
         run.frenzy > 0 ? `War Frenzy ${RULES.drops.frenzyMult}x: ${formatTime(run.frenzy)}` : '',

@@ -48,6 +48,7 @@
 | Tutorial: a lesson for every new thing, with a marker, and a How to play page | passing |
 | Dark mode (chalkboard) | passing |
 | Fixes from an independent review of Phases 1 and 2 | passing |
+| "Next up" line, and siege advice with the real shortfall | passing |
 | News ticker (100+ headlines) and 60 captain lines | passing |
 | Retirement scene, family wall, one gag per capital wall | passing |
 
@@ -100,6 +101,7 @@ Phase 3:
 
 - The news picker has its own random numbers, so reading the news can never change a run. It shows up with loot per second.
 - A captain's name and quote share one line of text, so both fit on a small phone.
+- "Next up" always names one thing to aim for, with an honest time. It makes way for lessons and sieges.
 - The retirement scene takes 6 seconds the first time and 1 second later. Any press skips it. With reduced motion it is
   one still picture.
 

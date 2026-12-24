@@ -3,7 +3,7 @@ import { offers } from '../src/engine/formulas.ts';
 import { catchUp } from '../src/engine/offline.ts';
 import { arriveAtTarget } from '../src/engine/actions.ts';
 import { levelOf } from '../src/engine/state.ts';
-import { offerEffect, offerLines, offerName, parseOffer, reportLines, siegeEstimate, siegeLostLine, weaponLines } from '../src/ui/words.ts';
+import { nextGoal, offerEffect, offerLines, offerName, parseOffer, reportLines, siegeEstimate, siegeLostLine, weaponLines } from '../src/ui/words.ts';
 import { game } from './helpers.ts';
 
 describe('cards', () => {
@@ -49,7 +49,7 @@ describe('siege words', () => {
   });
   it('gives the share the army can do, rounded down, and what is missing', () => {
     expect(siegeEstimate(atItaly(150))).toMatch(/^Your army can do \d+% alone\. /);
-    expect(siegeEstimate(atItaly(1))).toMatch(/Too early.*spoon crew/);
+    expect(siegeEstimate(atItaly(1))).toMatch(/You need [\d.]+K?x your might\. The spoon crew/);
   });
   it('never rounds a lost siege up to 100%', () => {
     expect(siegeLostLine(0.99999)).toMatch(/^So close! 9\d/);
@@ -78,5 +78,27 @@ describe('War Report lines', () => {
   it('still has something to say when nothing happened', () => {
     const s = game();
     expect(reportLines(s, catchUp(s, 90), () => 0.3)).toHaveLength(2);
+  });
+});
+
+describe('Next up', () => {
+  const at = (change: Parameters<typeof game>[0]) => nextGoal(game((s) => {
+    s.progress.unlocked.rates = true;
+    change!(s);
+  }));
+  it('stays quiet until there is an income', () => {
+    expect(nextGoal(game())).toBeNull();
+  });
+  it('names the next weapon, with an honest time', () => {
+    expect(at((s) => { s.run.owned = s.run.owned.map((_, i) => (i < 2 ? 5 : 0)); s.run.loot = 0; })).toMatch(/^Next up: your first Brass Knuckles, in about \d+s if you save up\.$/);
+    expect(at((s) => { s.run.owned = s.run.owned.map((_, i) => (i < 2 ? 5 : 0)); s.run.loot = 1e6; })).toMatch(/You can afford it!/);
+  });
+  it('points out the first captain when it is close, and never again after that', () => {
+    expect(at((s) => (s.run.owned[0] = 20))).toBe('Next up: 25 Rocks for your first captain. You have 20.');
+    expect(at((s) => { s.run.owned[0] = 20; s.progress.hiredEver[0] = true; })).not.toMatch(/captain/);
+  });
+  it('ends with the whole world, and then with nothing', () => {
+    expect(at((s) => { s.run.owned.fill(1); s.run.conquered = 24; s.progress.recordTerritories = 25; s.run.conquered = 22; })).toBe('Next up: 3 more territories to own it all.');
+    expect(at((s) => { s.run.owned.fill(1); s.progress.recordTerritories = 25; s.run.conquered = 25; })).toBeNull();
   });
 });

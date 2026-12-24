@@ -1,8 +1,8 @@
 /** Turns game state into sentences with real numbers. No DOM, so it can be tested in Node. */
 import { RULES } from '../data/rules.ts';
 import {
-  armySiegeShare, bonkValue, conquestMult, globalMult, lootPerSec, might, mightGain, nextMilestone, runWithOffer,
-  siegeSeconds, weaponCost, weaponMight, type Offer, type OfferKind,
+  armySiegeShare, atCapital, bonkValue, canPrestige, conquestMult, globalMult, isGoodTimeToRetire, lootPerSec, medalsFor, might, mightGain, nextMilestone, runWithOffer,
+  siegeSeconds, weaponCost, weaponMight, weaponUnlocked, type Offer, type OfferKind,
 } from '../engine/formulas.ts';
 import { format, formatPercent, formatTime, type Rounding } from '../engine/num.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
@@ -138,7 +138,38 @@ export function siegeEstimate(state: GameState): string {
   if (needed <= 2) return `${start} Bonk the glowing spot and you can win this.`;
   if (needed <= 6) return `${start} You'd need to bonk hard: about ${Math.ceil(needed)} weak spot hits a second.`;
   const waiting = share > 0 ? ` The spoon crew alone gets you there in about ${formatTime(wait * 60)}.` : '';
-  return `${start} Too early for bonking to save you.${waiting}`;
+  const stronger = share > 0 ? ` You need ${number(state, 1 / share, 'up')}x your might.` : '';
+  return `${start}${stronger || ' Too early for bonking to save you.'}${waiting}`;
+}
+
+/** The one thing worth aiming for now, or nothing while the battlefield already says it. */
+export function nextGoal(state: GameState): string | null {
+  const { run, progress } = state;
+  const { weapons, numbers } = levelOf(state);
+  if (!progress.unlocked.rates || atCapital(state)) return null;
+  if (isGoodTimeToRetire(state)) return 'Next up: retiring! It is a good time. See Legends.';
+
+  // The first captain, once one is near.
+  const most = run.owned.reduce((best, count, i) => (count > run.owned[best] ? i : best), 0);
+  if (!progress.hiredEver.some(Boolean) && !run.captains.some(Boolean) && run.owned[most] >= RULES.goals.captainNear && run.owned[most] < numbers.captainAt) {
+    return `Next up: ${numbers.captainAt} ${weapons[most].plural} for your first captain. You have ${run.owned[most]}.`;
+  }
+
+  const fresh = weapons.findIndex((_, i) => run.owned[i] === 0 && weaponUnlocked(state, i));
+  if (fresh > 0) {
+    const price = weaponCost(state, fresh, 1);
+    const goal = `Next up: your first ${weapons[fresh].name}`;
+    if (price <= run.loot) return `${goal}. You can afford it!`;
+    const seconds = (price - run.loot) / lootPerSec(state);
+    if (seconds < RULES.goals.farSeconds) return `${goal}, in about ${formatTime(seconds)} if you save up.`;
+  }
+
+  const medals = medalsFor(state);
+  if (progress.prestiges === 0 && medals >= RULES.goals.medalsNear && !canPrestige(state)) {
+    return `Next up: ${RULES.prestige.minMedals} medals, so Guy can retire. You would get ${medals} now.`;
+  }
+  const left = numbers.territoryHealth.length - run.conquered;
+  return left > 0 ? `Next up: ${left} more ${left === 1 ? 'territory' : 'territories'} to own it all.` : null;
 }
 
 export function siegeLostLine(share: number): string {
