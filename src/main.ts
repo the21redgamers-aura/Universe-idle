@@ -423,6 +423,21 @@ game.onEvent((event) => {
     case 'saucerDown':
       sound.play('weak');
       break;
+    case 'rebellion':
+      sound.play('siege');
+      ui.say(`${conquestOrder(state)[event.position].name} has had enough of you! They made tiny signs.`, 'bad');
+      break;
+    case 'rebellionOver': {
+      const { name } = conquestOrder(state)[event.position];
+      if (event.how === 'crushed') {
+        sound.play('fanfare');
+        ui.say(`${name} gives up and gives you ${number(state, event.loot)} loot. Everyone is still friends.`);
+      } else ui.say(event.how === 'bribed' ? `Pizza party in ${name}! All is forgiven.` : `${name} got bored and went home.`);
+      break;
+    }
+    case 'crushFailed':
+      ui.say('They are still standing. Their signs are very well made.', 'bad');
+      break;
     case 'scoutCame':
       sound.play('goose');
       break;

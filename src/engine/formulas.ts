@@ -271,7 +271,8 @@ export function territoryMult(state: GameState): number {
   const { normalTerritoryBonus, capitalBonus } = levelOf(state).numbers;
   const capitals = capitalsTaken(state);
   // A world the invaders hold gives nothing until you take it back. They never land on a capital.
-  const held = state.run.lost >= 0 ? 1 : 0;
+  // The same goes for one that protests.
+  const held = (state.run.lost >= 0 ? 1 : 0) + (state.run.rebels >= 0 ? 1 : 0);
   return 1 + normalTerritoryBonus * (state.run.conquered - capitals - held) + capitalBonus * capitals;
 }
 
@@ -539,6 +540,19 @@ export function nukeReady(state: GameState): boolean {
 // ---------------------------------------------------------------- conquest
 
 /** Damage done to the current territory or wall by each bit of loot earned. */
+/** What it costs to send the protesters home with pizza, and what a won bonk fight pays. */
+export function bribeCost(state: GameState): number {
+  return (levelOf(state).rebellions?.bribeIncomeSeconds ?? 0) * lootPerSec(state);
+}
+export function crushGift(state: GameState): number {
+  return (levelOf(state).rebellions?.winIncomeSeconds ?? 0) * lootPerSec(state);
+}
+/** Not in the middle of a siege, and not with your hands in your pockets. */
+export function canCrush(state: GameState): boolean {
+  const { run } = state;
+  return run.rebels >= 0 && run.crushLeft <= 0 && !run.siege && !ruleOf(state).noBonking;
+}
+
 /** The road you took to the current place, or an empty one. */
 export function roadOf(state: GameState): Partial<RoadDef> {
   const { road } = state.run;

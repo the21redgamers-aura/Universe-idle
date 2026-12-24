@@ -114,6 +114,28 @@ export interface RoadDef {
   moves?: number;
 }
 
+/** A level where a conquered place can get fed up with you. Only while playing, one at a time, and it always ends. */
+export interface RebellionDef {
+  /** Capitals in one run before the first one ever. */
+  afterCapitals: number;
+  /** Unrest: what adds to it, what calms it down, and when somebody has had enough. */
+  perCapture: number;
+  perNuke: number;
+  calmPerMinute: number;
+  full: number;
+  /** The bar shows up from here. */
+  showFrom: number;
+  /** Crush: this many bonks in this many seconds. */
+  crushSeconds: number;
+  crushBonks: number;
+  winIncomeSeconds: number;
+  bribeIncomeSeconds: number;
+  /** It ends by itself after this long. */
+  lastsSeconds: number;
+  /** On the tiny signs. */
+  signs: string[];
+}
+
 export type Stance = 'attack' | 'defend' | 'loot';
 
 export interface StanceDef {
@@ -431,6 +453,7 @@ export interface LevelDef {
   endlessLines?: string[];
   /** Special runs with a rule and a goal. */
   challenges?: ChallengeDef[];
+  rebellions?: RebellionDef;
   /** From position `from` on, every normal place can be reached by two of these roads. */
   roads?: { from: number; choices: RoadDef[] };
   /** What the tab for this level's own rule is called. */

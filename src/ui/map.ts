@@ -54,6 +54,7 @@ export function createMap(ui: Ui): Part {
       const { numbers } = levelOf(state);
       const gives = `Worth +${formatPercent(territory.capital ? numbers.capitalBonus : numbers.normalTerritoryBonus)} loot for the rest of this run.`;
       const title = `${territory.name}${territory.capital ? ' (capital)' : ''}`;
+      if (territory.position === state.run.rebels) return { title, lines: ['There is a protest, so its loot bonus is paused until it is over.', gives] };
       if (territory.position === state.run.lost) return { title, lines: [`${levelOf(state).invaders!.name} are sitting on it, so its loot bonus is paused. Your army is taking it back.`, gives] };
       if (territory.position < state.run.conquered) return { title, lines: [`<i>${territory.captureLine}</i>`, gives] };
       if (territory.position === state.run.conquered) return { title, lines: ['You are fighting for this one right now.', targetLine(ui), gives] };
@@ -86,7 +87,7 @@ export function createMap(ui: Ui): Part {
       setText(status, target ? targetLine(ui) : `${total} of ${total} taken.`);
       bar.set(target ? (target.capital ? (state.run.siege?.damage ?? 0) / state.run.wall : state.run.territoryDamage / target.health) : 1);
 
-      const key = `${state.run.start}/${state.run.conquered}/${state.run.lost}`;
+      const key = `${state.run.start}/${state.run.conquered}/${state.run.lost}/${state.run.rebels}`;
       if (key === drawnFor) return;
       drawnFor = key;
       const order = conquestOrder(state);
@@ -96,10 +97,10 @@ export function createMap(ui: Ui): Part {
         const now = territory === target;
         setClass(node, 'taken', taken);
         setClass(node, 'target', now);
-        setClass(node, 'lost', territory.position === state.run.lost);
+        setClass(node, 'lost', territory.position === state.run.lost || territory.position === state.run.rebels);
         setClass(node, 'capital', territory.capital);
         node.setAttribute('tabindex', now || (!target && territory === order[0]) ? '0' : '-1');
-        node.setAttribute('aria-label', `${territory.name}, ${territory.position === state.run.lost ? 'lost for now' : taken ? 'yours' : now ? 'under attack' : 'not yours yet'}`);
+        node.setAttribute('aria-label', `${territory.name}, ${territory.position === state.run.rebels ? 'protesting' : territory.position === state.run.lost ? 'lost for now' : taken ? 'yours' : now ? 'under attack' : 'not yours yet'}`);
       }
       // The target is drawn last, so its wiggle is never under a neighbor.
       if (target) lands.get(target.id)!.parentElement!.append(lands.get(target.id)!);

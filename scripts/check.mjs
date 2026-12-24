@@ -584,6 +584,22 @@ const CHECKS = {
     is(state.stats.landingsBlocked === 1 && state.run.lost === -1 && state.run.stance === 'attack', 'they did not go home');
     is((await page.locator('.messages').innerText()).includes('dents'), 'nobody says so');
   }],
+  'protest: win the bonk fight': [WIDE, { weapons: [150, 140, 130, 120, 110], conquered: 13, prestiges: 3, medals: 40, unrest: 100 }, async (page) => {
+    await page.locator('.protest').waitFor();
+    const before = await hideThen(page);
+    is(before.run.rebels >= 0, 'nobody protests');
+    await page.getByRole('button', { name: 'Bonk it out' }).click();
+    await page.keyboard.down('Space');
+    await page.waitForFunction(() => document.querySelector('.protest').hidden, null, { timeout: 17000 });
+    await page.keyboard.up('Space');
+    const after = await hideThen(page);
+    is(after.run.rebels === -1 && after.run.unrest < 10 && after.run.loot > before.run.loot, 'the fight was not won');
+  }],
+  'protest: pizza ends it': [WIDE, { weapons: [150, 140, 130, 120, 110], conquered: 13, prestiges: 3, medals: 40, loot: 1e14, unrest: 100 }, async (page) => {
+    await page.getByRole('button', { name: 'Bribe them' }).click();
+    await wait(200);
+    is((await hideThen(page)).run.rebels === -1, 'they are still there');
+  }],
   'roads: pick one, and the other one closes': [WIDE, { weapons: [150, 140, 130, 120, 110], conquered: 13, prestiges: 3, medals: 40 }, async (page) => {
     const signs = page.locator('.roads .mode');
     is((await signs.count()) === 2 && (await signs.first().isVisible()), 'no two roads');

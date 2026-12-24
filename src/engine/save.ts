@@ -223,6 +223,14 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   progress.carried = [...new Set(progress.carried)].filter((place) => progress.relics.includes(place)).slice(0, pockets({ ...state, levelId }));
   if (run.loot < 0 || run.earned < 0) throw new Error(`${path}.run.loot is negative`);
   const stances = ['attack', 'defend', 'loot'];
+  const { rebellions } = LEVELS[levelId];
+  if (!rebellions || !Number.isInteger(run.rebels) || run.rebels >= run.conquered || numbers.capitals.includes(run.rebels)) run.rebels = -1;
+  if (run.rebels < 0) run.rebelsLeft = run.crushLeft = run.crushHits = 0;
+  if (rebellions) {
+    run.unrest = Math.min(rebellions.full, Math.max(0, run.unrest));
+    run.rebelsLeft = Math.min(rebellions.lastsSeconds, run.rebelsLeft);
+    run.crushLeft = Math.min(rebellions.crushSeconds, run.crushLeft);
+  }
   const known = LEVELS[levelId].roads?.choices.map(({ id }) => id) ?? [];
   run.roads = Array.isArray(run.roads) ? run.roads.filter((id) => known.includes(id)).slice(0, 2) : [];
   if (!run.roads.includes(run.road)) run.road = '';

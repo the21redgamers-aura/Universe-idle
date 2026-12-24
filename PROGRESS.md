@@ -132,7 +132,7 @@ In this order. Tick off here when it was used in a real browser.
 - [x] Blorbs without stakes: scouts and saucers you bonk
 - [x] Challenges from the plan
 - [x] Late Earth territories feel alike: a choice of two roads (`src/data/roads.ts`)
-- [ ] Rebellions from the plan
+- [x] Rebellions from the plan (protests with tiny signs)
 - [ ] An endless mode after the ending ("don't be afraid to use like 20e54 loot")
 - [ ] Known weak spots: Ceres is a big jump, the space map is a bit empty
 - [ ] Only after all that: a setting for another graphics style (3D)
@@ -155,7 +155,10 @@ In this order. Tick off here when it was used in a real browser.
   something: over 24 seeds a player who picks blindly takes 1.48 h, the same as one who never picks. On the way it turned
   out that Earth was already a little under the 1.5 h the test asks for (1.48 h on average, the 5 test seeds were lucky).
   The plan allows 1.1 h once all of section 18 is in, but the test stayed: family training costs about 2.5x as many medals
-  as before, and Earth's strongest Moves rest longer. Now 1.55 h.
+  as before, and Earth's strongest Moves are weaker. Now 1.54 h over 20 seeds, protests included.
+- **Protests.** The plan's numbers, with two words changed: the button says "Bonk it out", because "Crush it" next to the
+  name of a real country is not this game's kind of joke, and the signs only ask for snacks, naps and chairs. A protest never
+  comes in a challenge, and it ends at once when you leave. In practice there is at most one per run.
 - Challenges only finish while somebody is playing, so nobody misses the prize. They start without start perks.
 - Turning the page leaves the trophies behind, like everything except the three keepsakes of the ending.
 - Check of the formulas: with no start bonus and captains quiet, first-run weapon times match the plan's sample

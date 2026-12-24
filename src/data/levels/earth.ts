@@ -15,6 +15,11 @@ export const EARTH: LevelDef = {
   medalWord: ['medal', 'medals'],
   next: 'solar',
   challenges: CHALLENGES,
+  rebellions: {
+    afterCapitals: 5, perCapture: 8, perNuke: 25, calmPerMinute: 5, full: 100, showFrom: 40,
+    crushSeconds: 15, crushBonks: 65, winIncomeSeconds: 300, bribeIncomeSeconds: 120, lastsSeconds: 300,
+    signs: ['MORE SNACKS', 'NAPS NOW', 'NO BONKS', 'LESS NOISE', 'WE WANT PIE', 'TOO MANY ELEPHANTS', 'QUIET, PLEASE', 'MORE CHAIRS'],
+  },
   roads: { from: 12, choices: ROADS },
   extraTab: 'Challenges',
   numbers: {

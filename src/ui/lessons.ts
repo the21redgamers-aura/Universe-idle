@@ -316,6 +316,13 @@ export const LESSONS: Lesson[] = [
     more: (s) => `A lost world stops giving its loot bonus until you take it back. That takes ${formatPercent(levelOf(s).invaders!.retakeShare)} of the damage it took the first time, and your army does it by itself.`,
   },
   {
+    id: 'rebellions', title: 'Protests',
+    exists: (s) => levelOf(s).rebellions !== undefined,
+    ready: (s) => s.run.rebels >= 0, used: (s) => s.run.rebels < 0 || s.run.crushLeft > 0, point: ['.protest'], urgent: true,
+    note: () => 'One of your places is protesting! Win a quick bonk fight, buy them pizza, or just wait. It always ends.',
+    more: (s) => { const r = levelOf(s).rebellions!; return `Taking places fast adds unrest: ${r.perCapture} for each place, ${r.perNuke} for the Big Red Button, minus ${r.calmPerMinute} a minute. At ${r.full} somebody protests, and the bonus of that place is paused. Win the bonk fight for ${formatTime(r.winIncomeSeconds)} of loot, pay ${formatTime(r.bribeIncomeSeconds)} of loot for pizza, or wait ${formatTime(r.lastsSeconds)}.`; },
+  },
+  {
     id: 'challenges', title: 'Challenges',
     exists: (s) => levelOf(s).challenges !== undefined,
     ready: (s) => has(s, 'challenges'), used: (_, c) => c.tab === 'extra', point: ['.tab-extra'], stays: true,

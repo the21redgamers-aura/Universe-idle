@@ -1,6 +1,6 @@
 /** Fake players from section 21. They play the real engine, so this is how we know the game is not boring. */
 import {
-  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, hitSaucer, nuke, prestige, setStance, scorePostcard, startChallenge, startSiege, study, takeRoad, throwHand, train, useMove,
+  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, crush, hitChance, hitSaucer, nuke, prestige, setStance, scorePostcard, startChallenge, startSiege, study, takeRoad, throwHand, train, useMove,
 } from '../src/engine/actions.ts';
 import { RULES } from '../src/data/rules.ts';
 import { LEVELS } from '../src/data/levels/index.ts';
@@ -221,7 +221,7 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
       }
     }
 
-    const bonksPerSecond = run.siege ? Math.max(player.siegeBonks, idleBonks) : idleBonks;
+    const bonksPerSecond = run.siege || run.crushLeft > 0 ? Math.max(player.siegeBonks, idleBonks) : idleBonks;
     bonkDebt += bonksPerSecond * STEP;
     while (bonkDebt >= 1) {
       bonk(state, false, emit);
@@ -242,6 +242,9 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
       willShoot ??= luck.next() < player.hitsChances;
       if (willShoot && now % 0.3 < STEP) hitSaucer(state, 0, emit);
     } else willShoot = null;
+
+    // A protest: the ones who fight sieges by hand win this fight too, the others wait until it is over.
+    if (run.rebels >= 0 && run.crushLeft <= 0 && player.siegeBonks > 0) crush(state);
 
     // Looks at each button about every ten seconds.
     if (player.usesMoves > 0 && now % 10 < STEP) {

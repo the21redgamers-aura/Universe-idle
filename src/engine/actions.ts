@@ -4,7 +4,7 @@ import { doFeat } from './achievements.ts';
 import { RULES } from '../data/rules.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import {
-  atCapital, bonkValue, buyCount, canPrestige, challengeOf, chanceHelps, conquestOrder, conquestMult, crateMult, currentTarget, feverMult, fullWall, ideasLeft, landingGift, landingTarget, levelIsDone, medalMult, ruleOf, scoutGift, trophyTotals,
+  atCapital, bonkValue, bribeCost, canCrush, crushGift, buyCount, canPrestige, challengeOf, chanceHelps, conquestOrder, conquestMult, crateMult, currentTarget, feverMult, fullWall, ideasLeft, landingGift, landingTarget, levelIsDone, medalMult, ruleOf, scoutGift, trophyTotals,
   lootPerSec, medalsFor, medalsToSpend, might, moveReady, nextTopic, nukeReady, offers, perkTotals, pockets, retakeHealth, siegeSeconds, special, stanceOf, trainingCost, unitGains, weaponCost, weaponCostMult,
   weakSpotDamage, weaponUnlocked, type BuyMode, type Offer,
 } from './formulas.ts';
@@ -98,6 +98,7 @@ export function capture(state: GameState, how: 'army' | 'siege' | 'nuke', emit: 
   stats.territoriesEver += 1;
   if (capital) progress.firstCapitalDone = true;
   arriveAtTarget(state);
+  addUnrest(state, 'perCapture');
   if (progress.unlocked.hands) progress.lessons[HANDS.indexOf(guardAt(state, position).favorite)] += 1;
   if (run.conquered === levelOf(state).numbers.territoryHealth.length && (progress.fastest === 0 || run.time < progress.fastest)) progress.fastest = run.time;
   emit({ type: 'captured', position, capital, how });
@@ -114,6 +115,10 @@ export function bonk(state: GameState, weakSpot = false, emit: EventSink = ignor
   state.stats.bonks += 1;
   state.stats.runBonks += 1;
   if (siege) siege.bonks += 1;
+  if (state.run.crushLeft > 0) {
+    state.run.crushHits += 1;
+    if (state.run.crushHits >= levelOf(state).rebellions!.crushBonks) endRebellion(state, 'crushed', emit);
+  }
   dealDamage(state, siege && weakSpot ? weakSpotDamage(state, feverMult(state)) : loot * conquestMult(state), emit);
   return loot;
 }
@@ -134,7 +139,7 @@ export function hitChance(state: GameState, emit: EventSink = ignoreEvents): boo
 }
 
 export function startSiege(state: GameState, emit: EventSink = ignoreEvents, auto = false): boolean {
-  if (!atCapital(state) || state.run.siege) return false;
+  if (!atCapital(state) || state.run.siege || state.run.crushLeft > 0) return false;
   const total = siegeSeconds(state);
   state.run.siege = { damage: 0, left: total, total, bonks: 0 };
   emit({ type: 'siegeStarted', auto });
@@ -145,8 +150,58 @@ export function startSiege(state: GameState, emit: EventSink = ignoreEvents, aut
 export function nuke(state: GameState, emit: EventSink = ignoreEvents): boolean {
   if (!nukeReady(state)) return false;
   state.run.nukeCooldown = special(state, 'bigRedButton')!.cooldownSeconds;
+  addUnrest(state, 'perNuke');
   capture(state, 'nuke', emit);
   doFeat(state, 'redHanded', emit);
+  return true;
+}
+
+// ---------------------------------------------------------------- rebellions
+
+/** Unrest only counts once rebellions exist, and never in a challenge: one odd rule at a time. */
+function addUnrest(state: GameState, what: 'perCapture' | 'perNuke'): void {
+  const { rebellions } = levelOf(state);
+  const { run } = state;
+  if (!rebellions || !state.progress.unlocked.rebellions || run.challenge || run.rebels >= 0) return;
+  run.unrest = Math.min(rebellions.full, run.unrest + rebellions[what]);
+}
+
+/** One place has had enough. Never a capital, and its bonus pauses until it is over. */
+export function startRebellion(state: GameState, rng: Rng, emit: EventSink = ignoreEvents): boolean {
+  const { rebellions } = levelOf(state);
+  const { run } = state;
+  const places = conquestOrder(state).slice(0, run.conquered).filter((place) => !place.capital);
+  if (!rebellions || run.rebels >= 0 || places.length === 0) return false;
+  run.rebels = places[Math.floor(rng.next() * places.length)].position;
+  run.rebelsLeft = rebellions.lastsSeconds;
+  emit({ type: 'rebellion', position: run.rebels });
+  return true;
+}
+
+export function endRebellion(state: GameState, how: 'crushed' | 'bribed' | 'ignored', emit: EventSink = ignoreEvents): void {
+  const { run } = state;
+  if (run.rebels < 0) return;
+  const position = run.rebels;
+  const loot = how === 'crushed' ? crushGift(state) : 0;
+  run.unrest = run.rebelsLeft = run.crushLeft = run.crushHits = 0;
+  run.rebels = -1;
+  gainLoot(state, loot);
+  emit({ type: 'rebellionOver', position, how, loot });
+}
+
+/** A bonk fight. Losing costs nothing: they are still there, and so are the other choices. */
+export function crush(state: GameState): boolean {
+  if (!canCrush(state)) return false;
+  state.run.crushLeft = levelOf(state).rebellions!.crushSeconds;
+  state.run.crushHits = 0;
+  return true;
+}
+
+export function bribe(state: GameState, emit: EventSink = ignoreEvents): boolean {
+  const cost = bribeCost(state);
+  if (state.run.rebels < 0 || state.run.crushLeft > 0 || state.run.loot < cost) return false;
+  state.run.loot -= cost;
+  endRebellion(state, 'bribed', emit);
   return true;
 }
 

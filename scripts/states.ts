@@ -26,6 +26,7 @@ export interface Moment {
   /** Seconds until the visitors land, or the place they already took. */
   landingLeft?: number;
   scout?: boolean;
+  unrest?: number;
   trophies?: string[];
   challenge?: string;
   challengeAt?: number;
@@ -76,6 +77,8 @@ export function moment(m: Moment): GameState {
     state.run.conquered = m.challengeAt ?? 0;
     state.run.loot = 5000;
   }
+  if (m.unrest) state.progress.unlocked.rebellions = true;
+  if (m.unrest) state.run.unrest = m.unrest;
   if (m.scout) sendScout(state);
   if (m.landingLeft) {
     warnOfLanding(state);

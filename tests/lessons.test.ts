@@ -23,6 +23,7 @@ function everything(level = 'earth'): GameState {
     state.run.saucers = [3];
     state.run.lost = 0;
   }
+  if (levelOf(state).rebellions) state.run.rebels = 0;
   state.run.roads = levelOf(state).roads?.choices.slice(0, 2).map((r) => r.id) ?? [];
   state.progress.notesDone = {};
   for (const id of UNLOCKS) state.progress.unlocked[id] = true;

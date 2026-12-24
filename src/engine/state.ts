@@ -9,7 +9,7 @@ export const SAVE_VERSION = 1;
 /** Systems that stay completely hidden until they unlock (section 14). */
 export const UNLOCKS = [
   'loot', 'shop', 'rates', 'upgrades', 'map', 'captains', 'siege', 'drops', 'legends', 'perks', 'world',
-  'stance', 'friends', 'research', 'relics', 'hands', 'challenges',
+  'stance', 'friends', 'research', 'relics', 'hands', 'challenges', 'rebellions',
 ] as const;
 export type UnlockId = (typeof UNLOCKS)[number];
 
@@ -89,6 +89,12 @@ export interface RunState {
   retakeDamage: number;
   /** Topics the Lab has finished in this run. */
   research: string[];
+  /** Unrest, the place that protests (-1: nobody), how long they stay, and the fight to send them home. */
+  unrest: number;
+  rebels: number;
+  rebelsLeft: number;
+  crushLeft: number;
+  crushHits: number;
   /** The two roads to the current place (empty: no choice here), and the one taken or ''. */
   roads: string[];
   road: string;
@@ -278,6 +284,11 @@ export function newRun(level: LevelDef, start: string): RunState {
     lost: -1,
     retakeDamage: 0,
     research: [],
+    unrest: 0,
+    rebels: -1,
+    rebelsLeft: 0,
+    crushLeft: 0,
+    crushHits: 0,
     roads: [],
     road: '',
     challenge: '',

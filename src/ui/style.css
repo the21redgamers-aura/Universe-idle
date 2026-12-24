@@ -218,6 +218,9 @@ b { font-weight: 400; color: var(--blue); }
 .goal { justify-self: start; padding: 3px 10px; background: var(--note); border: 2px solid var(--gray); border-radius: var(--wonky); color: var(--note-ink); font-size: 18px; cursor: pointer; pointer-events: auto; }
 .friend.busy { opacity: 0.55; cursor: help; }
 .auto-retire { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.protest { position: absolute; left: 0; right: 0; bottom: -4px; margin: auto; width: fit-content; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; padding: 2px 8px; background: var(--note); color: var(--note-ink); border: 2px solid var(--gray); border-radius: var(--wonky); line-height: 1.15; }
+.protest .mode { min-height: 28px; padding: 0 10px; }
+.unrest { padding: 2px 10px; border: 2px solid var(--red); border-radius: var(--wonky); color: var(--red); background: linear-gradient(90deg, #d0202a33 var(--share, 0%), var(--sheet) var(--share, 0%)); cursor: help; pointer-events: auto; font-variant-numeric: tabular-nums; }
 .landing.ready { border-color: var(--green); color: var(--green); }
 :is(.telescope-button, .pencil-button) { display: flex; align-items: center; gap: 8px; padding: 4px 16px 4px 8px; font-size: 22px; pointer-events: auto; }
 :is(.telescope-button, .pencil-button) svg { width: 44px; height: 46px; }

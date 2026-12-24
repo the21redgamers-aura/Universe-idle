@@ -1,8 +1,8 @@
 import { RULES } from '../data/rules.ts';
-import { autoBuy, claimDrop, dealDamage, dropWait, findPostcards, findRelics, gainLoot, land, meetFriends, scoutLeaves, sendScout, spawnDrop, startSiege, warnOfLanding, winChallenge } from './actions.ts';
+import { autoBuy, claimDrop, dealDamage, dropWait, endRebellion, findPostcards, findRelics, gainLoot, land, meetFriends, scoutLeaves, sendScout, spawnDrop, startRebellion, startSiege, warnOfLanding, winChallenge } from './actions.ts';
 import { checkAchievements, doFeat } from './achievements.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
-import { armySiegeShare, atCapital, bonkValue, canPrestige, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, ownBonks, roadOf, ruleOf, special } from './formulas.ts';
+import { armySiegeShare, atCapital, bonkValue, canPrestige, capitalsTaken, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, ownBonks, roadOf, ruleOf, special } from './formulas.ts';
 import { pow } from './num.ts';
 import { between, type Rng } from './rng.ts';
 import { levelOf, type GameState, type UnlockId } from './state.ts';
@@ -47,6 +47,10 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
     tickDrops(state, dt, rng, emit);
     tickChance(state, dt);
     tickInvaders(state, dt, rng, emit);
+    tickRebels(state, dt, rng, emit);
+  } else {
+    // Nothing bad happens while you are away: they get bored and go home.
+    endRebellion(state, 'ignored');
   }
   checkUnlocks(state, emit);
   // Not while away: the report should be about one run.
@@ -136,6 +140,28 @@ function tickChance(state: GameState, dt: number): void {
   if (run.chanceIn === 0 && chanceHelps(state)) run.chanceLeft = RULES.chance.staySeconds;
 }
 
+/** Protests start and end only while someone is playing. */
+function tickRebels(state: GameState, dt: number, rng: Rng, emit: EventSink): void {
+  const { rebellions } = levelOf(state);
+  const { run } = state;
+  if (!rebellions || !state.progress.unlocked.rebellions) return;
+  if (run.rebels < 0) {
+    if (run.unrest >= rebellions.full) startRebellion(state, rng, emit);
+    else run.unrest = Math.max(0, run.unrest - (rebellions.calmPerMinute * dt) / 60);
+    return;
+  }
+  if (run.crushLeft > 0) {
+    run.crushLeft = Math.max(0, run.crushLeft - dt);
+    if (run.crushLeft === 0) {
+      run.crushHits = 0;
+      emit({ type: 'crushFailed' });
+    }
+    return;
+  }
+  run.rebelsLeft -= dt;
+  if (run.rebelsLeft <= 1e-9) endRebellion(state, 'ignored', emit);
+}
+
 /** Landings only happen while someone is playing, and never more than one world at a time. */
 function tickInvaders(state: GameState, dt: number, rng: Rng, emit: EventSink): void {
   const { invaders, numbers } = levelOf(state);
@@ -185,6 +211,7 @@ function checkUnlocks(state: GameState, emit: EventSink): void {
   });
   unlock('siege', () => run.conquered >= numbers.capitals[0]);
   unlock('drops', () => run.drop !== null);
+  unlock('rebellions', () => levelOf(state).rebellions !== undefined && !run.challenge && capitalsTaken(state) >= levelOf(state).rebellions!.afterCapitals);
   unlock('challenges', () => levelOf(state).challenges !== undefined && progress.prestiges >= RULES.challenges.afterPrestiges);
   unlock('legends', () => canPrestige(state));
   unlock('perks', () => progress.prestiges > 0);

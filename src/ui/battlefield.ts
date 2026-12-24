@@ -29,6 +29,7 @@ const WORD_GAP_MS = 420;
 const MAX_EFFECTS = 40;
 /** Stands in for the id of a world while someone else sits on it. */
 const INVADERS = 'invaders';
+const REBELS = 'rebels';
 /** Pixels at the top that the name and health of the target need. */
 const TEXT_ROOM = 70;
 /** Paper from Earth: War Elephants stampede there. */
@@ -656,7 +657,7 @@ export class Battlefield {
   }
 
   private makeSquad(territory: Territory): Squad {
-    const art = territory.id === INVADERS ? visitorArt() : this.enemyArt(territory);
+    const art = territory.id === INVADERS ? visitorArt() : this.enemyArt(territory.id === REBELS ? conquestOrder(this.state)[territory.position] : territory);
     const wide = (art.box[2] - art.box[0]) / 100;
     const count = territory.capital ? 0 : wide > 1.1 ? 3 : 5;
     const members = Array.from({ length: count }, (_, i) => ({
@@ -667,7 +668,8 @@ export class Battlefield {
 
   /** Uninvited guests come first, unless a siege is on. */
   private lostWorld(): Territory | null {
-    const { lost, siege } = this.state.run;
+    const { lost, siege, rebels, crushLeft } = this.state.run;
+    if (crushLeft > 0 && rebels >= 0) return { ...conquestOrder(this.state)[rebels], id: REBELS, capital: false };
     if (lost < 0 || siege) return null;
     return { ...conquestOrder(this.state)[lost], id: INVADERS, capital: false, health: retakeHealth(this.state) };
   }
@@ -700,14 +702,20 @@ export class Battlefield {
     });
   }
 
-  private drawSquad(squad: Squad, frame: number): void {
+  /** How much of them is done, from 0 to 1. */
+  private beaten(territory: Territory): number {
     const { run } = this.state;
+    if (territory.id === REBELS) return run.crushHits / levelOf(this.state).rebellions!.crushBonks;
+    return (territory.id === INVADERS ? run.retakeDamage : run.territoryDamage) / territory.health;
+  }
+
+  private drawSquad(squad: Squad, frame: number): void {
     const unit = this.enemyUnit();
     const groundY = this.height * GROUND;
     const gone = squad.leftAt > 0 ? (this.now - squad.leftAt) / 1000 : -1;
     const walkIn = this.motion.still ? 0 : 1 - easeOut((this.now - squad.born) / 900);
     const dizzy = gone >= 0 ? squad.members.length
-      : Math.floor(((squad.territory.id === INVADERS ? run.retakeDamage : run.territoryDamage) / squad.territory.health) * (squad.members.length + 0.5));
+      : Math.floor(this.beaten(squad.territory) * (squad.members.length + 0.5));
     const recoil = this.punch * Math.max(0, 1 - (this.now - this.lastBonk) / 140);
     squad.members.forEach((member, i) => {
       const order = squad.members.length - 1 - i;
@@ -727,9 +735,37 @@ export class Battlefield {
       if (x > this.width + unit) return;
       const scale = (unit / 100) * (1 - member.row * 0.06);
       this.sprites.draw(this.ctx, squad.art, x, y, scale, (frame + i) % WOBBLE_FRAMES, { fade: member.row, flip: !running, turn });
+      if (squad.territory.id === REBELS && gone < 0) this.drawSign(x, y - unit * 1.05, unit, squad.territory.position + i, member.phase);
       if (gone >= 0) this.sprites.draw(this.ctx, flagArt(), x + unit * 0.22, y - unit * 0.55, scale * 0.85, frame, { turn: this.motion.still ? 0 : Math.sin(this.now / 90 + i) * 0.22 });
       if (order < dizzy || gone >= 0) this.drawDizzy(x, y - unit * 1.12, unit, member.phase);
     });
+  }
+
+  /** A tiny protest sign on a stick. */
+  private drawSign(x: number, y: number, unit: number, which: number, phase: number): void {
+    const { ctx } = this;
+    const { signs } = levelOf(this.state).rebellions!;
+    const text = signs[which % signs.length];
+    const size = Math.max(10, unit * 0.15);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((this.motion.still ? 0 : Math.sin(this.now / 240 + phase * TAU)) * 0.09);
+    ctx.font = `${Math.round(size)}px 'Patrick Hand', cursive`;
+    const width = ctx.measureText(text).width + size;
+    ctx.fillStyle = '#ffe94d';
+    ctx.strokeStyle = '#4a4a4f';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, unit * 0.45);
+    ctx.stroke();
+    ctx.fillRect(-width / 2, -size * 1.6, width, size * 1.7);
+    ctx.strokeRect(-width / 2, -size * 1.6, width, size * 1.7);
+    ctx.fillStyle = '#333';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, 0, -size * 0.72);
+    ctx.restore();
   }
 
   private drawDizzy(x: number, y: number, unit: number, phase: number): void {

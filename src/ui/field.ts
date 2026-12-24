@@ -1,12 +1,12 @@
 /** Everything that lies on top of the battlefield canvas: the target, the siege, notes and messages. */
 import { RULES } from '../data/rules.ts';
-import { nuke, setStance, startSiege, takeRoad } from '../engine/actions.ts';
+import { nuke, setStance, startSiege, takeRoad, bribe, crush } from '../engine/actions.ts';
 import { HANDS, type Stance } from '../data/types.ts';
 import { handsAreOn, throwMult } from '../engine/guards.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { newLevelWaiting } from '../engine/travel.ts';
 import {
-  armySiegeShare, atCapital, challengeOf, conquestMult, conquestOrder, currentTarget, enemyHand, handOf, landingGift, levelIsDone, lootPerSec, nukeReady, perkTotals, secondsToCapture, special, stanceOf,
+  armySiegeShare, atCapital, bribeCost, canCrush, challengeOf, crushGift, ruleOf, conquestMult, conquestOrder, currentTarget, enemyHand, handOf, landingGift, levelIsDone, lootPerSec, nukeReady, perkTotals, secondsToCapture, special, stanceOf,
 } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import { icon, type IconName } from './art/icons.ts';
@@ -75,13 +75,42 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   // Everything here is yours, so what is up there?
   const telescope = button('telescope-button big ready', () => ui.lookUp());
   telescope.innerHTML = `${toSvg(icon('telescope'))}<span>Telescope: free</span>`;
+  // Somebody protests: three buttons, and no hurry.
+  const protest = el('div', 'protest');
+  const protestText = el('span', 'protest-text');
+  const crushButton = button('mode', () => {
+    if (crush(ui.game.state)) ui.sound.play('siege');
+    ui.refresh();
+  }, 'Bonk it out');
+  const bribeButton = button('mode', () => {
+    if (bribe(ui.game.state, ui.game.emit)) ui.refresh();
+  }, 'Bribe them');
+  withCard(crushButton, () => {
+    const { state } = ui.game;
+    const rules = levelOf(state).rebellions;
+    return rules ? { title: 'Bonk it out', lines: [`Bonk <b>${rules.crushBonks} times</b> in ${rules.crushSeconds} seconds. Win, and you get <b>${number(state, crushGift(state))}</b> loot.`, 'Losing costs nothing, and you can try again. Or just ignore it: they go home by themselves.', ...(state.run.siege ? ['First finish the siege.'] : []), ...(ruleOf(state).noBonking ? ['Not with your hands in your pockets.'] : [])] } : null;
+  }, false);
+  withCard(bribeButton, () => {
+    const { state } = ui.game;
+    return { title: 'Bribe them', lines: ['Its bonus is paused until they stop.', `A pizza party for everyone. It costs <b>${number(state, bribeCost(state), 'up')}</b> loot, and they go home happy.`] };
+  }, false);
+  protest.append(protestText, crushButton, bribeButton);
+  // How fed up everybody is, once it is worth knowing.
+  const unrest = el('div', 'unrest');
+  unrest.tabIndex = 0;
+  withCard(unrest, () => {
+    const { state } = ui.game;
+    const rules = levelOf(state).rebellions;
+    return rules ? { title: `Unrest: ${Math.floor(state.run.unrest)} of ${rules.full}`, lines: [`Every place you take adds ${rules.perCapture}, and the Big Red Button adds ${rules.perNuke}. It goes down by ${rules.calmPerMinute} a minute.`, `At ${rules.full}, one of your places starts to protest.`] } : null;
+  });
+
   const landing = el('div', 'landing');
   // After the last page, the pencil waits in the same corner.
   const pencil = button('pencil-button big ready', () => ui.decide());
   pencil.innerHTML = `${toSvg(icon('penPage'))}<span>Your pencil</span>`;
   // What a challenge run is about.
   const goal = button('goal', () => ui.openTab('extra'));
-  const corner = el('div', 'corner', goal, telescope, pencil, landing, siegeButton, estimate, coach.note, messages);
+  const corner = el('div', 'corner', goal, unrest, telescope, pencil, landing, siegeButton, estimate, coach.note, messages);
   const buffs = el('div', 'buffs');
 
   // ---- the one button on the first page
@@ -184,7 +213,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   roadBox.setAttribute('aria-label', 'Which road to take');
 
   const strip = el('div', 'strip', el('div', 'strip-start', stanceBox, roadBox, handBox, moves.root), bonkButton, el('div', 'strip-end', buffs, tools));
-  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, moves.needle), strip);
+  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, protest, moves.needle), strip);
   root.setAttribute('aria-label', 'Battlefield');
 
   const waiting: { text: string; kind: string }[] = [];
@@ -272,6 +301,23 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       fullButton.title = big ? 'Back to the whole page (Escape)' : 'Watch the fight on the full screen';
       const red = special(state, 'bigRedButton');
       setHidden(redButton, !red || atCapital(state));
+
+      const { rebellions } = levelOf(state);
+      setHidden(protest, run.rebels < 0);
+      if (rebellions && run.rebels >= 0) {
+        const { name: where } = conquestOrder(state)[run.rebels];
+        const fighting = run.crushLeft > 0;
+        setText(protestText, fighting ? `Bonk! ${run.crushHits} of ${rebellions.crushBonks}, ${formatTime(run.crushLeft)} left` : `${where} is protesting! ${formatTime(run.rebelsLeft)}`);
+        setHidden(crushButton, fighting);
+        setHidden(bribeButton, fighting);
+        setOff(crushButton, !canCrush(state));
+        setOff(bribeButton, run.loot < bribeCost(state));
+      }
+      setHidden(unrest, !rebellions || !unlocked.rebellions || run.rebels >= 0 || run.unrest < rebellions.showFrom);
+      if (rebellions) {
+        setText(unrest, `Unrest ${Math.floor(run.unrest)}`);
+        unrest.style.setProperty('--share', formatPercent(run.unrest / rebellions.full));
+      }
 
       const signs = levelOf(state).roads;
       setHidden(roadBox, !signs || run.conquered < signs.from || levelIsDone(state));

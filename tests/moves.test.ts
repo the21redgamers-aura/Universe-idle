@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { EARTH } from '../src/data/levels/earth.ts';
 import { LEVELS } from '../src/data/levels/index.ts';
 import { RULES } from '../src/data/rules.ts';
 import { useMove } from '../src/engine/actions.ts';
@@ -45,13 +44,13 @@ describe('Moves', () => {
   });
   it('find loot, start buffs and call a supply drop', () => {
     const state = strong();
-    const loot = EARTH.moves.find((m) => m.id === 'treasureDive')!.effect.lootSeconds! * lootPerSec(state);
+    const loot = moves[index('treasureDive')].effect.lootSeconds! * lootPerSec(state);
     useMove(state, index('treasureDive'), 1, rng);
     expect(state.run.loot).toBeCloseTo(loot);
     useMove(state, index('peanutRush'), 1.5, rng);
-    expect(state.run.frenzy).toBe(7.5);
+    expect(state.run.frenzy).toBe(moves[index('peanutRush')].effect.frenzySeconds! * 1.5);
     useMove(state, index('freeSandwiches'), 1, rng);
-    expect(state.run.fever).toBe(6);
+    expect(state.run.fever).toBe(moves[index('freeSandwiches')].effect.feverSeconds);
     useMove(state, index('orderByCatapult'), 2, rng);
     expect(state.run.drop).not.toBeNull();
     expect(state.run.moves[index('orderByCatapult')]).toBe(moves[index('orderByCatapult')].cooldown / 2);

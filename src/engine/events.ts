@@ -16,6 +16,9 @@ export type GameEvent =
   | { type: 'achieved'; id: string }
   | { type: 'landingWarning'; position: number }
   | { type: 'landingBlocked'; position: number; loot: number; bonked: boolean }
+  | { type: 'rebellion'; position: number }
+  | { type: 'rebellionOver'; position: number; how: 'crushed' | 'bribed' | 'ignored'; loot: number }
+  | { type: 'crushFailed' }
   | { type: 'scoutCame' }
   | { type: 'scoutLeft' }
   | { type: 'saucerDown'; left: number; scout: boolean }
