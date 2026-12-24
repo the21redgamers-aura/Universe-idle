@@ -31,6 +31,9 @@
 }
 
 /* Dark mode is a chalkboard. COLORS_DARK in pen.ts has the same ink colors for the canvas. */
+/* Cloth for the flag. In 3D it keeps its color in the dark, and in a look where blue buttons are gold. */
+:root { --cloth-yellow: var(--yellow); --cloth-red: var(--red); --cloth-blue: var(--blue); --cloth-green: var(--green); --cloth-pink: var(--pink); --cloth-paper: var(--paper); }
+:root:is(.look-blocks, .look-poly, .look-real) { --cloth-yellow: #ffce4a; --cloth-red: #c2362f; --cloth-blue: #3a5fc4; --cloth-green: #2f8a4a; --cloth-pink: #f2a6ae; --cloth-paper: #f3eee2; }
 :root.dark {
   color-scheme: dark;
   --paper: #25322c;
@@ -384,6 +387,8 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .tab[aria-current='true'] { border-color: var(--blue); background: var(--blue); color: var(--paper); }
 .reminder { grid-area: reminder; display: flex; align-items: center; gap: 6px; padding: 6px 10px; margin-bottom: 6px; background: var(--note); }
 .panel { grid-area: panel; min-height: 0; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 2px 4px 24px 2px; scrollbar-width: thin; scrollbar-color: var(--faint) transparent; overscroll-behavior: contain; }
+/* The list goes on below: it fades out instead of being cut. The padding keeps the last card out of the fade. */
+.panel:not(.map) { -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent); mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
 
 .page:not(.has-shop) .panel { display: none; }
 .page.has-shop {
@@ -535,7 +540,7 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .land.capital .land-shape { stroke-width: 5; }
 .land-scribble { fill: url(#scribble); display: none; }
 .scribble-line { fill: none; stroke: var(--blue); stroke-width: 2.4; }
-.land-flag { display: none; fill: var(--yellow); stroke: var(--blue); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.land-flag { display: none; fill: var(--flag, var(--cloth-yellow)); stroke: var(--blue); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .sun { fill: var(--yellow); stroke: var(--gray); stroke-width: 2; opacity: 0.85; }
 .arm { fill: var(--pink); opacity: 0.22; }
 .grid { fill: none; stroke: var(--line); stroke-width: 1.6; }
@@ -650,6 +655,13 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .more > .modes { margin-bottom: 10px; }
 .collection { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; margin-top: 8px; }
 .collection li { display: flex; gap: 10px; align-items: center; padding: 5px 9px; background: var(--sheet); border: 1.5px solid var(--faint); border-radius: var(--wonky2); line-height: 1.15; }
+.flag-maker { display: flex; gap: 14px; align-items: center; margin: 4px 0 12px; }
+.flag-art { flex: none; width: 96px; height: 120px; }
+.flag-art svg, .flag-art img, .flag-pick svg, .flag-pick img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.flag-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.flag-button { width: 48px; height: 44px; min-height: 44px; padding: 5px; }
+.flag-pick { display: block; width: 100%; height: 100%; border-radius: 4px; }
+.flag-button[aria-pressed='true'] { outline: 3px solid var(--blue); outline-offset: 1px; background: var(--sheet); }
 .hats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
 .hat { display: grid; justify-items: center; gap: 2px; height: auto; padding: 6px; line-height: 1.1; text-align: center; }
 .hat b, .hat small { color: inherit; }

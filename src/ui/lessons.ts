@@ -225,7 +225,7 @@ export const LESSONS: Lesson[] = [
   {
     id: 'hats', title: 'Hats',
     ready: (s) => s.hats.length > 0, used: (s) => s.settings.hat !== '', point: ['.tab-more'],
-    note: () => 'Guy earned a hat! Look under More, then Hats, and put it on him.',
+    note: () => 'Guy earned a hat! Look under More, then Dress up, and put it on him.',
     more: () => `There are ${HATS.length} hats, each for something you did. They change nothing except how good Guy looks, and they stay through retirements, new levels and even a new notebook.`,
   },
   {

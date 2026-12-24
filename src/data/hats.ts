@@ -27,3 +27,13 @@ export const HATS: HatDef[] = [
   { id: 'crown', name: 'Borrowed Crown', how: '25 sieges won', stat: 'siegesWon', need: 25, joke: 'The Lost and Found has eleven more.' },
   { id: 'rock', name: 'Another Rock', how: '10,000 bonks', stat: 'bonks', need: 10_000, joke: 'One for the hand, one for the head.' },
 ];
+
+/** The flag that drops on every place you take. The cloth is the name of an ink, so every look has its own shade of it. */
+export const CLOTHS = [
+  { id: 'yellow', name: 'Yellow' }, { id: 'red', name: 'Red' }, { id: 'blue', name: 'Blue' },
+  { id: 'green', name: 'Green' }, { id: 'pink', name: 'Pink' }, { id: 'paper', name: 'Plain' },
+] as const;
+export const SIGNS = [
+  { id: 'rock', name: 'Rock' }, { id: 'fist', name: 'Bonk' }, { id: 'goose', name: 'Goose' }, { id: 'sandwich', name: 'Sandwich' },
+  { id: 'spoon', name: 'Spoon' }, { id: 'sock', name: 'Sock' }, { id: 'fish', name: 'Fish' }, { id: 'smile', name: 'Smile' },
+] as const;

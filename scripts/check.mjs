@@ -952,14 +952,18 @@ const CHECKS = {
     await wait(1500);
     is((await page.locator('.messages').innerText()).includes('New hat: Cooking Pot'), 'nobody said there is a new hat');
     await tab(page, 'More');
-    await page.getByRole('button', { name: 'Hats', exact: true }).click();
+    await page.getByRole('button', { name: 'Dress up', exact: true }).click();
+    await page.getByRole('button', { name: 'Goose', exact: true }).click();
+    await page.getByRole('button', { name: 'Green', exact: true }).click();
     const pot = page.locator('.hat', { hasText: 'Cooking Pot' });
     await pot.click();
     is(await pot.getAttribute('aria-pressed') === 'true', 'the pot is not on');
     is((await page.locator('.hat', { hasText: 'Paper Boat' }).innerText()).includes('3 of 4'), 'the boat does not say how far it is');
     await page.locator('.hat', { hasText: 'Paper Boat' }).click({ force: true });
     is(await pot.getAttribute('aria-pressed') === 'true', 'a hat that was not earned can be worn');
-    is((await hideThen(page)).settings.hat === 'pot', 'the pot is not saved');
+    const { settings } = await hideThen(page);
+    is(settings.hat === 'pot', 'the pot is not saved');
+    is(settings.sign === 'goose' && settings.cloth === 'green', 'the flag is not saved');
   }],
   'the map: attack the place you pick': [WIDE, () => {
     const s = MOMENTS.middle.state();

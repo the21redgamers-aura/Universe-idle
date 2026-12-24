@@ -8,7 +8,7 @@ import { CHALLENGES } from '../data/challenges.ts';
 import { checkOrder } from './specialties.ts';
 import { LETTERS, LETTER_TEXTS } from '../data/letters.ts';
 import { DARES } from '../data/dares.ts';
-import { HATS } from '../data/hats.ts';
+import { CLOTHS, HATS, SIGNS } from '../data/hats.ts';
 import { GARAGE, PARTS, SLOTS } from '../data/garage.ts';
 import { SOUVENIRS } from '../data/souvenirs.ts';
 import { RAID } from '../data/raids.ts';
@@ -176,6 +176,8 @@ function checked(raw: RawSave): GameState {
   if (!RULES.challenges.autoRetireChoices.includes(state.settings.autoRetire)) state.settings.autoRetire = 0;
   state.hats = HATS.map(({ id }) => id).filter((id) => state.hats.includes(id));
   if (!state.hats.includes(state.settings.hat)) state.settings.hat = '';
+  if (!CLOTHS.some(({ id }) => id === state.settings.cloth)) state.settings.cloth = CLOTHS[0].id;
+  if (!SIGNS.some(({ id }) => id === state.settings.sign)) state.settings.sign = SIGNS[0].id;
   const { garage } = state;
   if (!source.garage) garage.scrap = Math.min(GARAGE.scrap.head, state.stats.territoriesEver);
   garage.levels = garage.levels.map((level) => (Number.isInteger(level) ? Math.min(GARAGE.topLevel, Math.max(0, level)) : 0));

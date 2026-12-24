@@ -238,6 +238,9 @@ export interface Settings {
   look: Look;
   /** What Guy wears. Empty is whatever runs in the family. */
   hat: string;
+  /** The flag: a cloth and a sign from `data/hats.ts`. */
+  cloth: string;
+  sign: string;
   tutorial: boolean;
   autoSiege: boolean;
   captainsOn: boolean;
@@ -387,6 +390,8 @@ export function newSettings(): Settings {
     dark: false,
     look: 'notebook',
     hat: '',
+    cloth: 'yellow',
+    sign: 'rock',
     tutorial: true,
     autoSiege: true,
     captainsOn: true,

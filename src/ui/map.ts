@@ -137,6 +137,7 @@ export function createMap(ui: Ui): Part {
       drawChoices(next, open, target?.id ?? '');
 
       const known = drawnFor !== '';
+      root.style.setProperty('--flag', `var(--cloth-${state.settings.cloth})`);
       const key = `${state.run.order.join()}/${state.progress.firstCapitalDone}/${state.run.start}/${state.run.conquered}/${state.run.lost}/${state.run.rebels}`;
       if (key === drawnFor) return;
       drawnFor = key;

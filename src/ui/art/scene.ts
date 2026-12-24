@@ -1,7 +1,7 @@
 /** Guy himself, and the small things that fly around the battlefield. */
 import { face, hats, HEAD, stickman, type Face, type Pose } from './figures.ts';
 import { WEAR } from './hats.ts';
-import { doodle, type Doodle, type Pen } from './pen.ts';
+import { doodle, type Doodle, type Ink, type Pen } from './pen.ts';
 import { fishbowl, spaceRock } from './space-weapons.ts';
 
 export type GuyPose = 'idle' | 'hit' | 'windup' | 'walk' | 'stride' | 'idleEmpty' | 'bend' | 'lift';
@@ -137,13 +137,36 @@ export const poofArt = once(() => doodle((p) => {
 export const flagArt = once(() => doodle((p) => {
   p.line([0, 0, 0, -62], { width: 3.4 }).blob([0, -62, 14, -67, 28, -60, 42, -65, 40, -40, 26, -36, 14, -42, 0, -37]);
 }, 'red'));
-/** The flag that goes into the ground of a place you took: a rock on a big sheet. */
-export const ourFlagArt = once(() => doodle((p) => {
-  p.line([0, 4, 0, -118], { width: 5 }).circle(0, -121, 4, { fill: 'yellow' });
-  p.blob([1, -115, 24, -121, 48, -112, 74, -118, 71, -92, 73, -70, 48, -64, 24, -72, 1, -66], { fill: 'yellow' });
-  p.shape([26, -84, 24, -98, 34, -106, 47, -103, 51, -90, 41, -80], { fill: 'paper' }).line([34, -106, 37, -94, 51, -90], { width: 2 }).line([37, -94, 26, -84], { width: 2 });
-  p.blob([-13, 3, -9, -6, 0, -9, 10, -6, 14, 3, 0, 5], { fill: 'faint' });
-}));
+/** What is on the flag, around 0, 0 and about 34 wide. */
+const SIGN: Record<string, (p: Pen, fill: Ink) => void> = {
+  rock: (p, fill) => { p.shape([-12, 9, -14, -6, -4, -15, 10, -12, 14, 2, 4, 13], { fill }).line([-4, -15, -1, -2, 14, 2], { width: 2 }).line([-1, -2, -12, 9], { width: 2 }); },
+  fist: (p, fill) => { p.shape([0, -17, 4, -8, 13, -12, 10, -3, 18, 1, 9, 5, 12, 14, 3, 9, -3, 17, -5, 8, -15, 11, -10, 2, -18, -2, -9, -5, -12, -14, -3, -9], { fill }); },
+  goose: (p, fill) => { p.blob([-17, 8, -14, -1, -2, 1, 3, -4, 2, -13, 8, -17, 14, -12, 10, -5, 12, 6, 2, 13, -10, 13], { fill }).line([13, -13, 20, -11], { width: 4 }).dot(8, -12, 1.8); },
+  sandwich: (p, fill) => { p.shape([-17, 9, 0, -14, 17, 9], { fill }).line([-15, 13, 15, 13], { width: 4 }).line([-10, 3, 10, 3], { width: 2 }); },
+  spoon: (p, fill) => { p.line([-15, 13, 4, -4], { width: 5 }).oval(9, -8, 9, 7, { fill }); },
+  sock: (p, fill) => { p.shape([-9, -16, 5, -16, 5, 0, 16, 6, 14, 14, -2, 13, -9, 5], { fill }).line([-9, -10, 5, -10], { width: 3 }); },
+  fish: (p, fill) => { p.blob([-8, 0, 2, -9, 15, 0, 2, 9], { fill }).shape([-6, 0, -18, -8, -18, 8], { fill }).dot(8, -2, 1.8); },
+  smile: (p, fill) => { p.circle(0, 0, 15, { fill }).dot(-5, -4, 2.2).dot(6, -4, 2.2).curve([-7, 4, 0, 9, 8, 3], { width: 2.4 }); },
+};
+const flags = new Map<string, Doodle>();
+const signs = new Map<string, Doodle>();
+export function signArt(id: string): Doodle {
+  const known = signs.get(id) ?? doodle((p) => SIGN[id](p, id === 'spoon' || id === 'rock' ? 'faint' : 'yellow'));
+  signs.set(id, known);
+  return known;
+}
+/** The flag that goes into the ground of a place you took: a sign on a big sheet. */
+export function ourFlagArt(cloth: string, sign: string): Doodle {
+  const key = `${cloth}/${sign}`;
+  const known = flags.get(key) ?? doodle((p) => {
+    p.line([0, 4, 0, -118], { width: 5 }).circle(0, -121, 4, { fill: 'yellow' });
+    p.blob([1, -115, 24, -121, 48, -112, 74, -118, 71, -92, 73, -70, 48, -64, 24, -72, 1, -66], { fill: cloth as Ink });
+    p.at(37, -92, () => SIGN[sign](p, cloth === 'paper' ? 'yellow' : 'paper'), 0, 1.08);
+    p.blob([-13, 3, -9, -6, 0, -9, 10, -6, 14, 3, 0, 5], { fill: 'faint' });
+  });
+  flags.set(key, known);
+  return known;
+}
 export const spoonGuyArt = once(() => doodle((p) => {
   stickman(p, { front: [26, -54], back: [14, -40], lean: 8, face: 'worried' });
   p.at(26, -54, () => p.line([-10, 6, 10, -8], { width: 3 }).oval(17, -13, 8, 5.5, { fill: 'paper' }));

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { HATS } from '../src/data/hats.ts';
+import { CLOTHS, HATS, SIGNS } from '../src/data/hats.ts';
 import { turnedPage } from '../src/engine/actions.ts';
 import { findHats, wear } from '../src/engine/hats.ts';
 import { fromCode, toCode } from '../src/engine/save.ts';
 import { might } from '../src/engine/formulas.ts';
 import { WEAR } from '../src/ui/art/hats.ts';
-import { guyArt, portraitArt } from '../src/ui/art/scene.ts';
+import { guyArt, ourFlagArt, portraitArt, signArt } from '../src/ui/art/scene.ts';
 import { game } from './helpers.ts';
 
 describe('hats', () => {
@@ -44,11 +44,19 @@ describe('hats', () => {
     expect(back.settings.hat).toBe('duck');
     expect(turnedPage(back, 1, 0, 'blue').hats).toEqual(['duck']);
     s.settings.hat = 'crown';
+    s.settings.cloth = 'plaid';
+    s.settings.sign = 'fish';
+    expect(fromCode(toCode(s)).settings).toMatchObject({ cloth: 'yellow', sign: 'fish' });
     expect(fromCode(toCode(s)).settings.hat).toBe('');
     const old = game() as Partial<ReturnType<typeof game>>;
     delete old.hats;
     delete (old.settings as Partial<NonNullable<typeof old.settings>>).hat;
     expect(fromCode(toCode(old as ReturnType<typeof game>)).hats).toEqual([]);
+  });
+
+  it('go with a flag in every cloth and sign', () => {
+    for (const cloth of CLOTHS) for (const sign of SIGNS) expect(ourFlagArt(cloth.id, sign.id).shapes.some(({ fill }) => fill === cloth.id)).toBe(true);
+    for (const { id } of SIGNS) expect(signArt(id).shapes.length).toBeGreaterThan(0);
   });
 
   it('are all drawn', () => {

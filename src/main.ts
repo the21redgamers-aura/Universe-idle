@@ -531,7 +531,7 @@ game.onEvent((event) => {
       queueMicrotask(() => {
         const [first, ...others] = newHats.splice(0).map((id) => HATS.find((hat) => hat.id === id)!);
         sound.play('claim');
-        ui.say(`${others.length > 0 ? `${others.length + 1} new hats!` : `New hat: ${first.name}! For ${first.how}.`} Try ${others.length > 0 ? 'them' : 'it'} on under More, Hats.`);
+        ui.say(`${others.length > 0 ? `${others.length + 1} new hats!` : `New hat: ${first.name}! For ${first.how}.`} Try ${others.length > 0 ? 'them' : 'it'} on under More, Dress up.`);
       });
       break;
     }

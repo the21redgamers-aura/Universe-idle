@@ -1105,8 +1105,8 @@ export class Battlefield {
     const fold = still ? 1 : 1 - easeOut(clamp((since - PARTY.flagMs + PARTY.foldMs) / PARTY.foldMs, 0, 1));
     if (fold <= 0.02) return;
     const wave = still ? 0 : Math.sin(this.now / 210) * 0.045;
-    const scale = (this.height * (this.won.big ? 0.62 : 0.5)) / 125;
-    this.put(ourFlagArt(), this.width * 0.53, this.height * GROUND - fall, scale * fold, frame, { stretch: 1 - squash, turn: wave, depth: this.unit * 0.25 });
+    const scale = (this.height * (this.won.big ? 0.56 : 0.48)) / 125;
+    this.put(ourFlagArt(this.state.settings.cloth, this.state.settings.sign), this.width * 0.53, this.height * GROUND - fall, scale * fold, frame, { stretch: 1 - squash, turn: wave, depth: this.unit * 0.25 });
   }
 
   /** Bits of paper in the air. Where each one is follows from the time, so there is nothing to keep. */

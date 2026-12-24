@@ -1,6 +1,6 @@
 /** The More tab: the Collection of jokes, the stats, and the settings. */
 import { can3D } from './three/stage.ts';
-import { HATS } from '../data/hats.ts';
+import { CLOTHS, HATS, SIGNS } from '../data/hats.ts';
 import { RULES } from '../data/rules.ts';
 import { globalMult, might, moraleMult, weaponMight } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
@@ -8,7 +8,7 @@ import { wear } from '../engine/hats.ts';
 import type { SaveInfo } from '../engine/save.ts';
 import { LOOKS, type Look, generationOf, levelOf, type GameState } from '../engine/state.ts';
 import { lookNow, toPicture } from './sprites.ts';
-import { cheererArt, looksOf, portraitArt, stampArt } from './art/scene.ts';
+import { cheererArt, looksOf, ourFlagArt, portraitArt, signArt, stampArt } from './art/scene.ts';
 import { lessonContext, replayTutorial } from './coach.ts';
 import { closeDialog, openDialog } from './dialog.ts';
 import { withCard } from './cards.ts';
@@ -23,7 +23,7 @@ type Page = 'help' | 'achievements' | 'hats' | 'collection' | 'stats' | 'setting
 const PAGES: { id: Page; label: string }[] = [
   { id: 'help', label: 'How to play' },
   { id: 'achievements', label: 'Achievements' },
-  { id: 'hats', label: 'Hats' },
+  { id: 'hats', label: 'Dress up' },
   { id: 'collection', label: 'Collection' },
   { id: 'stats', label: 'Stats' },
   { id: 'settings', label: 'Settings' },
@@ -54,7 +54,7 @@ export function createMore(ui: Ui, applySettings: () => void): Part {
       const { progress, achievements } = ui.game.state;
       // Pages stay hidden until there is something in them.
       const empty = (id: Page): boolean =>
-        (id === 'hats' && ui.game.state.hats.length === 0) || (id === 'collection' && progress.collection.length === 0) || (id === 'achievements' && achievements.length === 0);
+        (id === 'hats' && ui.game.state.hats.length === 0 && !progress.firstCapitalDone) || (id === 'collection' && progress.collection.length === 0) || (id === 'achievements' && achievements.length === 0);
       if (empty(page)) page = 'help';
       for (const { id, element } of tabs) {
         element.setAttribute('aria-pressed', String(id === page));
@@ -111,9 +111,43 @@ function createCollection(ui: Ui): Part {
   };
 }
 
-// ---------------------------------------------------------------- Hats
+// ---------------------------------------------------------------- Dress up: the flag and the hats
+
+/** One button for every cloth and every sign, and the flag they make. */
+function createFlag(ui: Ui): Part {
+  const flag = el('span', 'flag-art');
+  const picks = ([['cloth', CLOTHS], ['sign', SIGNS]] as const).map(([part, all]) => {
+    const buttons = all.map(({ id, name }) => {
+      const picture = el('span', 'flag-pick');
+      const element = button('mode flag-button', () => {
+        ui.game.state.settings[part] = id;
+        ui.sound.play('buy');
+        ui.refresh();
+      }, picture);
+      element.setAttribute('aria-label', name);
+      element.title = name;
+      return { id, picture, element };
+    });
+    return { part, buttons, root: el('div', 'flag-picks', ...buttons.map(({ element }) => element)) };
+  });
+  return {
+    root: el('div', 'flag-maker', flag, el('div', '', el('b', '', 'Your flag'), ...picks.map(({ root }) => root))),
+    update() {
+      const { settings } = ui.game.state;
+      setHtml(flag, toPicture(ourFlagArt(settings.cloth, settings.sign)));
+      for (const { part, buttons } of picks) {
+        for (const { id, picture, element } of buttons) {
+          if (part === 'cloth') picture.style.background = `var(--cloth-${id})`;
+          else setHtml(picture, toPicture(signArt(id)));
+          element.setAttribute('aria-pressed', String(id === settings[part]));
+        }
+      }
+    },
+  };
+}
 
 function createHats(ui: Ui): Part {
+  const flag = createFlag(ui);
   const count = el('p');
   const list = el('div', 'hats');
   const put = (id: string) => (): void => {
@@ -130,8 +164,9 @@ function createHats(ui: Ui): Part {
   });
   list.append(...cards.map(({ element }) => element));
   return {
-    root: el('div', '', count, list),
+    root: el('div', '', flag.root, count, list),
     update() {
+      flag.update();
       const { state } = ui.game;
       setText(count, `${state.hats.length} of ${HATS.length} hats found. They change nothing except how good Guy looks. They stay for good.`);
       const looks = looksOf(generationOf(state), state.progress.guySeed);
