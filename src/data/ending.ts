@@ -16,7 +16,7 @@ export const FINALE = {
 };
 
 export const CHOICES: Record<Ending, { icon: string; name: string; text: string }> = {
-  rule: { icon: 'crownBig', name: 'Rule the notebook', text: 'Page 13. Page 14. Keep going as long as you like. There is always another page.' },
+  rule: { icon: 'crownBig', name: 'Rule the notebook', text: 'Page 13. Page 14. Every new page doubles your loot and more, so the numbers get very, very silly.' },
   free: { icon: 'openDoor', name: 'Free the notebook', text: 'Everybody gets the day off. See who they all are when nobody is bonking them.' },
   turn: { icon: 'penPage', name: 'Turn the page', text: 'A fresh page, one guy and one rock. Pick a new pen, and start again much stronger.' },
 };

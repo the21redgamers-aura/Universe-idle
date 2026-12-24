@@ -5,8 +5,8 @@ import { MULTIVERSE } from '../src/data/levels/multiverse.ts';
 import { PENS } from '../src/data/pens.ts';
 import { RULES } from '../src/data/rules.ts';
 import { HANDS } from '../src/data/types.ts';
-import { dealDamage, prestige, ruleNotebook, startSiege, throwHand, turnedPage } from '../src/engine/actions.ts';
-import { capitalsTaken, conquestMult, conquestOrder, currentTarget, enemyHand, fullWall, handOf, levelIsDone, might } from '../src/engine/formulas.ts';
+import { arriveAtTarget, bonk, dealDamage, prestige, ruleNotebook, startSiege, throwHand, turnedPage } from '../src/engine/actions.ts';
+import { bonkValue, capitalsTaken, conquestMult, conquestOrder, currentTarget, enemyHand, fullWall, globalMult, handOf, levelIsDone, might } from '../src/engine/formulas.ts';
 import { beaterOf, guards, handsAreOn, throwMult, throwsAt, winMult } from '../src/engine/guards.ts';
 import { rngFor } from '../src/engine/rng.ts';
 import { fromCode, toCode } from '../src/engine/save.ts';
@@ -18,6 +18,7 @@ import { recorder } from './helpers.ts';
 
 const places = MULTIVERSE.continents.flatMap((c) => c.territories);
 const COUNT = places.length;
+const N = MULTIVERSE.numbers;
 const ancestor = (generation: number, more: Partial<Ancestor> = {}): Ancestor => ({ generation, seed: generation * 101, medals: 10, territories: 5, seconds: 1000, bonks: 500, ...more });
 
 function visitor(conquered: number, family: Ancestor[] = []): GameState {
@@ -224,6 +225,37 @@ describe('the end', () => {
     s.progress.endless = true;
     s.pages = -1;
     expect(() => fromCode(toCode(s))).toThrow();
+  });
+
+  it('pages without an end make the numbers huge, and never break them', () => {
+    const { lastPage, newPageLoot, biggest } = RULES.endings;
+    const s = winner();
+    ruleNotebook(s);
+    const before = globalMult(s);
+    s.progress.recordTerritories = COUNT + 3;
+    expect(globalMult(s) / before).toBeCloseTo(newPageLoot ** 3, 6);
+    // The strongest family there can be, on the last pages.
+    s.progress.recordTerritories = lastPage;
+    s.progress.medalsEarned = 1e90;
+    s.progress.training = s.progress.training.map(() => 500);
+    s.run.owned = s.run.owned.map(() => 5000);
+    s.run.bonkUpgrades = N.bonkUpgradeCosts.length;
+    s.run.conquered = lastPage - 6;
+    arriveAtTarget(s);
+    expect(currentTarget(s)!.health).toBeGreaterThan(1e280);
+    expect(currentTarget(s)!.health).toBeLessThan(1e300);
+    for (let i = 0; i < 1200; i++) {
+      startSiege(s);
+      bonk(s);
+      tick(s, 1, rngFor(s));
+    }
+    expect(s.run.conquered).toBe(lastPage);
+    expect(currentTarget(s)).toBe(null);
+    for (const value of [s.run.loot, s.run.earned, s.stats.lootEver, might(s), bonkValue(s)]) {
+      expect(value).toBeGreaterThan(1e200);
+      expect(value).toBeLessThanOrEqual(biggest);
+    }
+    expect(fromCode(toCode(s)).run.conquered).toBe(lastPage);
   });
 
   it('a save from before the Multiverse still opens', () => {

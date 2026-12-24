@@ -1,7 +1,8 @@
 /** The Old Guys tab: your three hands, who guards the pages, and at the very end what to do with the notebook. */
 import { throwHand } from '../engine/actions.ts';
+import { RULES } from '../data/rules.ts';
 import { HANDS, type Hand } from '../data/types.ts';
-import { conquestOrder, enemyHand, handOf } from '../engine/formulas.ts';
+import { conquestOrder, enemyHand, extraPages, handOf, rulerMult } from '../engine/formulas.ts';
 import { beaterOf, guardAt, winMult, type Guard } from '../engine/guards.ts';
 import { formatTime, guyName } from '../engine/num.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
@@ -64,7 +65,8 @@ export function createGuys(ui: Ui, decide: () => void): Part {
     return { element, art, name, where, shown: '' };
   });
 
-  const box = el('div', 'desk', el('h2', '', 'Your notebook'), el('p', 'about', 'You drew all of it, so you decide what happens.'), button('big main', decide, 'Decide what happens now'));
+  const deskText = el('p', 'about');
+  const box = el('div', 'desk', el('h2', '', 'Your notebook'), deskText, button('big main', decide, 'Decide what happens now'));
   const root = el('section', 'panel extra', box, el('h2', '', 'Your hands'),
     el('p', 'about', 'Paper beats Rock, Scissors beats Paper, Rock beats Scissors. Switch any time, even during a siege.'), el('div', 'friends three', ...hands.map((h) => h.element)),
     el('h2', '', 'Who guards the pages'), el('div', 'friends', ...cards.map((c) => c.element)));
@@ -77,6 +79,10 @@ export function createGuys(ui: Ui, decide: () => void): Part {
       const { progress, run } = state;
       const now = handOf(state);
       setHidden(box, !progress.unlocked.world);
+      const extra = extraPages(state);
+      setText(deskText, extra > 0
+        ? `Furthest page so far: ${extra + cards.length} of ${RULES.endings.lastPage}. Every new page gives ${times(RULES.endings.newPageLoot)} loot for good, and together that is ${number(state, rulerMult(state))} times as much.`
+        : 'You drew all of it, so you decide what happens.');
       for (const { hand, element, does } of hands) {
         setClass(element, 'star', hand === now);
         element.setAttribute('aria-pressed', String(hand === now));

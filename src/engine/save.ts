@@ -205,7 +205,7 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
     if (!Number.isInteger(value) || value < min || value > max) throw new Error(`${path}.${name} is out of range`);
   };
   if (!hands) progress.endless = false;
-  wholeInRange(run.conquered, progress.endless ? 1e4 : numbers.territoryHealth.length, 'run.conquered');
+  wholeInRange(run.conquered, progress.endless ? RULES.endings.lastPage : numbers.territoryHealth.length, 'run.conquered');
   progress.lessons.forEach((count, i) => wholeInRange(count, 1e6, `progress.lessons[${i}]`));
   if (!HANDS.includes(run.hand)) run.hand = 'rock';
   wholeInRange(run.bonkUpgrades, numbers.bonkUpgradeCosts.length, 'run.bonkUpgrades');

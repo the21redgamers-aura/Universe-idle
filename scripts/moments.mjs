@@ -101,6 +101,7 @@ export const MOMENTS = {
   multiverseLate: { state: () => moment(MULTIVERSE_LATE) },
   multiverseSiege: { state: () => { const state = moment({ ...MULTIVERSE, conquered: 7 }); state.settings.autoSiege = false; return state; }, after: async (page) => { await page.locator('.siege-button').click(); } },
   multiverseBoss: { state: () => { const state = moment({ ...MULTIVERSE_LATE, conquered: 11 }); state.settings.autoSiege = false; return state; }, after: async (page) => { await page.locator('.siege-button').click(); } },
+  deepPage: { state: () => { const state = moment({ ...MULTIVERSE_LATE, conquered: 12 }); ruleNotebook(state); state.run.conquered = 82; state.progress.recordTerritories = 84; state.progress.medalsEarned = 3e14; state.run.owned = state.run.owned.map((n) => n + 520); state.run.loot = 2.4e55; arriveAtTarget(state); return state; }, after: openTab('Old Guys') },
   unrest: { state: () => moment({ ...LATE, unrest: 60 }) },
   protest: { state: () => moment({ ...LATE, unrest: 100 }) },
   crush: { state: () => moment({ ...LATE, unrest: 100 }), after: async (page) => { await page.waitForTimeout(300); await page.getByRole('button', { name: 'Bonk it out' }).click(); await page.waitForTimeout(1200); } },

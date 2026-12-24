@@ -16,9 +16,11 @@ import { generationOf, levelOf, newGame, newRun, type DropPrize, type GameState 
 
 /** Loot that did not come from fighting, such as a crate: it counts for medals but does no damage. */
 export function gainLoot(state: GameState, amount: number): void {
-  state.run.loot += amount;
-  state.run.earned += amount;
-  state.stats.lootEver += amount;
+  // Only the deepest pages of the notebook ever get near the ceiling.
+  const { biggest } = RULES.endings;
+  state.run.loot = Math.min(biggest, state.run.loot + amount);
+  state.run.earned = Math.min(biggest, state.run.earned + amount);
+  state.stats.lootEver = Math.min(biggest, state.stats.lootEver + amount);
 }
 
 /** Damage the current territory or wall. What is left over spills into the next normal territory. */

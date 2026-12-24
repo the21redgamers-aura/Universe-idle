@@ -96,6 +96,12 @@ export const RULES = {
   endings: {
     /** Ruling the notebook: pages without an end, each this many times as tough as the one before. */
     pageStep: 4,
+    /** Every page past the last one that you ever reached makes all loot this many times as much, for good. */
+    newPageLoot: 2.25,
+    /** The notebook does end, a very long way down. One page more and its health would be too big for a computer. */
+    lastPage: 460,
+    /** For the same reason, loot and might stop growing here. */
+    biggest: 1e290,
     /** Turning the page: loot on every level, for each time. */
     pageLoot: 2,
     /** How long the last two scenes take. Both can be skipped. */

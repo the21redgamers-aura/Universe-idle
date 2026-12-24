@@ -243,11 +243,11 @@ export function conquestOrder(state: GameState): Territory[] {
 
 /** The territory under attack, or null once everything is taken. */
 export function currentTarget(state: GameState): Territory | null {
-  return conquestOrder(state)[state.run.conquered] ?? null;
+  return levelIsDone(state) ? null : conquestOrder(state)[state.run.conquered];
 }
 
 export function levelIsDone(state: GameState): boolean {
-  return !state.progress.endless && state.run.conquered >= levelOf(state).numbers.territoryHealth.length;
+  return state.run.conquered >= (state.progress.endless ? RULES.endings.lastPage : levelOf(state).numbers.territoryHealth.length);
 }
 
 export function atCapital(state: GameState): boolean {
@@ -412,6 +412,7 @@ export function globalMult(state: GameState, run: RunState = state.run): number 
     postcardMult(state) *
     kindsMult(state, run) *
     pagesMult(state) *
+    rulerMult(state) *
     (ruleOf(state).lootMult ?? 1) *
     (roadOf(state).loot ?? 1)
   );
@@ -419,6 +420,13 @@ export function globalMult(state: GameState, run: RunState = state.run): number 
 
 /** Turning the page made every level easier, for good. */
 export const pagesMult = (state: GameState): number => pow(RULES.endings.pageLoot, state.pages);
+
+/** Pages past the end that this family has ever seen. */
+export function extraPages(state: GameState): number {
+  const { progress, run } = state;
+  return progress.endless ? Math.max(0, Math.max(progress.recordTerritories, run.conquered) - levelOf(state).numbers.territoryHealth.length) : 0;
+}
+export const rulerMult = (state: GameState): number => pow(RULES.endings.newPageLoot, extraPages(state));
 
 /** A relic that likes variety: a bonus for each kind of weapon you own. */
 function kindsMult(state: GameState, run: RunState): number {
@@ -438,7 +446,7 @@ export function postcardMult(state: GameState): number {
 export function might(state: GameState, run: RunState = state.run): number {
   let sum = 0;
   for (let i = 0; i < run.owned.length; i++) sum += weaponMight(state, i, run);
-  return sum * globalMult(state, run);
+  return Math.min(RULES.endings.biggest, sum * globalMult(state, run));
 }
 
 export function frenzyMult(state: GameState): number {
@@ -455,7 +463,8 @@ export function bonkValue(state: GameState, run: RunState = state.run): number {
   const doubles = Math.min(run.bonkUpgrades, doublingUpgrades);
   const shares = Math.max(0, run.bonkUpgrades - doublingUpgrades);
   const share = lootShare * shares + (perkTotals(state).relic.bonkShare ?? 0);
-  return (pow(2, doubles) * globalMult(state, run) + share * might(state, run) * frenzyMult(state)) * perkTotals(state).bonkMult * (roadOf(state).bonk ?? 1);
+  const all = (pow(2, doubles) * globalMult(state, run) + share * might(state, run) * frenzyMult(state)) * perkTotals(state).bonkMult * (roadOf(state).bonk ?? 1);
+  return Math.min(RULES.endings.biggest, all);
 }
 
 export function feverMult(state: GameState): number {

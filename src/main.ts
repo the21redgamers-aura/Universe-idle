@@ -5,7 +5,7 @@ import { bonk, claimDrop, hitChance, hitSaucer, ruleNotebook, endChallenge, star
 import { PENS } from './data/pens.ts';
 import type { Ending } from './data/types.ts';
 import { LEVELS } from './data/levels/index.ts';
-import { conquestOrder, isGoodTimeToRetire, medalsToSpend, ownBonks, ruleOf } from './engine/formulas.ts';
+import { conquestOrder, isGoodTimeToRetire, levelIsDone, medalsToSpend, ownBonks, ruleOf } from './engine/formulas.ts';
 import { formatPercent, formatTime, guyName } from './engine/num.ts';
 import { generationOf, levelOf, wholeFamily, type GameState } from './engine/state.ts';
 import { newLevelWaiting } from './engine/travel.ts';
@@ -36,7 +36,7 @@ import { playReveal, playZoomOut } from './ui/telescope.ts';
 import { openTravelDialog } from './ui/travel.ts';
 import { createTopbar } from './ui/topbar.ts';
 import type { TabId, Ui } from './ui/ui.ts';
-import { capitalized, medals as medalText, number, parseOffer, places, siegeLostLine } from './ui/words.ts';
+import { capitalized, medals as medalText, number, parseOffer, places, siegeLostLine, times } from './ui/words.ts';
 
 const REFRESH_MS = 100;
 
@@ -382,6 +382,10 @@ game.onEvent((event) => {
       const territory = conquestOrder(state)[event.position];
       sound.play(event.how === 'nuke' ? 'poof' : event.capital ? 'fanfare' : 'paper');
       ui.say(`${territory.name} is yours! ${territory.captureLine}`);
+      // A page nobody in the family ever saw.
+      if (state.progress.endless && event.position >= Math.max(levelOf(state).numbers.territoryHealth.length, state.progress.recordTerritories)) {
+        ui.say(levelIsDone(state) ? 'That was the last page. The notebook is full. Well done, all of you.' : `A new page! ${times(RULES.endings.newPageLoot)} loot, for good.`);
+      }
       break;
     }
     case 'siegeStarted':
