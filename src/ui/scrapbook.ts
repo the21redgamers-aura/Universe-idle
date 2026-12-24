@@ -20,7 +20,7 @@ import { number } from './words.ts';
 export const starsHtml = (stars: number): string => [1, 2, 3].map((n) => toPicture(stampArt(n <= stars))).join('');
 
 /** The picture on the front of a postcard. */
-function frontArt(card: PostcardDef, levelId: string): string {
+export function frontArt(card: PostcardDef, levelId: string): string {
   if (card.weapon !== undefined) return toPicture(weaponArt(levelId, card.weapon, 'item'));
   return toPicture(bitArt(card.hero ?? (card.kind === 'odd' || card.kind === 'whack' || card.kind === 'throw' ? card.place! : card.good![0])));
 }
@@ -29,7 +29,7 @@ const placeName = (state: GameState, card: PostcardDef): string =>
 
 const CHEERS = ['No star this time. Happens to the best Guys.', 'One star! Not bad at all.', 'Two stars! So close.', 'Three stars! Hang it on the fridge.'];
 
-function openPostcard(ui: Ui, i: number): void {
+export function openPostcard(ui: Ui, i: number): void {
   const { state } = ui.game;
   const card = levelOf(state).postcards[i];
   const words = el('p', 'play-words');

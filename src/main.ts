@@ -35,7 +35,7 @@ import { openReport } from './ui/report.ts';
 import { openNews } from './ui/whats-new.ts';
 import { createCaptains } from './ui/captains.ts';
 import { createExtra, extraIsReady } from './ui/extra.ts';
-import { createScrapbook } from './ui/scrapbook.ts';
+import { createScrapbook, openPostcard } from './ui/scrapbook.ts';
 import { createShop } from './ui/shop.ts';
 import { Sound } from './ui/sound.ts';
 import { playReveal, playZoomOut } from './ui/telescope.ts';
@@ -132,6 +132,7 @@ const ui: Ui = {
   },
   fightIsBig: () => page.classList.contains('fight-big'),
   openLetter: () => openLetter(ui),
+  openPostcard: (i) => openPostcard(ui, i),
   openGarage: () => openGarage(ui),
   openShowdown: () => openShowdown(ui, guyLooks()),
   openSouvenirs: () => openSouvenirDialog(ui),
@@ -449,6 +450,7 @@ game.onEvent((event) => {
       const territory = conquestOrder(state)[event.position];
       sound.play(event.how === 'nuke' ? 'poof' : event.capital ? 'fanfare' : 'paper');
       ui.say(`${territory.name} is yours! ${territory.captureLine}`);
+      field.postcard(event.position);
       // A page nobody in the family ever saw.
       if (state.progress.endless && event.position >= Math.max(levelOf(state).numbers.territoryHealth.length, state.progress.recordTerritories)) {
         ui.say(levelIsDone(state) ? 'That was the last page. The notebook is full. Well done, all of you.' : `A new page! ${times(RULES.endings.newPageLoot)} loot, for good.`);

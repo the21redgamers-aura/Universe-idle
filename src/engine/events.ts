@@ -38,6 +38,7 @@ export type GameEvent =
   | { type: 'friendJoined'; friend: number }
   | { type: 'relicFound'; relic: number }
   | { type: 'hatFound'; id: string }
+  | { type: 'secretFound'; id: string; loot: number }
   | { type: 'stickerFound'; id: string }
   | { type: 'studied'; topic: string }
   | { type: 'challengeWon'; id: string; loot: number }

@@ -5,6 +5,9 @@ import { levelOf, type GameState } from '../engine/state.ts';
 import { lookOf, type MapArt } from './art/looks.ts';
 import { doodle, type Pen } from './art/pen.ts';
 import { WORLD_SIZE } from './art/world.ts';
+import { findSecret, secretsFound, secretsHere } from '../engine/secrets.ts';
+import { SECRET_ART } from './art/secrets.ts';
+import { openDialog } from './dialog.ts';
 import { createCampaign } from './campaign.ts';
 import { hideCard, withCard } from './cards.ts';
 import { Bar, button, el, setClass, setHidden, setText } from './dom.ts';
@@ -22,7 +25,7 @@ import { lostWorld, number, ofAll, places, specialtyLine } from './words.ts';
 /** Without an end, the map starts over after every last page. */
 const pagesNow = (state: GameState): Territory[] => conquestOrder(state).slice(-levelOf(state).numbers.territoryHealth.length);
 
-function worldSvg({ title, backdrop, orbits, lands, details, flags, wobble = 2.2 }: MapArt): string {
+function worldSvg(levelId: string, { title, backdrop, orbits, lands, details, flags, wobble = 2.2 }: MapArt): string {
   const pathOf = (draw: (p: Pen) => void): string => doodle(draw, 'gray', wobble).frames[0].map((part) => part.d).join('');
   const [width, height] = WORLD_SIZE;
   const coasts = backdrop.map(({ draw, look }) => `<path class="${look}" d="${pathOf(draw)}"/>`).join('');
@@ -36,10 +39,15 @@ function worldSvg({ title, backdrop, orbits, lands, details, flags, wobble = 2.2
       <path class="land-flag" d="M${x} ${y + 6}l-1-32c8-6 14 3 24-2l0 15c-9 4-15-4-23 1"/>
     </g>`;
   }).join('');
+  const hidden = secretsHere(levelId).map(({ id }) => {
+    const { at: [x, y], draw } = SECRET_ART[id];
+    return `<g class="secret" id="secret-${id}" role="button" tabindex="0" aria-label="Something small" transform="translate(${x} ${y})">
+      <circle class="land-hit" r="24"/><path d="${pathOf(draw)}"/></g>`;
+  }).join('');
   return `<svg viewBox="0 0 ${width} ${height}" class="world" role="group" aria-label="${title}. Use the arrow keys to look around.">
     <defs><pattern id="scribble" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">
       <path d="M0 3.5q3-2 5.5 0t5.5 0M0 9q3-1.6 5.5 0t5.5 0" class="scribble-line"/></pattern></defs>
-    ${orbits ? `<path class="orbit" d="${pathOf(orbits)}"/>` : ''}${coasts}<g>${shapes}</g></svg>`;
+    ${orbits ? `<path class="orbit" d="${pathOf(orbits)}"/>` : ''}${coasts}<g>${hidden}</g><g>${shapes}</g></svg>`;
 }
 
 const SPECIAL_ICONS: Record<SouvenirEffect, IconName> = { loot: 'magnet', fight: 'boots', bonk: 'snowGlobe', raid: 'lunchbox', drops: 'postcardStamp', chance: 'binoculars', moves: 'whistle', refill: 'keychain' };
@@ -102,7 +110,7 @@ export function createMap(ui: Ui): Part {
   const bar = new Bar('red');
   const status = el('div', 'map-status');
   const world = el('div', 'map-world');
-  world.innerHTML = worldSvg(lookOf(ui.game.state.levelId).map);
+  world.innerHTML = worldSvg(ui.game.state.levelId, lookOf(ui.game.state.levelId).map);
   const next = el('div', 'next-places');
   next.setAttribute('role', 'group');
   next.setAttribute('aria-label', 'Attack next');
@@ -146,6 +154,30 @@ export function createMap(ui: Ui): Part {
         ],
       };
     });
+  }
+  const secrets = secretsHere(ui.game.state.levelId).map((def) => ({ def, node: world.querySelector<SVGGElement>(`#secret-${def.id}`)! }));
+  for (const { def, node } of secrets) {
+    const look = (): void => {
+      const { state, emit } = ui.game;
+      const loot = findSecret(state, def.id, emit);
+      if (!loot) return;
+      hideCard();
+      ui.sound.play('claim');
+      const picture = el('span', 'secret-art');
+      picture.innerHTML = toPicture(doodle(SECRET_ART[def.id].draw));
+      const all = secretsHere(state.levelId).length;
+      const found = secretsFound(state, state.levelId);
+      openDialog(def.title, [picture, el('p', '', def.text), el('p', 'letter-gift', `+${number(state, loot)} loot`), el('p', 'secret-count', found === all ? 'That was the last one on this map.' : `There ${all - found === 1 ? 'is one more' : `are ${all - found} more`} on this map.`)], [{ label: 'Nice', main: true }]);
+      ui.refresh();
+    };
+    node.addEventListener('click', look);
+    node.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+      look();
+    });
+    withCard(node as unknown as HTMLElement, () => (ui.game.state.secrets.includes(def.id) ? { title: def.title, lines: [def.text] } : null));
   }
   // One Tab stop for the whole map. The arrows walk through it in the order you conquer.
   world.addEventListener('keydown', (event) => {
@@ -195,6 +227,11 @@ export function createMap(ui: Ui): Part {
       drawRival();
       drawCampaign(state);
 
+      for (const { def, node } of secrets) {
+        const mine = state.secrets.includes(def.id);
+        setClass(node, 'found', mine);
+        if (mine && node.getAttribute('aria-label') !== def.title) node.setAttribute('aria-label', def.title);
+      }
       const known = drawnFor !== '';
       root.style.setProperty('--flag', `var(--cloth-${state.settings.cloth})`);
       const key = `${state.run.order.join()}/${state.progress.firstCapitalDone}/${state.run.start}/${state.run.conquered}/${state.run.lost}/${state.run.rebels}`;

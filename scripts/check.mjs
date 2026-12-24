@@ -1049,13 +1049,46 @@ const CHECKS = {
     await page.waitForTimeout(300);
     is(await reveal.isHidden(), 'the second one is news too');
   }],
+  'a place you just took holds out its postcard, and one click plays it': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.settings.tutorial = false;
+    s.settings.newsSeen = 99;
+    s.progress.postcards.fill(0);
+    s.run.territoryDamage = 1e300;
+    return s;
+  }, async (page) => {
+    const card = page.locator('.postcard-button');
+    await page.keyboard.press('Space');
+    await card.waitFor();
+    const title = await card.locator('b').textContent();
+    await page.waitForTimeout(700);
+    await card.click();
+    is(await page.locator('.dialog h2').first().textContent() === title, 'another game opened');
+    is(await page.locator('.play-stage').isVisible(), 'no game');
+    await page.getByRole('button', { name: 'Put it back' }).click();
+    is(await card.isHidden(), 'the postcard is still there');
+  }],
+  'little things on the map: one click finds one, and it pays once': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.settings.tutorial = false;
+    s.settings.newsSeen = 99;
+    return s;
+  }, async (page) => {
+    await page.locator('#secret-bottle').click();
+    is(/bigger bottle/.test(await page.locator('.dialog').textContent()), 'no story');
+    is(/are 4 more on this map/.test(await page.locator('.dialog').textContent()), 'wrong count');
+    await page.getByRole('button', { name: 'Nice' }).click();
+    is(await page.locator('.secret.found').count() === 1, 'it does not stay found');
+    await page.locator('#secret-bottle').click();
+    is(await page.locator('.dialog-layer').isHidden(), 'it pays again');
+  }],
   'the army marches over the map while the health drops, and never catches a click': [WIDE, () => {
     const s = MOMENTS.middle.state();
     s.settings.tutorial = false;
     s.settings.newsSeen = 99;
     s.run.territoryDamage = 0;
-    s.run.owned = s.run.owned.map((count, i) => (i < 4 ? Math.min(count, 12) : 0));
-    s.run.captains.fill(false);
+    // Strong enough to see it move within seconds.
+    s.run.owned = s.run.owned.map((count, i) => (i < 8 ? 60 : count));
     return s;
   }, async (page) => {
     const army = page.locator('.campaign-army');
@@ -1065,10 +1098,7 @@ const CHECKS = {
     is(await page.locator('.campaign-leg.now').count() === 1, 'no way to the target');
     is(await page.locator('.campaign').evaluate((node) => getComputedStyle(node).pointerEvents) === 'none', 'it catches clicks');
     const from = await army.getAttribute('style');
-    for (let i = 0; i < 40 && await army.getAttribute('style') === from; i++) {
-      await page.keyboard.press('Space');
-      await page.waitForTimeout(120);
-    }
+    for (let i = 0; i < 60 && await army.getAttribute('style') === from; i++) await page.waitForTimeout(200);
     is(await army.getAttribute('style') !== from, 'nobody marches');
   }],
   'a captain nobody ever hired gets a big entrance, and an old friend does not': [WIDE, () => {

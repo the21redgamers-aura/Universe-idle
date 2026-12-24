@@ -25,6 +25,7 @@ export interface Ui {
   lookUp(): void;
   /** Somebody wrote. */
   openLetter(): void;
+  openPostcard(i: number): void;
   /** The machine and its parts. */
   openGarage(): void;
   /** One of three things from the capital you just took. */

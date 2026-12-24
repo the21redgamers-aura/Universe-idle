@@ -18,7 +18,8 @@ import { souvenirsDue } from '../engine/souvenirs.ts';
 import { RAID } from '../data/raids.ts';
 import { nextRaid, Raid, raidGift, raidPossible, snacksOf, startRaid } from '../engine/raids.ts';
 import { RULES } from '../data/rules.ts';
-import { nuke, setStance, startSiege, takeRoad, bribe, crush } from '../engine/actions.ts';
+import { frontArt } from './scrapbook.ts';
+import { newPostcard, nuke, setStance, startSiege, takeRoad, bribe, crush } from '../engine/actions.ts';
 import { HANDS, type DarePrizeDef, type Stance } from '../data/types.ts';
 import { handsAreOn, throwMult } from '../engine/guards.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
@@ -51,6 +52,8 @@ export interface Field extends Part {
   unveil(weapon: number, kind: Unveiling): void;
   /** Introduces whoever guards a capital the family never took. Once for each of them. */
   introduce(): void;
+  /** This place was just taken, and holds out its postcard. */
+  postcard(position: number): void;
   /** Stops the needle of a Move, if one is swinging. */
   stopNeedle(): boolean;
   /** The R key: kick the pantry open. */
@@ -130,8 +133,21 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   const souvenirButton = button('mode souvenir-button ready', () => ui.openSouvenirs(), 'Pick a souvenir!');
   const letterButton = button('letter-button', () => ui.openLetter());
   withCard(letterButton, () => ({ title: 'A letter!', lines: letterLines(ui.game.state) }), false);
+  // The place you just took sends its postcard: click it, and you play its small game.
+  let card = -1;
+  let cardUntil = 0;
+  const cardButton = button('letter-button postcard-button', () => {
+    const which = card;
+    card = -1;
+    ui.openPostcard(which);
+    ui.refresh();
+  });
+  withCard(cardButton, () => {
+    const def = levelOf(ui.game.state).postcards[card];
+    return def ? { title: def.title, lines: [def.how, `Up to 3 stars, each worth +${formatPercent(RULES.postcards.starBonus)} loot, forever. Your army keeps fighting while you play.`, 'It also waits for you in the Scrapbook.'] } : null;
+  }, false);
   const things = el('div', 'bag-things');
-  const bag = el('div', 'bag', letterButton, things);
+  const bag = el('div', 'bag', cardButton, letterButton, things);
   let bagKey = '';
   const raidBoard = el('div', 'raid-board');
   const unveil = createUnveil();
@@ -335,6 +351,18 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   return {
     root,
     stopNeedle: () => moves.stop(),
+    postcard(position) {
+      const { state } = ui.game;
+      const next = newPostcard(state, position);
+      if (next < 0) return;
+      card = next;
+      cardUntil = state.run.time + RULES.postcards.offerSeconds;
+      const def = levelOf(state).postcards[card];
+      const words = el('span', 'postcard-play', el('b', '', def.title), el('small', '', `Play for ${conquestOrder(state)[position].name}`));
+      const art = el('span', 'postcard-pic');
+      art.innerHTML = frontArt(def, state.levelId);
+      cardButton.replaceChildren(art, words);
+    },
     introduce() {
       const { state } = ui.game;
       const place = currentTarget(state);
@@ -447,6 +475,8 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       }
       setHidden(letterButton, !canAnswer(state) || battlefield.raid !== null);
       if (!letterButton.hidden) setHtml(letterButton, `${toPicture(icon('letter'))}<span>Letter</span>`);
+      if ((state.progress.postcards[card] ?? 1) > 0 || run.time > cardUntil) card = -1;
+      setHidden(cardButton, card < 0 || battlefield.raid !== null || run.siege !== null);
       const going = battlefield.raid;
       setHidden(fireButton, !canFire(state));
       setText(fireButton, buildOf(state)?.fire ?? '');

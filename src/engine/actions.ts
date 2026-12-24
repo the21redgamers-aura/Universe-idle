@@ -554,6 +554,16 @@ export function findPostcards(state: GameState): void {
   });
 }
 
+/** The postcard of a place that was just taken, while nobody played it yet. -1 for none. */
+export function newPostcard(state: GameState, position: number): number {
+  const { progress, stats } = state;
+  if (stats.territoriesEver < RULES.postcards.offerFrom) return -1;
+  const place = conquestOrder(state)[position]?.id;
+  const i = levelOf(state).postcards.findIndex((card) => card.place === place);
+  // It may only be put into the Scrapbook at the end of this step.
+  return (progress.postcards[i] ?? 1) <= 0 ? i : -1;
+}
+
 /** Write down the result of a small game. Returns the loot it paid. */
 export function scorePostcard(state: GameState, i: number, stars: number): number {
   const { progress, stats } = state;
@@ -623,7 +633,7 @@ export function ruleNotebook(state: GameState): boolean {
   return true;
 }
 
-/** Everything from the start with a new pen. What stays: achievements, hats, stickers, showdowns, golden weapons, settings, endings, and one more turned page. */
+/** Everything from the start with a new pen. What stays: achievements, hats, stickers, showdowns, golden weapons, little things from the maps, settings, endings, and one more turned page. */
 export function turnedPage(state: GameState, seed: number, now: number, pen: string): GameState {
   const old = state.levelId === 'earth' ? state.progress : state.parked.earth?.progress;
   const next = newGame(seed, now);
@@ -637,6 +647,7 @@ export function turnedPage(state: GameState, seed: number, now: number, pen: str
   next.stickers = state.stickers;
   next.showdowns = state.showdowns;
   next.golden = state.golden;
+  next.secrets = state.secrets;
   // They know how all of it works by now.
   next.progress.notesDone = { ...old?.notesDone, world: false };
   next.progress.firstCapitalDone = true;

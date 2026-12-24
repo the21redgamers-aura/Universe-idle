@@ -234,6 +234,7 @@ export interface Stats {
   bossesBeaten: number;
   /** Letters answered. */
   letters: number;
+  secretsFound: number;
   /** Raids started, the snacks caught in them, and the most points in one. */
   raids: number;
   snacksCaught: number;
@@ -329,6 +330,8 @@ export interface GameState {
   showdowns: number[];
   /** Golden weapons, as 'earth-0'. For good, on every level. */
   golden: string[];
+  /** Little things found on the maps. */
+  secrets: string[];
   /** Challenges won, by id. */
   trophies: string[];
   /** The other levels, by id. */
@@ -522,6 +525,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       daresWon: 0,
       bossesBeaten: 0,
       letters: 0,
+      secretsFound: 0,
       raids: 0,
       snacksCaught: 0,
       bestRaid: 0,
@@ -538,6 +542,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
     stickers: [],
     showdowns: SHOWDOWNS.map(() => 0),
     golden: [],
+    secrets: [],
     trophies: [],
     parked: {},
   };

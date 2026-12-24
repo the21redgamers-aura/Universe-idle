@@ -95,6 +95,10 @@ export const RULES = {
     paySeconds: 8,
     /** Before a postcard pays again. Playing for fun is always fine. */
     restSeconds: 300,
+    /** A place you just took holds its postcard out for this long, right next to the fight. After that it waits in the Scrapbook. */
+    offerSeconds: 120,
+    /** Not for the very first place: that one already opens the map. */
+    offerFrom: 2,
   },
 
   achievements: {

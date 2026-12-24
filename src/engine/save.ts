@@ -13,6 +13,7 @@ import { DARES } from '../data/dares.ts';
 import { CLOTHS, HATS, SIGNS } from '../data/hats.ts';
 import { SHOWDOWNS } from '../data/showdown.ts';
 import { STICKERS } from '../data/stickers.ts';
+import { SECRETS } from '../data/secrets.ts';
 import { WHATS_NEW } from '../data/whats-new.ts';
 import { GARAGE, PARTS, SLOTS } from '../data/garage.ts';
 import { SOUVENIRS } from '../data/souvenirs.ts';
@@ -185,6 +186,8 @@ function checked(raw: RawSave): GameState {
   for (const { progress } of [state, ...Object.values(state.parked)]) progress.stuck = progress.stuck.map((weapon, i) => (state.stickers.includes(STICKERS[i].id) ? weapon : -1));
   const gold = Object.values(LEVELS).flatMap(({ id, weapons }) => weapons.map((_, i) => goldenId(id, i)));
   state.golden = gold.filter((id) => state.golden.includes(id));
+  state.secrets = SECRETS.map(({ id }) => id).filter((id) => state.secrets.includes(id));
+  state.stats.secretsFound = state.secrets.length;
   state.showdowns = state.showdowns.slice(0, SHOWDOWNS.length).map((stars) => (Number.isInteger(stars) ? Math.min(3, Math.max(0, stars)) : 0));
   if (!state.hats.includes(state.settings.hat)) state.settings.hat = '';
   const { newsSeen = 0 } = source.settings;
