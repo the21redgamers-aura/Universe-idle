@@ -60,7 +60,7 @@ export function createTopbar(ui: Ui): Part {
     return {
       title: `${medalText(state, medalsToSpend(state))} to spend`,
       lines: [
-        `You earned <b>${number(state, progress.medalsEarned)}</b> so far. Every medal ever earned makes everything 10% stronger. Right now that is <b>${number(state, medalMult(state))}x</b>.`.replace('10%', `${Math.round((medalMult(state, 1) - 1) * 100)}%`),
+        `You earned <b>${number(state, progress.medalsEarned)}</b> so far. Every medal ever earned adds 10% to everything. Right now that is <b>${number(state, medalMult(state))}x</b>.`.replace('10%', `${Math.round((medalMult(state, 1) - 1) * 100)}%`),
         'Spend them on perks under Legends. Spending never takes the bonus away.',
       ],
     };

@@ -4,7 +4,7 @@ import type { PerkDef } from './types.ts';
 export const EARTH_PERKS: PerkDef[] = [
   {
     id: 'rockCollection', name: 'Rock Collection', cost: 3,
-    text: 'Start each run with 25 rocks, 10 sticks and 10 brass knuckles.',
+    text: 'Start each run with 25 Rocks, 10 Sticks and 10 Brass Knuckles.',
     effect: { startOwned: [25, 10, 10] },
   },
   {
@@ -24,7 +24,7 @@ export const EARTH_PERKS: PerkDef[] = [
   },
   {
     id: 'quartermaster', name: 'Quartermaster', cost: 35,
-    text: 'Buys upgrades, team-ups and captains for you when they cost 25% or less of your loot. Has an off switch.',
+    text: 'Buys upgrades, team-ups and captains for you when they cost a small part of your loot. You choose how small.',
     effect: { quartermaster: true },
   },
   {

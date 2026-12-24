@@ -26,8 +26,8 @@ const PORTRAITS = 23;
 function familyFact(state: GameState, a: Ancestor): string {
   const facts = [
     `Bonked ${number(state, a.bonks)} times.`,
-    `Took ${a.territories} places.`,
-    `Won ${number(state, a.medals)} medals.`,
+    `Took ${a.territories} ${a.territories === 1 ? 'place' : 'places'}.`,
+    `Won ${medalText(state, a.medals)}.`,
     `Retired after ${formatTime(a.seconds)}.`,
   ];
   return facts[a.generation % facts.length];

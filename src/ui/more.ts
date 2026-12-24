@@ -323,7 +323,7 @@ function askToRestore(ui: Ui, state: GameState): void {
   ]);
 }
 
-/** The browser is full, so the current game can not be kept. Never drop it without asking. */
+/** The browser is full, so the current game can't be kept. Never drop it without asking. */
 function askWithoutBackup(ui: Ui, state: GameState): void {
   openDialog('There is no room for a backup', [
     el('p', '', 'This browser has no space left to keep your game now, so nothing was changed. Copy its backup code first, then restore the other one.'),

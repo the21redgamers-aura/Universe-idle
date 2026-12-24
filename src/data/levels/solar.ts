@@ -5,7 +5,7 @@ import type { AchievementDef, LevelDef, NewsDef, PerkDef } from '../types.ts';
 const PERKS: PerkDef[] = [
   {
     id: 'moonRocks', name: 'Moon Rocks', cost: 3,
-    text: 'Start each run with 25 space rocks, 10 laser pointers and 10 ray guns.',
+    text: 'Start each run with 25 Space Rocks, 10 Laser Pointers and 10 Ray Guns.',
     effect: { startOwned: [25, 10, 10] },
   },
   {
@@ -30,7 +30,7 @@ const PERKS: PerkDef[] = [
   },
   {
     id: 'cargoRobot', name: 'Cargo Robot', cost: 35,
-    text: 'Buys upgrades, team-ups and captains for you when they cost 25% or less of your loot. Has an off switch.',
+    text: 'Buys upgrades, team-ups and captains for you when they cost a small part of your loot. You choose how small.',
     effect: { quartermaster: true },
   },
   {
@@ -84,8 +84,8 @@ const PERKS: PerkDef[] = [
 
 const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'smallStep', name: 'One Small Bonk', text: 'Take the Moon.', need: { taken: 'moon' } },
-  { id: 'spaceGeologist', name: 'Space Geologist', text: 'Own 100 space rocks.', need: { taken: 'moon', weapon: [0, 100] } },
-  { id: 'catLover', name: 'Every Cat in Space', text: 'Own 100 laser pointers.', need: { taken: 'moon', weapon: [1, 100] } },
+  { id: 'spaceGeologist', name: 'Space Geologist', text: 'Own 100 Space Rocks.', need: { taken: 'moon', weapon: [0, 100] } },
+  { id: 'catLover', name: 'Every Cat in Space', text: 'Own 100 Laser Pointers.', need: { taken: 'moon', weapon: [1, 100] } },
   { id: 'warmWelcome', name: 'Warm Welcome', text: 'Take Venus. Bring a hat.', need: { taken: 'venus' } },
   { id: 'redPlanet', name: 'It Really Is Red', text: 'Take Mars.', need: { taken: 'mars' } },
   { id: 'gasMoney', name: 'Gas Money', text: 'Take Jupiter.', need: { taken: 'jupiter' } },
@@ -107,7 +107,7 @@ const ACHIEVEMENTS: AchievementDef[] = [
 
 const NEWS: NewsDef[] = [
   { text: 'Man in space reports it is mostly space.' },
-  { text: 'Space described as "roomy". Rent still high.' },
+  { text: "Space described as 'roomy.' Rent still high." },
   { text: 'Astronomers wave. Guy waves back. It takes an hour.' },
   { text: 'Weather tonight: none, up here.' },
   { text: 'Floating sandwich finally caught. It was tuna.' },
@@ -122,19 +122,19 @@ const NEWS: NewsDef[] = [
   { text: 'Gregory watches the sky with a very small telescope.', rare: true },
   { text: 'Something bigger than the solar system clears its throat.', rare: true },
   { text: 'Goose spotted outside the station. No helmet. No comment.', rare: true },
-  { text: 'Moon made of rock. Guy "very emotional" about it.', taken: 'moon' },
+  { text: "Moon made of rock. Guy 'very emotional' about it.", taken: 'moon' },
   { text: 'Tides now arrive when Guy feels like it.', taken: 'moon' },
   { text: 'Station crew asks new owner to please wipe his feet.', taken: 'station' },
   { text: 'Someone finally found the last bolt. It was structural.', taken: 'station' },
   { text: 'Mercury too hot, then too cold, then too hot.', taken: 'mercury' },
-  { text: 'Venus review: "Acid rain. Lovely staff. Two stars."', taken: 'venus' },
+  { text: "Venus review: 'Acid rain. Lovely staff. Two stars.'", taken: 'venus' },
   { text: 'Umbrella sales on Venus end after four seconds.', taken: 'venus' },
   { text: 'Mars rover glad to finally have someone to talk to.', taken: 'mars' },
   { text: 'Dust storm on Mars wins cleaning award. By mistake.', taken: 'mars' },
   { text: 'Asteroid Belt now one size smaller.', taken: 'belt' },
   { text: 'Ceres asks to be mentioned. This is that.', taken: 'ceres' },
   { text: 'Jupiter spot confirmed to be a stain. Investigation continues.', taken: 'jupiter' },
-  { text: 'Saturn denies rings are "a phase".', taken: 'saturn' },
+  { text: "Saturn denies rings are 'a phase.'", taken: 'saturn' },
   { text: 'Uranus has asked us not to.', taken: 'uranus' },
   { text: 'Neptune still windy. Everyone still surprised.', taken: 'neptune' },
   { text: 'Pluto invited to planet meeting. Brings own chair.', taken: 'pluto' },
@@ -148,9 +148,9 @@ const NEWS: NewsDef[] = [
   { text: 'Tractor Beam Truck stuck behind normal tractor.', weapon: [7, 10] },
   { text: 'Plasma Carrier carries plasma. Name praised for honesty.', weapon: [8, 5] },
   { text: 'Planet Cracker used on one egg. Overkill, but breakfast.', weapon: [9, 1] },
-  { text: 'Blorbs leave note: "Sorry to bother you. We will be back."', from: 5 },
-  { text: 'Blorb ambassador "not angry, just disappointed".', from: 5 },
-  { text: 'Blorbs rate the invasion 3 out of 5. "Nice snacks."', from: 5 },
+  { text: "Blorbs leave note: 'Sorry to bother you. We will be back.'", from: 5 },
+  { text: "Blorb ambassador 'not angry, just disappointed.'", from: 5 },
+  { text: "Blorbs rate the invasion 3 out of 5. 'Nice snacks.'", from: 5 },
   { text: 'Blorb gift basket contains 40 smaller gift baskets.', landingsBlocked: 1 },
   { text: 'Blorbs form orderly line outside. Line is round.', landingsBlocked: 5 },
   { text: 'New Guy arrives in space. Asks where the ground went.', prestiges: 1 },
@@ -199,7 +199,7 @@ export const SOLAR: LevelDef = {
     giftIncomeSeconds: 120,
     stances: {
       attack: { name: 'Attack', text: '25% more damage to worlds and walls. Blorbs can land.', conquestMult: 1.25, lootMult: 1 },
-      defend: { name: 'Defend', text: 'Blorbs can not land. 25% less damage to worlds and walls.', conquestMult: 0.75, lootMult: 1, blocks: true },
+      defend: { name: 'Defend', text: 'Blorbs can\'t land. 25% less damage to worlds and walls.', conquestMult: 0.75, lootMult: 1, blocks: true },
       // Loot does the damage, so 1.25x loot times 0.6 comes out at 25% less.
       loot: { name: 'Loot', text: '25% more loot. 25% less damage to worlds and walls. Blorbs can land.', conquestMult: 0.6, lootMult: 1.25 },
     },
@@ -220,7 +220,7 @@ export const SOLAR: LevelDef = {
     },
     {
       name: 'Ray Gun', plural: 'Ray Guns', captain: 'Ray',
-      shopLine: 'Goes "pew". You have to say it yourself.',
+      shopLine: 'Goes "pew." You have to say it yourself.',
       hint: 'It makes a noise. Actually, you make the noise.',
       upgrades: ['Louder Pew', 'Setting: Tickle', 'Setting: Toast', 'Chrome Fins', 'Double Pew', 'The Warranty Is Void'],
     },
@@ -319,10 +319,10 @@ export const SOLAR: LevelDef = {
     ['Gary says hi. He also says duck.', 'Rocks are lighter here. So is my schedule.', 'I named one Gary Junior.'],
     ['Meow.', 'Meow, but with a chart.', 'The dot is the enemy. The dot is also the plan.'],
     ['Pew. See? You have to mean it.', 'Yes, that is my real name.', 'I set mine to toast. Anyone want toast?'],
-    ['I can go up. I am working on down.', 'My pants are only a little on fire.', 'Wave if you see me. I can not stop.'],
+    ['I can go up. I am working on down.', 'My pants are only a little on fire.', 'Wave if you see me. I can\'t stop.'],
     ['The elephants could not come. They sent a card.', 'I parked next to a star. Is that okay?', 'My mom says hi. From very far away.'],
     ['Every shot is a full moon.', 'I owe Jupiter two moons. Do not tell.', 'It is not loud up here. I shout "boom" myself.'],
-    ['Pull back. Further. Further. Okay, Tuesday.', 'It is all in the wrist. And the winch.', 'Do not stand behind it. Or in front.'],
+    ['Pull back. Farther. Farther. Okay, Tuesday.', 'It is all in the wrist. And the winch.', 'Do not stand behind it. Or in front.'],
     ['The cow is fine. She got a window seat.', 'She pulls to the left. So does the truck.', 'You call it space. I call it a big field.'],
     ['Do not ask what plasma is. Please.', 'It is warm in here. Extremely.', 'I spilled some. We have a second sun now.'],
     ['BOLT-ON 3000 HAS SEEN THE STARS. THEY ARE BOLTS.', 'CRACKING. PLEASE HOLD.', 'THE PISTACHIO DID NOTHING WRONG.'],

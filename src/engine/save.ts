@@ -98,7 +98,7 @@ type RawSave = Record<string, unknown> & { version: number };
 /** migrations[n] turns a version n save into version n + 1. Version 1 is the first, so there are none yet. */
 const migrations: Record<number, (save: RawSave) => RawSave> = {};
 
-/** Upgrade an old save to the current version, then check every field. Throws if it can not be trusted. */
+/** Upgrade an old save to the current version, then check every field. Throws if it can't be trusted. */
 export function migrate(raw: unknown): GameState {
   if (typeof raw !== 'object' || raw === null) throw new Error('the save is empty');
   let save = raw as RawSave;
@@ -174,7 +174,7 @@ function modelOf(levelId: string): GameState {
 
 type PlayedLevel = Pick<GameState, 'run' | 'progress'>;
 
-/** The parts of a level that can be null or have free-form keys, so `fit` can not check them. */
+/** The parts of a level that can be null or have free-form keys, so `fit` can't check them. */
 function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, path: string): void {
   const { numbers, invaders } = LEVELS[levelId];
   const { run, progress } = state;

@@ -304,7 +304,7 @@ export const EARTH: LevelDef = {
       ],
       special: {
         kind: 'bigRedButton', name: 'Big Red Button', cooldownSeconds: 600,
-        text: 'Captures the current normal territory at once. 10 minute cooldown. Does nothing to capitals.',
+        text: 'Captures the current normal territory at once. 10-minute cooldown. Does nothing to capitals.',
       },
     },
     {

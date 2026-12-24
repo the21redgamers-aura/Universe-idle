@@ -28,7 +28,7 @@ export interface Lesson {
   used?: (state: GameState, context: LessonContext) => boolean;
   /** What to point at: the first of these that is on the screen. */
   point?: string[];
-  /** Can not wait for its turn, because the thing itself will not wait. */
+  /** Can't wait for its turn, because the thing itself will not wait. */
   urgent?: boolean;
   /** Stays until it was used or closed. The others leave after a while. */
   stays?: boolean;
@@ -75,7 +75,7 @@ export const LESSONS: Lesson[] = [
   {
     id: 'loot', title: 'Loot',
     ready: (s) => has(s, 'loot'), used: (s) => has(s, 'shop'), point: ['.top-loot'], stays: true,
-    note: () => `That is your loot. Keep bonking: ${RULES.shopUnlocksAtLoot} of them buys you a friend.`,
+    note: () => `That is your loot. Keep bonking: ${RULES.shopUnlocksAtLoot} loot buys you a friend.`,
     more: () => 'Loot pays for everything. You get it by bonking, and from your army, even while you are away.',
   },
   {
@@ -100,7 +100,7 @@ export const LESSONS: Lesson[] = [
     id: 'buyModes', title: 'Buying more at once',
     ready: (s) => has(s, 'rates') && s.run.owned.some((count) => count >= 10), point: ['.controls .modes', '.tab-army'],
     note: () => 'These choose how many you recruit at once. "To next upgrade" stops right when a new upgrade unlocks.',
-    more: () => 'Pick 1, 10 or "To next upgrade" above the weapons. The Recruit buttons show the price for that many.',
+    more: () => 'Pick one above the weapons, and the Recruit buttons show the price for that many. "To next upgrade" buys just enough to unlock the next upgrade of that weapon. "Max" spends everything you have.',
   },
   {
     id: 'mystery', title: 'The ??? cards',
@@ -201,12 +201,6 @@ export const LESSONS: Lesson[] = [
     ready: (s) => s.progress.prestiges >= RULES.prestige.trainingFrom, used: (s) => s.progress.training.some((n) => n > 0), point: ['.training-box', '.tab-legends'],
     note: () => 'New: family training! Spend medals on a skill as often as you like. Every level lasts forever.',
     more: () => 'Training is under Legends, below the perks. Perks are bought once. Skills can be trained again and again, and each level costs a bit more.',
-  },
-  {
-    id: 'bulk', title: 'Buying lots at once',
-    ready: (s) => s.progress.prestiges > 0 && has(s, 'rates') && s.run.owned[1] > 0, point: ['.controls .modes'],
-    note: () => 'New: buy 100 at a time, or Max to spend it all.',
-    more: () => '"To next upgrade" buys just enough to unlock the next upgrade of that weapon. "Max" spends everything you have.',
   },
   {
     id: 'quartermaster', title: 'Upgrades that buy themselves',
