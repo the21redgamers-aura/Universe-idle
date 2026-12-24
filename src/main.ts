@@ -4,6 +4,8 @@ import './ui/looks.css';
 import { DARES } from './data/dares.ts';
 import { RULES } from './data/rules.ts';
 import { raidCatch } from './engine/raids.ts';
+import { nudgeStunt } from './engine/stunts.ts';
+import { STUNT, STUNTS } from './data/stunts.ts';
 import { RACE } from './data/race.ts';
 import { bonk, buyAllOffers, buyWeaponMode, claimDrop, returnLunch, hitChance, hitSaucer, ruleNotebook, endChallenge, startChallenge, wantsToRetire } from './engine/actions.ts';
 import { PENS } from './data/pens.ts';
@@ -92,6 +94,10 @@ const battlefield = new Battlefield(el('canvas', 'battlefield'), {
   caught(points) {
     sound.play(points === 0 ? 'goose' : points > 2 ? 'upgrade' : 'buy');
     return raidCatch(game.state, points, game.emit);
+  },
+  nudge() {
+    const { stuntHits } = game.state.run;
+    if (!nudgeStunt(game.state, game.emit)) sound.play('nudge', (stuntHits + 1) / STUNT.bonks);
   },
   slam: (count) => sound.play(count > 0 ? 'thud' : 'tap'),
   raidOver(raid) {
@@ -465,6 +471,11 @@ game.onEvent((event) => {
       ui.say(buildDone(state) ? def.done : `${def.pieces[event.piece].name}: done! Everything takes ${formatPercent(BUILD.damage * state.progress.build)} more damage here.`);
       break;
     }
+    case 'stunt':
+      sound.play(({ roll: 'thud', drive: 'thud', toss: 'mega', rain: 'poof', burst: 'poof', chase: 'thud' } as const)[STUNTS[event.id].does]);
+      sound.play('claim');
+      if (event.first) ui.say(STUNTS[event.id].line);
+      break;
     case 'megaBonk': {
       sound.play('mega');
       const { every } = RULES.combo;
@@ -739,6 +750,8 @@ window.addEventListener('keydown', (event) => {
     battlefield.bonk();
   } else if (event.key.toLowerCase() === 'c' && game.state.run.drop) {
     claim();
+  } else if (event.key.toLowerCase() === 't') {
+    battlefield.nudge();
   } else if (event.key.toLowerCase() === 'r') {
     field.raid();
   } else if (event.key.toLowerCase() === 'x') {

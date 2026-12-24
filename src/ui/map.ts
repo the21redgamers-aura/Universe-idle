@@ -105,6 +105,12 @@ function createRival(ui: Ui, svg: SVGSVGElement, flags: MapArt['flags']): () => 
   };
 }
 
+/** The postcard a place of yours sent, or -1. */
+function postcardOf(state: GameState, id: string): number {
+  const i = levelOf(state).postcards.findIndex(({ place }) => place === id);
+  return state.progress.postcards[i] >= 0 ? i : -1;
+}
+
 export function createMap(ui: Ui): Part {
   const title = el('div', 'map-title');
   const bar = new Bar('red');
@@ -115,8 +121,16 @@ export function createMap(ui: Ui): Part {
   next.setAttribute('role', 'group');
   next.setAttribute('aria-label', 'Attack next');
   const diary = el('ol', 'diary');
+  const find = (id: string): Territory | undefined => pagesNow(ui.game.state).find((t) => t.id === id);
+  /** Yours already: play its postcard. One that is next in line: attack it. */
   const attack = (id: string): void => {
     const { state } = ui.game;
+    const { position } = find(id) ?? { position: Infinity };
+    if (position < state.run.conquered && position !== state.run.rebels && position !== state.run.lost) {
+      const i = postcardOf(state, id);
+      if (i >= 0) ui.openPostcard(i);
+      return;
+    }
     if (!attackNext(state, id)) return;
     ui.sound.play('siege');
     hideCard();
@@ -126,7 +140,6 @@ export function createMap(ui: Ui): Part {
   root.setAttribute('aria-label', 'Map');
 
   const lands = new Map([...world.querySelectorAll<SVGGElement>('.land')].map((node) => [node.id.slice(5), node]));
-  const find = (id: string): Territory | undefined => pagesNow(ui.game.state).find((t) => t.id === id);
   for (const [id, node] of lands) {
     node.addEventListener('click', () => attack(id));
     node.addEventListener('keydown', (event) => {
@@ -144,7 +157,10 @@ export function createMap(ui: Ui): Part {
       if (territory.position === state.run.rebels) return { title, lines: ['There is a protest, so its loot bonus is paused until it is over.', gives] };
       if (territory.position === state.run.lost) return { title, lines: [`${levelOf(state).invaders!.name} are sitting on it, so its loot bonus is paused. Your army is taking it back.`, gives] };
       const special = state.progress.firstCapitalDone ? [specialtyLine(id)].filter(Boolean) : [];
-      if (territory.position < state.run.conquered) return { title, lines: [`<i>${territory.captureLine}</i>`, gives, ...special] };
+      if (territory.position < state.run.conquered) {
+        const card = levelOf(state).postcards[postcardOf(state, id)];
+        return { title, lines: [`<i>${territory.captureLine}</i>`, gives, ...special, ...(card ? [`<b>Click to play "${card.title}".</b> ${state.progress.postcards[postcardOf(state, id)]} of 3 stars so far.`] : [])] };
+      }
       if (territory.position === state.run.conquered) return { title, lines: ['You are fighting for this one right now.', targetLine(ui), gives, ...special] };
       if (choices(state).some((place) => place.id === id)) return { title, lines: [...special, gives, '<b>Click to attack it next.</b> What you have already done keeps counting, so it costs nothing.'] };
       return {

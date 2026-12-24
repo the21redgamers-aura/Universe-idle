@@ -4,6 +4,7 @@ import { PARTS } from '../data/garage.ts';
 import { NEWS_AT_ONCE, WHATS_NEW, type NewsDef } from '../data/whats-new.ts';
 import { garageOpen, partKnown } from './garage.ts';
 import { raceOn } from './race.ts';
+import { STUNT } from '../data/stunts.ts';
 import { buildOpen } from './builds.ts';
 import type { GameState } from './state.ts';
 
@@ -12,6 +13,7 @@ const MET: Record<NewsDef['id'], (state: GameState) => boolean> = {
   raid: (s) => s.stats.territoriesEver > 1,
   hide: (s) => s.stats.raids > 0,
   rock: (s) => s.stats.raids > 0,
+  stunts: (s) => s.stats.territoriesEver >= STUNT.from,
   stickers: (s) => s.stickers.length > 0,
   showdown: showdownOpen,
   builds: buildOpen,

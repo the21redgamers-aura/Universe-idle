@@ -3,7 +3,7 @@
 import { Band } from './music.ts';
 
 export type SoundName =
-  | 'bonk' | 'weak' | 'buy' | 'upgrade' | 'paper' | 'fanfare' | 'goose' | 'drop' | 'claim' | 'lose' | 'poof' | 'siege' | 'return' | 'unveil' | 'mega' | 'thud' | 'tap';
+  | 'bonk' | 'weak' | 'buy' | 'upgrade' | 'paper' | 'fanfare' | 'goose' | 'drop' | 'claim' | 'lose' | 'poof' | 'siege' | 'return' | 'unveil' | 'mega' | 'thud' | 'tap' | 'nudge';
 
 /** Shortest time between two of the same sound, so nothing turns into a buzz. */
 const GAP_MS: Partial<Record<SoundName, number>> = { bonk: 45, weak: 45, buy: 60, paper: 200, fanfare: 600 };
@@ -106,7 +106,7 @@ export class Sound {
     this.tone('square', pitch * 1.006, pitch * 0.995, at, length, 0.08);
   }
 
-  /** `climb` is how far a combo is, from 0 to 1. Only bonks sing along. */
+  /** `climb` is how far a combo or a stunt is, from 0 to 1. */
   play(name: SoundName, climb = 0): void {
     if (!this.on || this.volume === 0 || !this.context || this.context.state !== 'running') return;
     const now = performance.now();
@@ -174,6 +174,13 @@ export class Sound {
         this.tone('triangle', 420 * shift, 120, 0, 0.08, 0.3);
         this.hiss(520, 0.7, 0, 0.12, 0.35);
         break;
+      case 'nudge': {
+        // Every one is a little higher: something is about to happen.
+        const pitch = 240 + 420 * climb;
+        this.tone('triangle', pitch, pitch * 1.25, 0, 0.13, 0.26);
+        this.tone('square', pitch * 1.5, pitch * 1.9, 0.03, 0.07, 0.05);
+        break;
+      }
       case 'tap':
         // The same rock, and only grass.
         this.tone('sine', 110 * shift, 50, 0, 0.14, 0.2);

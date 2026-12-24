@@ -14,6 +14,7 @@ import { CLOTHS, HATS, SIGNS } from '../data/hats.ts';
 import { SHOWDOWNS } from '../data/showdown.ts';
 import { STICKERS } from '../data/stickers.ts';
 import { SECRETS } from '../data/secrets.ts';
+import { STUNT, STUNTS } from '../data/stunts.ts';
 import { WHATS_NEW } from '../data/whats-new.ts';
 import { GARAGE, PARTS, SLOTS } from '../data/garage.ts';
 import { SOUVENIRS } from '../data/souvenirs.ts';
@@ -188,6 +189,8 @@ function checked(raw: RawSave): GameState {
   state.golden = gold.filter((id) => state.golden.includes(id));
   state.secrets = SECRETS.map(({ id }) => id).filter((id) => state.secrets.includes(id));
   state.stats.secretsFound = state.secrets.length;
+  state.stunts = Object.keys(STUNTS).filter((id) => state.stunts.includes(id));
+  state.stats.stuntsSeen = state.stunts.length;
   state.showdowns = state.showdowns.slice(0, SHOWDOWNS.length).map((stars) => (Number.isInteger(stars) ? Math.min(3, Math.max(0, stars)) : 0));
   if (!state.hats.includes(state.settings.hat)) state.settings.hat = '';
   const { newsSeen = 0 } = source.settings;
@@ -283,6 +286,8 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   run.comboLeft = Math.min(RULES.combo.keepSeconds, Math.max(0, run.comboLeft));
   run.raidLeft = Math.min(RAID.seconds, Math.max(0, run.raidLeft));
   run.raidIn = Math.min(RAID.restSeconds, Math.max(0, run.raidIn));
+  run.stuntIn = Math.min(STUNT.restSeconds, Math.max(0, run.stuntIn));
+  run.stuntHits = Number.isInteger(run.stuntHits) ? Math.min(STUNT.bonks - 1, Math.max(0, run.stuntHits)) : 0;
   if (run.rebels < 0) run.rebelsLeft = run.crushLeft = run.crushHits = 0;
   if (rebellions) {
     run.unrest = Math.min(rebellions.full, Math.max(0, run.unrest));

@@ -16,6 +16,8 @@ import { SOUVENIR_CHOICES } from '../data/souvenirs.ts';
 import { souvenirsDue } from '../engine/souvenirs.ts';
 import { RAID } from '../data/raids.ts';
 import { raidPossible } from '../engine/raids.ts';
+import { STUNT } from '../data/stunts.ts';
+import { stuntHere } from '../engine/stunts.ts';
 import { RULES } from '../data/rules.ts';
 import { BUILD } from '../data/builds.ts';
 import { RACE } from '../data/race.ts';
@@ -210,6 +212,12 @@ export const LESSONS: Lesson[] = [
     ready: (s) => s.stats.raids > 0 || (raidPossible(s) && s.run.raidIn === 0), used: (s) => s.stats.raids > 0, point: ['.raid-button'],
     note: (_, c) => `This one takes a while. Raid the pantry! ${c.keyboard ? 'Click' : 'Tap'} the snacks out of the air, but not the boots.`,
     more: (_, c) => `Kick the pantry open and catch what flies out for ${RAID.seconds} seconds${c.keyboard ? ': click a snack, or press Space for the lowest one' : ''}. Every snack is loot and a hit on the place, both worth ${formatTime(RAID.pointSeconds)} of your army, and a coin counts ${RAID.goldPoints}x. ${RAID.streaks[0]} catches in a row make everything count 2x, ${RAID.streaks[1]} make it 3x. A boot or a miss starts your row again. The pantry needs ${RAID.restSeconds} seconds to fill up. The next time it is locked: then they hide behind boxes, and you bonk whoever peeks out with a snack. The time after that they all run, and you move a very big rock. Leave the goose alone.`,
+  },
+  {
+    id: 'stunts', title: 'The thing in front of a place',
+    ready: (s) => stuntHere(s) !== null || s.stats.stunts > 0, used: (s) => s.stats.stunts > 0, stays: true,
+    note: (_, c) => `Something is standing between you and them. ${c.keyboard ? 'Click' : 'Tap'} it a few times and see what it does!`,
+    more: (_, c) => `In front of every place without a wall stands something that is easy to set off. ${STUNT.bonks} bonks right on it${c.keyboard ? ', or the T key,' : ''} and it goes off: a hit worth ${formatTime(STUNT.armySeconds)} of your whole army. After ${formatTime(STUNT.restSeconds)} there is a new one. Every place has its own.`,
   },
   {
     id: 'souvenirs', title: 'Souvenirs',

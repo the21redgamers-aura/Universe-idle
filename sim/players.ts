@@ -15,6 +15,7 @@ import { highFive } from '../src/engine/race.ts';
 import { buyPiece, fireBuild } from '../src/engine/builds.ts';
 import { buildMachine, buyPart } from '../src/engine/garage.ts';
 import { raidCatch, startRaid } from '../src/engine/raids.ts';
+import { nudgeStunt } from '../src/engine/stunts.ts';
 import { souvenirShelf, takeSouvenir } from '../src/engine/souvenirs.ts';
 import { STICKERS } from '../src/data/stickers.ts';
 import { stick, stickerWorth, stuckOn } from '../src/engine/stickers.ts';
@@ -244,6 +245,7 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
 
     if (player.raidPoints) {
       startRaid(state);
+      if (now % 0.25 < STEP) nudgeStunt(state, emit);
       if (run.raidLeft > 0 && now % 1 < STEP) raidCatch(state, player.raidPoints / RAID.seconds, emit);
       buildMachine(state);
       if (now % 1 < STEP) buyPiece(state, emit);

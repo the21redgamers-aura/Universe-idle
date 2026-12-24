@@ -42,6 +42,7 @@ function everything(level = 'earth'): GameState {
   state.run.frenzy = 10;
   state.run.dare = 'quick';
   state.stats.raids = 1;
+  state.stats.stunts = 1;
   state.run.souvenirs = ['boots'];
   state.garage.built = true;
   state.garage.levels = state.garage.levels.map(() => 1);

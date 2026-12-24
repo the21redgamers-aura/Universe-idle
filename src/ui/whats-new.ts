@@ -8,6 +8,7 @@ import { captainOnFoot, lookOf, weaponArt } from './art/looks.ts';
 import { partArt, wholeMachine } from './art/machine.ts';
 import type { Doodle } from './art/pen.ts';
 import { stickerArt } from './art/stickers.ts';
+import { bitArt } from './art/bits.ts';
 import { boxArt, ourFlagArt, portraitArt, rockArt } from './art/scene.ts';
 import { openDialog } from './dialog.ts';
 import { el } from './dom.ts';
@@ -17,6 +18,7 @@ const ART: Record<NewsDef['id'], (state: GameState) => Doodle> = {
   raid: () => icon('lunchbox'),
   hide: () => boxArt(),
   rock: () => rockArt(),
+  stunts: () => bitArt('meatball'),
   stickers: () => stickerArt('star'),
   showdown: (s) => lookOf(s.levelId).boss(),
   builds: (s) => buildArt(s.levelId, 5),

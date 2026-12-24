@@ -127,6 +127,9 @@ export interface RunState {
   /** Seconds until the pantry can be raided again, and seconds left of the raid that is going on. */
   raidIn: number;
   raidLeft: number;
+  /** Bonks on the thing in front of this place, and seconds until there is a new one. */
+  stuntHits: number;
+  stuntIn: number;
   /** Bonks without a break, and how long the next one can take. */
   combo: number;
   comboLeft: number;
@@ -235,6 +238,9 @@ export interface Stats {
   /** Letters answered. */
   letters: number;
   secretsFound: number;
+  /** Things in front of a place that went off, and how many different ones. */
+  stunts: number;
+  stuntsSeen: number;
   /** Raids started, the snacks caught in them, and the most points in one. */
   raids: number;
   snacksCaught: number;
@@ -332,6 +338,8 @@ export interface GameState {
   golden: string[];
   /** Little things found on the maps. */
   secrets: string[];
+  /** Places whose own thing went off at least once. */
+  stunts: string[];
   /** Challenges won, by id. */
   trophies: string[];
   /** The other levels, by id. */
@@ -406,6 +414,8 @@ export function newRun(level: LevelDef, start: string): RunState {
     letterIn: LETTERS.firstSeconds,
     souvenirs: [],
     raidIn: 0,
+    stuntHits: 0,
+    stuntIn: 0,
     raidLeft: 0,
     combo: 0,
     comboLeft: 0,
@@ -526,6 +536,8 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       bossesBeaten: 0,
       letters: 0,
       secretsFound: 0,
+      stunts: 0,
+      stuntsSeen: 0,
       raids: 0,
       snacksCaught: 0,
       bestRaid: 0,
@@ -543,6 +555,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
     showdowns: SHOWDOWNS.map(() => 0),
     golden: [],
     secrets: [],
+    stunts: [],
     trophies: [],
     parked: {},
   };

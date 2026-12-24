@@ -1085,6 +1085,27 @@ const CHECKS = {
     is(await page.locator('.play-stage').isVisible(), 'no game');
     await page.getByRole('button', { name: 'Put it back' }).click();
     is(await card.isHidden(), 'the postcard is still there');
+    // A country of yours on the map does the same.
+    await page.locator('#land-norway').click();
+    is(await page.locator('.dialog h2').first().textContent() === 'Fish Delivery', 'the map does not open the game of Norway');
+  }],
+  'the thing in front of a place: a few bonks right on it, and it goes off': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.settings.tutorial = false;
+    s.settings.newsSeen = 99;
+    s.stats.territoriesEver = 20;
+    s.run.conquered = 12;
+    s.run.territoryDamage = 0;
+    return s;
+  }, async (page) => {
+    const { x, y, width, height } = await page.locator('.battlefield').boundingBox();
+    const said = page.getByText('It was very small at the top of the hill.').first();
+    for (let i = 0; i < 25 && !(await said.isVisible()); i++) {
+      await page.mouse.click(x + width * 0.585, y + height * 0.8);
+      await wait(90);
+    }
+    is(await said.isVisible(), 'the snowball did not roll');
+    is((await hideThen(page)).stats.stunts === 1, 'it went off more than once');
   }],
   'little things on the map: one click finds one, and it pays once': [WIDE, () => {
     const s = MOMENTS.middle.state();

@@ -146,6 +146,16 @@ const BITS: Record<string, [Draw, Ink?]> = {
   melon: [(p) => p.blob([-28, -8, 28, -8, 20, 14, 0, 22, -20, 14], { fill: 'red', ink: 'green' }).dot(-9, 2, 2).dot(3, 7, 2).dot(12, 1, 2)],
   crab: [(p) => { p.oval(0, 4, 23, 14, { fill: 'red' }).line([-7, -8, -8, -18], { width: 2 }).dot(-8, -19, 3).line([7, -8, 8, -18], { width: 2 }).dot(8, -19, 3); for (const s of [-1, 1]) { p.line([s * 20, 0, s * 32, -10], { width: 3 }).blob([s * 32, -10, s * 28, -24, s * 40, -26, s * 42, -12], { fill: 'red' }).line([s * 16, 14, s * 24, 24], { width: 2.6 }).line([s * 22, 9, s * 33, 16], { width: 2.6 }); } }, 'red'],
   corn: [(p) => p.blob([-10, 24, -14, -6, 0, -32, 14, -6, 10, 24], { fill: 'yellow' }).line([-4, -18, -5, 14], { width: 1.8 }).line([5, -18, 5, 14], { width: 1.8 }).blob([-10, 28, -22, 4, -8, 6, 0, 28], { fill: 'green', ink: 'green' }).blob([10, 28, 22, 4, 8, 6, 0, 28], { fill: 'green', ink: 'green' })],
+  cheeseWheel: [(p) => {
+    p.circle(0, 0, 34, { fill: 'yellow' }).circle(0, 0, 27, { ink: 'gray', width: 2 }).shape([0, 0, 33, -12, 34, 10], { fill: 'paper', width: 2 });
+    for (const [x, y, r] of [[-14, -12, 5], [-16, 9, 6.5], [4, 17, 4.5], [5, -17, 4]]) p.circle(x, y, r, { fill: 'paper', width: 2 });
+  }],
+  discoBall: [(p) => {
+    p.circle(0, 0, 32, { fill: 'pink' });
+    for (const y of [-19, -7, 7, 19]) p.line([-Math.sqrt(1024 - y * y), y, Math.sqrt(1024 - y * y), y], { width: 2 });
+    for (const w of [10, 23]) p.oval(0, 0, w, 32, { width: 2 });
+    p.shape([-14, -20, -4, -20, -6, -9, -16, -9], { fill: 'paper', width: 1 }).shape([13, 0, 22, 0, 20, 10, 12, 10], { fill: 'yellow', width: 1 });
+  }],
   boulder: [boulder, 'red'],
   bush: [(p) => p.blob([-34, 20, -38, 0, -22, -16, -4, -24, 18, -18, 36, -2, 34, 20], { fill: 'green' }).line([-14, 2, -8, -6, -2, 2], { width: 2 }).line([10, 8, 16, 0, 22, 8], { width: 2 }), 'red'],
   pie: [(p) => p.shape([-26, 2, 26, 2, 18, 20, -18, 20], { fill: 'faint' }).blob([-31, 2, -20, -14, 0, -20, 20, -14, 31, 2], { fill: 'yellow' }).line([-8, -10, -5, -3], { width: 2 }).line([2, -12, 4, -4], { width: 2 })],

@@ -618,7 +618,7 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .next-place b { display: block; color: inherit; }
 .next-art { width: 28px; height: 26px; }
 .next-art svg, .next-art img { width: 100%; height: 100%; display: block; }
-.land.open { cursor: pointer; }
+.land.open, .land.taken { cursor: pointer; }
 .land.open .land-shape { stroke: var(--red); stroke-width: 4; stroke-dasharray: 9 7; }
 .land-hit { fill: transparent; }
 /* Your army on its way to the next place, with the trail behind it. */

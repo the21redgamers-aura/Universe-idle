@@ -76,6 +76,8 @@ export function arriveAtTarget(state: GameState): void {
   run.siege = null;
   run.capitalTime = 0;
   run.bestTry = 0;
+  run.stuntHits = 0;
+  run.stuntIn = 0;
   run.wall = atCapital(state) ? fullWall(state) : 0;
   run.road = '';
   run.roads = roadsHere(state);
@@ -648,6 +650,7 @@ export function turnedPage(state: GameState, seed: number, now: number, pen: str
   next.showdowns = state.showdowns;
   next.golden = state.golden;
   next.secrets = state.secrets;
+  next.stunts = state.stunts;
   // They know how all of it works by now.
   next.progress.notesDone = { ...old?.notesDone, world: false };
   next.progress.firstCapitalDone = true;

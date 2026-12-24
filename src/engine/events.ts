@@ -12,6 +12,8 @@ export type GameEvent =
   /** The last Guy on this level gives you one. */
   | { type: 'highFive'; loot: number }
   | { type: 'megaBonk'; damage: number }
+  /** The thing in front of a place went off. */
+  | { type: 'stunt'; id: string; first: boolean; damage: number }
   | { type: 'golden'; weapon: number }
   | { type: 'bought'; weapon: number; count: number; /** Nobody in the family ever had one. */ first: boolean; by: 'player' | 'captain' }
   | { type: 'upgraded'; id: string; /** A captain nobody in the family ever hired. */ newFace: boolean; by: 'player' | 'quartermaster' }

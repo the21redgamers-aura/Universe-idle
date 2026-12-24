@@ -1,6 +1,6 @@
 /** What was added to the game, oldest first. New ones go at the end: a save remembers how many it has seen. */
 export interface NewsDef {
-  id: 'raid' | 'souvenirs' | 'garage' | 'letters' | 'choose' | 'weather' | 'captains' | 'hats' | 'gadgets' | 'flag' | 'hide' | 'stickers' | 'showdown' | 'builds' | 'race' | 'golden' | 'mega' | 'march' | 'rock';
+  id: 'raid' | 'souvenirs' | 'garage' | 'letters' | 'choose' | 'weather' | 'captains' | 'hats' | 'gadgets' | 'flag' | 'hide' | 'stickers' | 'showdown' | 'builds' | 'race' | 'golden' | 'mega' | 'march' | 'rock' | 'stunts';
   title: string;
   text: string;
 }
@@ -24,6 +24,7 @@ export const WHATS_NEW: NewsDef[] = [
   { id: 'mega', title: 'MEGA BONK', text: 'Bonk 50 times without a break, and see what falls out of the sky.' },
   { id: 'march', title: 'A real map', text: 'Guy bought an atlas. The countries look like countries now, and your army marches over them.' },
   { id: 'rock', title: 'A third kind of raid', text: 'They run off with their snacks. A huge rock follows your mouse, and it is not here to talk.' },
+  { id: 'stunts', title: 'Meatballs, melons, a train', text: 'Something stands in front of every place now. Bonk it a few times and stand back.' },
 ];
 /** More than this at once is homework. The newest ones win. */
 export const NEWS_AT_ONCE = 6;

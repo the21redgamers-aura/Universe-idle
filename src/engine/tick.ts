@@ -41,6 +41,7 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
   run.nukeCooldown = Math.max(0, run.nukeCooldown - dt);
   run.raidIn = Math.max(0, run.raidIn - dt * gearMult(state, 'refill'));
   run.raidLeft = Math.max(0, run.raidLeft - dt);
+  run.stuntIn = Math.max(0, run.stuntIn - dt);
   tickCombo(state, dt);
   for (let i = 0; i < run.moves.length; i++) run.moves[i] = Math.max(0, run.moves[i] - dt * (roadOf(state).moves ?? 1) * gearMult(state, 'moves'));
 

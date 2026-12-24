@@ -18,6 +18,8 @@ import { handArt } from './art/icons.ts';
 import { bitArt } from './art/bits.ts';
 import { machineBase, machineTool, toolSpot } from './art/machine.ts';
 import { NOT_SNACKS, RAID, SNACKS } from '../data/raids.ts';
+import { STUNT, STUNTS, type StuntDef } from '../data/stunts.ts';
+import { stuntHere } from '../engine/stunts.ts';
 import type { Catch, Raid, Slam, Snack } from '../engine/raids.ts';
 import { saucerArt, visitorArt } from './art/space.ts';
 import { gagArt, wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
@@ -61,6 +63,8 @@ const VIEW_BACK = 0.95;
 /** The giant machine stands behind the army: where, how tall next to the picture, and how far back in 3D. */
 const GIANT = { x: 0.43, tall: 0.6, back: 0.6, units: 190, hopMs: 900, copies: 9 };
 /** The count over Guy's head, and the rock that comes down at the end of it. */
+/** The thing in front of a place: where it stands, how big it is, and how much it swells before it goes off. */
+const STAND = { x: 0.585, size: 0.62, swells: 0.55, hopEvery: 2600, locals: 5, many: 11 };
 const COMBO = { radius: 0.06, above: 1.28, closeFrom: 0.8, rock: 0.42, fallMs: 330, hopMs: 420, shakeMs: 260, wordX: 0.45, wordY: 0.47 };
 const ROW_BACK = 0.85;
 /** The line about rock, paper, scissors under it. */
@@ -101,6 +105,21 @@ interface Shot {
   mega?: boolean;
 }
 
+/** Something on its way because of a stunt: along the ground, down from the sky, or up from below. */
+interface Mover {
+  does: 'roll' | 'drive' | 'run' | 'toss' | 'fall' | 'up';
+  art: Doodle;
+  born: number;
+  life: number;
+  x: number;
+  toX: number;
+  size: number;
+  spin: number;
+  /** Everybody jumps when it gets there. */
+  loud?: boolean;
+  done?: boolean;
+}
+
 interface Squad {
   territory: Territory;
   art: Doodle;
@@ -129,6 +148,8 @@ export interface BattlefieldHooks {
   /** Something was caught in a raid. Returns the loot. */
   caught(points: number): number;
   raidOver(raid: Raid): void;
+  /** The thing in front of a place was bonked. */
+  nudge(): void;
   /** The big rock of a raid came down on this many. */
   slam(count: number): void;
   /** False if it did not count. */
@@ -196,6 +217,8 @@ export class Battlefield {
   private saucerHit = { i: 0, at: -1e9 };
 
   raid: Raid | null = null;
+  private movers: Mover[] = [];
+  private nudged = -1e9;
   /** What the ruler threw, and what happened to it: 0 is still coming, or when Guy hit it. */
   private lunch: { art: Doodle; born: number; back: number; spin: number } | null = null;
   private nextLunch = 0;
@@ -352,12 +375,134 @@ export class Battlefield {
       });
       return got ? this.showCatch(got, x, y) : this.bonk();
     }
+    const stunt = this.stuntSpot();
+    if (stunt && Math.hypot(x - stunt.x, y - stunt.y) < Math.max(28, stunt.size * 0.62)) return void this.nudge();
     const saucer = this.saucers().find((s) => Math.hypot(x - s.x, y - s.y) < s.radius);
     if (saucer) return this.shoot(saucer);
     const captain = this.captains().find((c) => Math.abs(x - c.x) < c.size * 0.36 && y < c.y && y > c.y - c.size * 1.2);
     if (captain) this.say(captain.who);
     const weak = this.weakSpot();
     this.bonk(weak !== null && Math.hypot(x - weak.x, y - weak.y) < weak.radius * 1.15);
+  }
+
+  /** Bonk the thing in front of the place. False when nothing stands there. */
+  nudge(): boolean {
+    if (!this.stuntSpot()) return false;
+    const loot = this.hooks.bonk(false);
+    if (loot === null) return true;
+    this.showBonk(loot, false);
+    this.nudged = performance.now();
+    this.hooks.nudge();
+    return true;
+  }
+
+  private stuntSpot(): { def: StuntDef; art: Doodle; x: number; y: number; size: number } | null {
+    if (!this.state || this.raid || !this.state.progress.unlocked.shop) return null;
+    const def = stuntHere(this.state);
+    if (!def) return null;
+    const size = this.enemyUnit() * STAND.size * (1 + (STAND.swells * this.state.run.stuntHits) / STUNT.bonks);
+    return { def, art: bitArt(def.art), x: this.width * STAND.x, y: this.height * GROUND - size / 2, size };
+  }
+
+  private drawStunt(frame: number): void {
+    const spot = this.stuntSpot();
+    if (spot) {
+      const { art, x, y, size } = spot;
+      const { still } = this.motion;
+      const since = this.now - this.nudged;
+      const shake = still || since > 320 ? 0 : Math.sin(since / 22) * 0.22 * (1 - since / 320);
+      // A small hop now and then: it wants to be bonked.
+      const beat = this.now % STAND.hopEvery;
+      const hop = !still && this.state.run.stuntHits === 0 && beat < 420 ? Math.sin((beat / 420) * Math.PI) * size * 0.2 : 0;
+      this.drawBit(art, x, y - hop, size, shake, frame);
+      if (this.state.run.stuntHits > 0) {
+        const { ctx } = this;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = COLORS.yellow;
+        ctx.beginPath();
+        ctx.arc(x, y, size * 0.66, -Math.PI / 2, -Math.PI / 2 + (TAU * this.state.run.stuntHits) / STUNT.bonks);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    this.movers = this.movers.filter((mover) => this.drawMover(mover, frame));
+  }
+
+  private drawMover(mover: Mover, frame: number): boolean {
+    const { does, art, size, x, toX } = mover;
+    const t = (this.now - mover.born) / mover.life;
+    if (t < 0) return true;
+    const ground = this.height * GROUND;
+    if (t >= 1) {
+      if (does === 'toss' || does === 'fall') this.lands(toX, ground - size * 0.3, does === 'toss' ? 9 : 2, Boolean(mover.loud));
+      return false;
+    }
+    if (does === 'fall') this.drawBit(art, x + (toX - x) * t, -size + (ground + size * 0.5) * t * t, size, mover.spin * t, frame);
+    else if (does === 'toss') this.drawBit(art, x + (toX - x) * t, ground - size / 2 - Math.sin(t * Math.PI) * this.height * 0.45, size * (1 + t * 0.9), mover.spin * t, frame);
+    else if (does === 'up') {
+      if (!mover.done) this.lands(x, ground, 1, Boolean(mover.loud));
+      mover.done = true;
+      this.drawBit(art, x + (toX - x) * t, ground + size * 0.4 - Math.sin(t * Math.PI) * this.height * 0.5, size, mover.spin * t, frame);
+    } else {
+      // Slow at first, and then nobody can stop it.
+      const at = x + (toX - x) * (does === 'run' ? t : t * t);
+      if (mover.loud && !mover.done && at > this.width * 0.76) {
+        mover.done = true;
+        this.lands(this.width * 0.8, ground - this.enemyUnit() * 0.4, 9, true);
+      }
+      if (does === 'run') {
+        const hop = Math.abs(Math.sin(this.now / 85 + mover.spin)) * size * 0.14;
+        this.put(art, at, ground - hop, size / 100, frame, { stride: Math.sin(this.now / 70 + mover.spin) });
+      } else this.drawBit(art, at, ground - size / 2 - (does === 'drive' ? Math.abs(Math.sin(this.now / 60)) * 2 : 0), size, does === 'roll' ? (at - x) / (size / 2) : 0, frame);
+    }
+    return true;
+  }
+
+  private lands(x: number, y: number, stars: number, loud: boolean): void {
+    this.addStars(x, y, stars);
+    if (!loud) return;
+    this.landed = this.now;
+    const unit = this.enemyUnit();
+    this.add({ kind: 'burst', x, y: y - unit * 0.1, vx: 0, vy: 0, size: unit * 0.9, turn: random(0, 1), life: 220 });
+    for (const side of [-1, 1]) this.add({ kind: 'poof', x: x + side * unit * 0.5, y: this.height * GROUND - unit * 0.12, vx: side * 90, vy: -14, size: unit * 0.5, turn: 0, life: 600 });
+  }
+
+  /** It goes off. */
+  private stunt(id: string, damage: number): void {
+    const def = STUNTS[id];
+    if (!def || !this.unit) return;
+    const { width } = this;
+    const unit = this.enemyUnit();
+    const size = unit * STAND.size * (1 + STAND.swells);
+    const [art, small] = [bitArt(def.art), bitArt(def.flies ?? def.art)];
+    const start = width * STAND.x;
+    const born = performance.now();
+    if (!this.motion.still) {
+      const go = (mover: Partial<Mover>): void => void this.movers.push({ does: 'roll', art, born, life: 950, x: start, toX: width + size, size, spin: 0, ...mover });
+      const all = Array.from({ length: STAND.many }, (_, i) => i);
+      if (def.does === 'roll' || def.does === 'drive') go({ does: def.does, loud: true });
+      else if (def.does === 'toss') go({ does: 'toss', toX: width * 0.82, life: 700, spin: 7, loud: true });
+      else if (def.does === 'chase') {
+        go({ life: 1100 });
+        const local = bitArt(id);
+        for (let i = 0; i < STAND.locals; i++) go({ does: 'run', art: local, x: -unit * (0.5 + i * 0.75), toX: width + unit * (STAND.locals - i), life: 1900, size: unit * 0.95, spin: i * 1.7, loud: i === 0 });
+      } else if (def.does === 'rain') {
+        go({ does: 'up', toX: start + width * 0.12, life: 900, size: size * 0.8, spin: 5 });
+        for (const i of all) go({ does: 'fall', art: small, x: width * random(0.66, 0.95), toX: width * random(0.68, 0.97), born: born + 260 + i * 75, life: random(420, 560), size: unit * random(0.34, 0.5), spin: random(-4, 4), loud: i === 2 });
+      } else {
+        for (const i of all) {
+          const x = width * (0.7 + 0.25 * ((i % 4) / 3)) + random(-8, 8);
+          go({ does: 'up', art: small, x, toX: x + random(-0.05, 0.05) * width, born: born + Math.floor(i / 4) * 190 + (i % 4) * 45, life: random(700, 900), size: unit * random(0.34, 0.5), spin: random(-5, 5), loud: i === 0 });
+        }
+      }
+    }
+    this.lastWord = born + 1000;
+    this.effects = this.effects.filter((effect) => effect.kind !== 'word');
+    const [x, y] = [width * COMBO.wordX, this.height * COMBO.wordY];
+    this.add({ kind: 'word', text: `${def.name}!`, x, y, vx: 0, vy: -12, size: clamp(this.height * 0.115, 28, 64), turn: -0.05, life: 1300, color: COLORS.red });
+    this.add({ kind: 'number', text: `${format(damage, this.state.settings.numberStyle)} damage`, x, y: y + clamp(this.height * 0.1, 26, 54), vx: 0, vy: -12, size: clamp(this.height * 0.065, 19, 32), turn: 0, life: 1300, color: COLORS.red });
   }
 
   /** The keyboard's way to catch: the lowest one. False when there was nothing to catch. */
@@ -845,6 +990,7 @@ export class Battlefield {
   onEvent(event: GameEvent): void {
     const now = performance.now();
     if (event.type === 'megaBonk') this.megaBonk(event.damage);
+    if (event.type === 'stunt') this.stunt(event.id, event.damage);
     if (event.type === 'bought') this.hops[event.weapon] = now;
     else if (event.type === 'trampled') this.stampede = now;
     else if (event.type === 'strike') this.machineStrikes(event);
@@ -1033,6 +1179,7 @@ export class Battlefield {
     if (started) this.drawCaptains(frame);
     if (started) this.drawMachine(frame);
     this.drawGuy(frame);
+    if (started) this.drawStunt(frame);
     if (started) this.drawShots(frame);
     this.drawSaucers(frame);
     if (started) this.drawLunch(frame);
