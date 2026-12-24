@@ -423,9 +423,10 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
   .weapon { grid-template-columns: minmax(0, 1fr) auto 116px; }
 }
 @media (max-width: 480px) {
-  .topbar { flex-wrap: nowrap; column-gap: 12px; }
-  .big-number { font-size: 34px; }
-  .mid-number { font-size: 23px; }
+  .topbar { flex-wrap: nowrap; column-gap: 8px; }
+  .elsewhere:not([hidden]) + .mute { margin: 0 -4px 0 -8px; }
+  .big-number { font-size: 32px; }
+  .mid-number { font-size: 22px; }
   .top-medals { font-size: 18px; }
   .top-medals svg { width: 22px; height: 27px; }
   .modes-label { display: none; }
@@ -539,4 +540,11 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
   .army .controls { gap: 6px; }
   .army .controls .modes-label { display: none; }
   .army .controls .mode { padding-inline: 7px; font-size: 17px; min-width: 44px; }
+}
+
+/* On a phone the three ways to fight get a line of their own. */
+@media (max-width: 859px) {
+  .strip:has(.stances:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .stances { grid-column: 1 / -1; justify-content: center; }
+  .stances .mode { min-height: 44px; }
 }
