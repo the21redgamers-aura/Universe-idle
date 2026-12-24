@@ -19,6 +19,11 @@ const ICONS = {
   medal,
   soundOn: (p: Pen) => { p.shape([-20, -7, -9, -7, 4, -19, 4, 19, -9, 7, -20, 7], { fill: 'main' }).arc(6, 0, 10, -50, 50).arc(6, 0, 19, -50, 50); },
   soundOff: (p: Pen) => { p.shape([-20, -7, -9, -7, 4, -19, 4, 19, -9, 7, -20, 7], { fill: 'faint' }).line([12, -9, 26, 9]).line([26, -9, 12, 9]); },
+  hint: (p: Pen) => {
+    p.blob([-13, -2, -15, -18, 0, -29, 15, -18, 13, -2, 7, 8, 7, 14, -7, 14, -7, 8], { fill: 'yellow' }).line([-7, 19, 7, 19]).line([-5, 24, 5, 24]).line([-4, 12, -5, -4, 0, -9, 5, -4, 4, 12], { width: 2 });
+  },
+  bigger: (p: Pen) => { for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) p.line([x * 6, y * 6, x * 20, y * 20], { width: 3 }).line([x * 20, y * 9, x * 20, y * 20, x * 9, y * 20], { width: 3 }); },
+  smaller: (p: Pen) => { for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) p.line([x * 6, y * 6, x * 20, y * 20], { width: 3 }).line([x * 6, y * 17, x * 6, y * 6, x * 17, y * 6], { width: 3 }); },
   star: (p: Pen) => {
     const points: number[] = [];
     for (let i = 0; i < 10; i++) points.push(Math.cos(i * 0.628 - 1.571) * (i % 2 ? 8 : 19), Math.sin(i * 0.628 - 1.571) * (i % 2 ? 8 : 19));

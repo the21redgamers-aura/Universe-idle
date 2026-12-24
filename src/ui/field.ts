@@ -14,8 +14,9 @@ import type { Battlefield } from './battlefield.ts';
 import { withCard } from './cards.ts';
 import type { Coach } from './coach.ts';
 import { Bar, button, el, setClass, setHidden, setHtml, setOff, setText } from './dom.ts';
+import { bestHint } from './hint.ts';
 import type { Part, Ui } from './ui.ts';
-import { lostWorld, nextGoal, number, siegeEstimate } from './words.ts';
+import { lostWorld, number, siegeEstimate } from './words.ts';
 
 const MESSAGE_MS = 5200;
 /** With more messages waiting, each one still stays this long: enough to read a joke. */
@@ -43,15 +44,6 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
     if (startSiege(ui.game.state, ui.game.emit)) ui.refresh();
   }, 'Siege!');
   const estimate = el('div', 'siege-estimate');
-  const goalText = el('span');
-  const goal = el('div', 'goal', goalText);
-  // The newest weapon is at the bottom of the shop, often out of sight. This brings it up.
-  goal.addEventListener('click', () => {
-    if (!goal.classList.contains('shows')) return;
-    ui.openTab('army');
-    const weapons = document.querySelectorAll('.weapon:not(.mystery)');
-    weapons[weapons.length - 1]?.scrollIntoView({ block: 'center', behavior: battlefield.motion.still ? 'auto' : 'smooth' });
-  });
   const redButton = button('red-button', () => {
     if (nuke(ui.game.state, ui.game.emit)) ui.refresh();
   });
@@ -78,11 +70,28 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   const telescope = button('telescope-button big ready', () => ui.lookUp());
   telescope.innerHTML = `${toSvg(icon('telescope'))}<span>Telescope: free</span>`;
   const landing = el('div', 'landing');
-  const corner = el('div', 'corner', telescope, landing, siegeButton, estimate, goal, coach.note, messages);
+  const corner = el('div', 'corner', telescope, landing, siegeButton, estimate, coach.note, messages);
   const buffs = el('div', 'buffs');
 
   // ---- the one button on the first page
-  const bonkButton = button('bonk-button big', startBonk, 'Bonk.');
+  const bonkButton = button('bonk-button big', (event) => {
+    // A mouse or finger already bonked on the way down. This is for the keyboard.
+    if (event.detail === 0) startBonk();
+  }, 'Bonk.');
+  // Bonks the moment it is pressed, and goes on while held, just like the battlefield itself.
+  let holding = 0;
+  const letGo = (): void => {
+    clearInterval(holding);
+    holding = 0;
+  };
+  bonkButton.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    letGo();
+    startBonk();
+    holding = window.setInterval(startBonk, 1000 / RULES.bonk.holdPerSecond);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'pointerleave']) bonkButton.addEventListener(type, letGo);
+  window.addEventListener('blur', letGo);
   bonkButton.id = 'bonk';
 
   const stances = STANCES.map((stance) => {
@@ -109,8 +118,19 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   stanceBox.setAttribute('role', 'group');
   stanceBox.setAttribute('aria-label', 'How your army fights');
 
-  const strip = el('div', 'strip', stanceBox, bonkButton, buffs);
-  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, target, corner), strip);
+  const hintButton = button('tool', () => {
+    coach.hint(coach.current() === 'hint' ? null : bestHint(ui.game.state));
+    ui.refresh();
+  });
+  hintButton.innerHTML = `${toSvg(icon('hint'))}<span>Hint</span>`;
+  withCard(hintButton, () => ({ title: 'Hint', lines: ['Looks at your whole army and tells you the best next step.'] }), false);
+  const fullButton = button('tool', () => ui.toggleFight());
+  const tools = el('div', 'tools', hintButton, fullButton);
+
+  const bigLoot = el('div', 'big-loot');
+
+  const strip = el('div', 'strip', stanceBox, bonkButton, el('div', 'strip-end', buffs, tools));
+  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner), strip);
   root.setAttribute('aria-label', 'Battlefield');
 
   const waiting: { text: string; kind: string }[] = [];
@@ -165,7 +185,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
         } else {
           bar.set(1 - run.territoryDamage / current.health);
           const seconds = secondsToCapture(state);
-          setText(status, unlocked.rates && Number.isFinite(seconds) ? `falls in ${formatTime(seconds)}${stampedesHelp(state, seconds) ? ', mostly by stampede' : ''}` : `${number(state, current.health - run.territoryDamage, 'up')} health left`);
+          setText(status, state.settings.showTimes && unlocked.rates && Number.isFinite(seconds) ? `falls in ${formatTime(seconds)}${stampedesHelp(state, seconds) ? ', mostly by stampede' : ''}` : `${number(state, current.health - run.territoryDamage, 'up')} health left`);
         }
       }
       if (current) {
@@ -178,18 +198,17 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
           setClass(siegeButton, 'ready', armySiegeShare(state) >= 0.6);
         }
       }
-      // One text at a time: a lesson goes first.
-      const next = coach.current() || run.siege ? null : nextGoal(state);
-      setHidden(goal, next === null);
-      if (next) setText(goalText, next);
-      const shows = next?.startsWith('Next up: your first') ?? false;
-      setClass(goal, 'shows', shows);
-      goal.title = shows ? 'Click to see it in the shop' : '';
       if (!current) for (const element of [siegeButton, estimate]) setHidden(element, true);
       setHtml(buffs, [
         run.frenzy > 0 ? `War Frenzy ${RULES.drops.frenzyMult}x: ${formatTime(run.frenzy)}` : '',
         run.fever > 0 ? `Bonk Fever ${RULES.drops.feverMult}x: ${formatTime(run.fever)}` : '',
       ].filter(Boolean).map((tag) => `<span class="tag">${tag}</span>`).join(''));
+      setHidden(tools, !unlocked.shop);
+      const big = ui.fightIsBig();
+      if (big) setText(bigLoot, `${number(state, run.loot, 'down')} loot`);
+      setHtml(fullButton, toSvg(icon(big ? 'smaller' : 'bigger')));
+      fullButton.setAttribute('aria-label', big ? 'Back to the whole page' : 'Watch the fight on the full screen');
+      fullButton.title = big ? 'Back to the whole page (Escape)' : 'Watch the fight on the full screen';
       const red = special(state, 'bigRedButton');
       setHidden(redButton, !red || atCapital(state));
 

@@ -15,18 +15,21 @@ import { Bar, button, el, holdToRepeat, setClass, setHidden, setHtml, setOff, se
 import type { Part, Ui } from './ui.ts';
 import { cost, number, offerLines, offerName, priceLine, weaponLines } from './words.ts';
 
-const MODES: { mode: BuyMode; label: string; late: boolean }[] = [
-  { mode: 1, label: '1', late: false },
-  { mode: 10, label: '10', late: false },
-  // These two wait for the first prestige (section 14).
-  { mode: 100, label: '100', late: true },
-  { mode: 'max', label: 'Max', late: true },
-  { mode: 'next', label: 'To next upgrade', late: false },
+const MODES: { mode: BuyMode; label: string }[] = [
+  { mode: 1, label: '1' },
+  { mode: 10, label: '10' },
+  { mode: 100, label: '100' },
+  { mode: 'max', label: 'Max' },
+  { mode: 'next', label: 'To next upgrade' },
 ];
 /** How many mystery weapons to show. */
 const SILHOUETTES = 2;
 /** After a finger leaves the upgrade row, wait this long before moving anything. */
 const TOUCH_REST_MS = 1000;
+/** A bought upgrade leaves its gap this long. Then the rest slides over, and clicks count again a moment later. */
+const GAP_MS = 110;
+const SLIDE_MS = 130;
+const GUARD_MS = 170;
 
 export function offerArt(ui: Ui, offer: Offer | { kind: Offer['kind']; index: number }): Doodle {
   const { numbers, id } = levelOf(ui.game.state);
@@ -45,8 +48,8 @@ const HOVER_REST_MS = 7000;
 
 export function createShop(ui: Ui): Part {
   let mode: BuyMode = 1;
-  const modeButtons = MODES.map(({ mode: value, label, late }) => ({
-    value, late,
+  const modeButtons = MODES.map(({ mode: value, label }) => ({
+    value,
     element: button('mode', () => {
       mode = value;
       ui.refresh();
@@ -58,21 +61,20 @@ export function createShop(ui: Ui): Part {
 
   const { numbers } = levelOf(ui.game.state);
   const stronger = formatPercent(numbers.captainMult - 1);
-  const limit = formatPercent(RULES.autoBuy.maxShareOfLoot);
-  const switchButton = (label: string, key: 'captainsOn' | 'quartermasterOn', card: string[]): HTMLButtonElement => {
+  const switchButton = (label: string, key: 'captainsOn' | 'quartermasterOn', card: () => string[]): HTMLButtonElement => {
     const element = button('switch', () => {
       const { settings } = ui.game.state;
       settings[key] = !settings[key];
       ui.refresh();
     }, label);
-    withCard(element, () => ({ title: label, lines: card }), false);
+    withCard(element, () => ({ title: label, lines: card() }), false);
     return element;
   };
-  const captainsSwitch = switchButton('Captains', 'captainsOn', [
-    `Turns all captains on or off at once. They buy the best deal among their own weapons, and only when it costs ${limit} of your loot or less. They skip a bad deal when a much better one is worth saving for. Saving up for something big? Give them a break. The ${stronger} strength they give stays.`,
+  const captainsSwitch = switchButton('Captains', 'captainsOn', () => [
+    `Turns all captains on or off at once. They buy when one weapon costs ${formatPercent(ui.game.state.settings.captainShare)} of your loot or less. You can change that on the Captains tab. The ${stronger} strength they give stays either way.`,
   ]);
-  const quartermasterSwitch = switchButton(buyerName(ui.game.state), 'quartermasterOn', [
-    `Buys upgrades, team-ups and captains for you when they cost ${limit} or less of your loot.`,
+  const quartermasterSwitch = switchButton(buyerName(ui.game.state), 'quartermasterOn', () => [
+    `Buys upgrades, team-ups and captains for you when they cost ${formatPercent(ui.game.state.settings.quartermasterShare)} of your loot or less. You can change that on the Captains tab.`,
   ]);
   const foldSwitch = button('mode', () => {
     const { settings } = ui.game.state;
@@ -100,8 +102,6 @@ export function createShop(ui: Ui): Part {
       const { state } = ui.game;
       const { progress, settings, run } = state;
       const { weapons } = levelOf(state);
-      const later = progress.prestiges > 0;
-      if (!later && (mode === 100 || mode === 'max')) mode = 1;
       // These rows sit above the weapons. They never push a Recruit button away while someone is using it.
       const idle = performance.now() - lastPress;
       const settled = idle > (list.matches(':hover') ? HOVER_REST_MS : PRESS_REST_MS);
@@ -109,8 +109,7 @@ export function createShop(ui: Ui): Part {
         if (!wanted || settled) setHidden(element, !wanted);
       };
       appear(modes, Boolean(progress.unlocked.rates));
-      for (const { value, late, element } of modeButtons) {
-        setHidden(element, late && !later);
+      for (const { value, element } of modeButtons) {
         element.setAttribute('aria-pressed', String(mode === value));
       }
       const hired = run.captains.some(Boolean);
@@ -123,7 +122,7 @@ export function createShop(ui: Ui): Part {
 
       offerRow.update(settled);
       const total = might(state);
-      const best = progress.unlocked.rates ? bestDeal(state) : -1;
+      const best = progress.unlocked.rates && settings.showBestDeal ? bestDeal(state) : -1;
       const isSmall = weapons.map((_, i) => run.owned[i] > 0 && weaponMight(state, i) * globalMult(state) < total * RULES.smallWeapons.share);
       const small = isSmall.filter(Boolean).length;
       const foldable = small >= RULES.smallWeapons.from;
@@ -208,7 +207,7 @@ class WeaponCard {
       return done;
     });
 
-    this.root = el('div', 'weapon', about, this.captain, this.buy, el('div', 'weapon-bar', this.bar.root, this.barText));
+    this.root = el('div', 'weapon', about, this.buy, el('div', 'weapon-bar', this.bar.root, this.barText), this.captain);
     if (weapon.special) this.root.dataset.special = weapon.special.kind;
     const content = () => ({
       title: weapon.name,
@@ -275,8 +274,8 @@ class Silhouette {
 }
 
 /**
- * The upgrade row, cheapest first. While you point at it nothing moves: bought ones leave a gap
- * and new ones join at the end, so a second click never buys something you did not mean to.
+ * The upgrade row, cheapest first. While you point at it, new ones join at the end and a bought one leaves a gap
+ * for a blink before the rest slide over. Clicks right after such a move do nothing, so you never buy by accident.
  */
 class OfferRow {
   readonly root: HTMLElement;
@@ -288,6 +287,9 @@ class OfferRow {
   private pointing = false;
   private restUntil = 0;
   private open = false;
+  /** When each bought upgrade left, and when the row last moved. */
+  private readonly goneAt = new Map<string, number>();
+  private movedAt = -1e9;
   private readonly ui: Ui;
 
   constructor(ui: Ui) {
@@ -318,6 +320,8 @@ class OfferRow {
   private makeChip(offer: Offer): HTMLButtonElement {
     const { ui } = this;
     const buy = (): void => {
+      // The row just moved under the pointer, so this click was meant for the one before.
+      if (performance.now() - this.movedAt < GUARD_MS) return;
       const chip = this.chips.get(offer.id);
       if (chip && buyOffer(ui.game.state, chip.offer, ui.game.emit)) ui.refresh();
     };
@@ -354,6 +358,21 @@ class OfferRow {
     return element;
   }
 
+  /** Let the others glide to their new place instead of jumping. */
+  private slide(now: number): void {
+    this.movedAt = now;
+    if (document.documentElement.classList.contains('still')) return;
+    const before = new Map([...this.chips].map(([id, { element }]) => [id, element.getBoundingClientRect()]));
+    queueMicrotask(() => {
+      for (const [id, { element }] of this.chips) {
+        const from = before.get(id);
+        const to = element.getBoundingClientRect();
+        if (!from || (from.left === to.left && from.top === to.top)) continue;
+        element.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: 'none' }], { duration: SLIDE_MS, easing: 'ease-out' });
+      }
+    });
+  }
+
   update(mayAppear: boolean): void {
     const { state } = this.ui.game;
     const current = offers(state);
@@ -363,7 +382,11 @@ class OfferRow {
     const live = new Map(current.map((offer) => [offer.id, offer]));
     const wanted = current.map((offer) => offer.id);
     if (this.frozen()) {
-      this.order = [...this.order, ...wanted.filter((id) => !this.order.includes(id))];
+      const now = performance.now();
+      for (const id of this.order) if (!live.has(id) && !this.goneAt.has(id)) this.goneAt.set(id, now);
+      const stays = this.order.filter((id) => live.has(id) || now - this.goneAt.get(id)! < GAP_MS);
+      if (stays.length < this.order.length) this.slide(now);
+      this.order = [...stays, ...wanted.filter((id) => !stays.includes(id))];
     } else if (wanted.join() !== this.order.join()) {
       this.order = wanted;
     }
@@ -371,6 +394,7 @@ class OfferRow {
       if (this.order.includes(id)) continue;
       this.chips.get(id)!.element.remove();
       this.chips.delete(id);
+      this.goneAt.delete(id);
     }
     this.order.forEach((id, at) => {
       const offer = live.get(id);

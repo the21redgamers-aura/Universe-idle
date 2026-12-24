@@ -2,7 +2,7 @@
 import type { Game } from '../game.ts';
 import type { Sound } from './sound.ts';
 
-export type TabId = 'army' | 'map' | 'legends' | 'more';
+export type TabId = 'army' | 'captains' | 'map' | 'legends' | 'more';
 
 export interface Ui {
   game: Game;
@@ -13,6 +13,9 @@ export interface Ui {
   currentTab(): TabId;
   /** A short message on the battlefield. It goes away by itself. */
   say(text: string, kind?: 'good' | 'bad'): void;
+  /** The fight on the whole screen, and back. */
+  toggleFight(): void;
+  fightIsBig(): boolean;
   confirmRetire(): void;
   /** Where to? Shows every level you can visit. */
   openTravel(): void;

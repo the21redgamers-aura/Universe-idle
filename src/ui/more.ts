@@ -192,7 +192,7 @@ function createStats(ui: Ui): Part {
 
 // ---------------------------------------------------------------- settings
 
-type Toggle = 'sound' | 'reducedMotion' | 'screenShake' | 'bonkWords' | 'dark' | 'tutorial' | 'autoSiege';
+type Toggle = 'sound' | 'reducedMotion' | 'screenShake' | 'bonkWords' | 'dark' | 'tutorial' | 'autoSiege' | 'showTimes' | 'showBestDeal';
 const TOGGLES: { key: Toggle; label: string; about: string; when?: (state: GameState) => boolean }[] = [
   { key: 'sound', label: 'Sound', about: '' },
   { key: 'dark', label: 'Dark mode', about: 'Chalk on a blackboard. Same doodles.' },
@@ -200,6 +200,8 @@ const TOGGLES: { key: Toggle; label: string; about: string; when?: (state: GameS
   { key: 'screenShake', label: 'Screen shake', about: 'A tiny nudge when you bonk.' },
   { key: 'bonkWords', label: 'Bonk words', about: 'BONK, THWACK and BOP.' },
   { key: 'tutorial', label: 'Tutorial', about: 'A note and an arrow whenever something new shows up.' },
+  { key: 'showTimes', label: 'Time estimates', about: 'How long until a place falls, or until you can pay for something.' },
+  { key: 'showBestDeal', label: 'Best deal tag', about: 'Marks the weapon that gives the most might for your loot.' },
   {
     key: 'autoSiege', label: 'Auto-siege', about: 'Starts a siege by itself when your army can win it alone.',
     when: (state) => Boolean(state.progress.unlocked.siege),

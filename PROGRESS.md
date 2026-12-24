@@ -72,6 +72,29 @@
 
 Simulator with achievements on (average of 5 seeds): active 1.9 to 2.1 h, casual 2.4 to 2.5 h, check-in 4.3 to 4.5 h. First retirement 21 to 33 min. All inside the Phase 4 row of section 21.
 
+## Player wishes (24 December, after the user played it)
+In this order. Tick off here when it was used in a real browser.
+- [x] Bonk button glitches when clicked fast
+- [x] Fewer automatic hints; a small Hint button that looks at the game and says the best next step
+- [x] Time estimates off unless switched on
+- [x] Choose at what share of the loot captains and the Quartermaster buy
+- [x] A Captains page
+- [x] Fullscreen for the fight
+- [x] Max buy from the start
+- [x] Clear records for medals and territories
+- [ ] Medals: explain them, and permanent upgrades to spend them on again and again
+- [x] Card text never covered or cut once a captain is hired
+- [x] Bought upgrades move away faster
+- [ ] Grammar of all text
+- [ ] Maps with a little more detail
+- [ ] Weapon abilities you press
+- [ ] Notebook minigames, with an idea per country
+- [ ] The Galaxy
+- [ ] The Universe
+- [ ] The Multiverse
+- [ ] Known weak spots: late territories alike, start of space, Ceres, Blorbs without stakes
+- [ ] Only after all that: a setting for another graphics style (3D)
+
 ## Decisions
 - **Captains cooperate (change from the plan).** The plan says each captain buys its weapon whenever one costs 25% or
   less of your loot. Played literally, captains keep spending a quarter of the savings on weak old weapons, so nobody can

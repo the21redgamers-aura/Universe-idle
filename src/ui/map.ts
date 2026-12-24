@@ -120,5 +120,5 @@ function targetLine(ui: Ui): string {
   const left = `${number(state, target.health - run.territoryDamage, 'up')} health left`;
   const seconds = secondsToCapture(state);
   const place = `${run.conquered + 1} of ${conquestOrder(state).length}`;
-  return Number.isFinite(seconds) ? `${left}, about ${formatTime(seconds)}. Number ${place}${state.progress.prestiges > 0 ? `, starting from ${startOf(state).name}` : ''}.` : `${left}. Number ${place}.`;
+  return state.settings.showTimes && Number.isFinite(seconds) ? `${left}, about ${formatTime(seconds)}. Number ${place}${state.progress.prestiges > 0 ? `, starting from ${startOf(state).name}` : ''}.` : `${left}. Number ${place}.`;
 }

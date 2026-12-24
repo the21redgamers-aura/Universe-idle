@@ -90,6 +90,9 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; overflow: hidden; }
+/* Fast clicking should never select text. Codes and text boxes still can be. */
+body { user-select: none; -webkit-user-select: none; }
+input, textarea { user-select: text; -webkit-user-select: text; }
 body, button, input, textarea { font-family: 'Patrick Hand', 'Comic Sans MS', cursive; font-size: 17px; line-height: 1.25; color: var(--gray); }
 h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
 h2 { font-weight: 400; font-size: 24px; color: var(--blue); }
@@ -150,7 +153,18 @@ b { font-weight: 400; color: var(--blue); }
 .telescope-button { display: flex; align-items: center; gap: 8px; padding: 4px 16px 4px 8px; font-size: 22px; pointer-events: auto; }
 .telescope-button svg { width: 44px; height: 46px; }
 .strip .bonk-button { grid-column: 2; }
-.strip .buffs { grid-column: 3; }
+.strip-end { grid-column: 3; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tools { display: flex; gap: 2px; margin-left: auto; }
+.tool { display: flex; align-items: center; gap: 2px; min-width: 40px; min-height: 40px; padding: 2px 4px; background: none; border: 0; color: var(--blue); cursor: pointer; }
+.tool svg { width: 30px; height: 34px; }
+/* The fight on the whole screen. */
+.page.fight-big .field { position: fixed; inset: 0; z-index: 20; padding: 8px 18px 12px; background: var(--paper); }
+.page.fight-big .corner { max-width: 340px; }
+.page.fight-big .target { max-width: 420px; }
+.page.fight-big .target-name { font-size: 28px; }
+.page.fight-big .target-status { font-size: 19px; }
+.big-loot { display: none; }
+.page.fight-big .big-loot { display: block; position: absolute; top: 2px; left: 50%; translate: -50%; font-size: 30px; color: var(--blue); font-variant-numeric: tabular-nums; pointer-events: none; }
 .bonk-button { min-width: 130px; min-height: 44px; padding: 2px 16px; font-size: 24px; }
 .page:not(.has-shop) .field { margin: 0 auto; width: 100%; grid-template-rows: minmax(0, 78%) auto; }
 
@@ -159,11 +173,8 @@ b { font-weight: 400; color: var(--blue); }
 .target-name { color: var(--red); font-size: 19px; line-height: 1.1; }
 .target .bar { margin: 3px 0 2px auto; }
 .target-status { font-size: 16px; font-variant-numeric: tabular-nums; }
-.target-name, .target-status, .siege-estimate, .goal { text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper), 0 0 5px var(--paper); }
+.target-name, .target-status, .siege-estimate { text-shadow: 0 0 3px var(--paper), 0 0 3px var(--paper), 0 0 5px var(--paper), 0 0 5px var(--paper); }
 .siege-button { pointer-events: auto; margin: 4px 0 0 2px; background: var(--paper); font-size: 24px; color: var(--red); border-color: var(--red); }
-.goal { padding: 1px 4px; font-size: 16px; line-height: 1.2; }
-.goal.shows { pointer-events: auto; cursor: pointer; }
-.goal.shows:hover span { text-decoration: underline; }
 .goal span { -webkit-box-decoration-break: clone; box-decoration-break: clone; background: linear-gradient(transparent 58%, color-mix(in srgb, var(--yellow) 45%, transparent) 58% 92%, transparent 92%); }
 .siege-estimate { padding: 2px 6px 3px; font-size: 16px; line-height: 1.15; background: var(--sheet); border-radius: 8px 5px 9px 4px; }
 .red-button { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; min-height: 44px; padding: 2px 12px 2px 6px; background: var(--paper); border: 2.5px solid var(--red); border-radius: var(--wonky); color: var(--red); cursor: pointer; font-variant-numeric: tabular-nums; }
@@ -213,6 +224,7 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 }
 .page[data-tab='army'] .panel:not(.army),
 .page[data-tab='map'] .panel:not(.map),
+.page[data-tab='captains'] .panel:not(.captains),
 .page[data-tab='legends'] .panel:not(.legends),
 .page[data-tab='more'] .panel:not(.more) { display: none; }
 
@@ -257,11 +269,12 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .best-deal { margin-left: 6px; padding: 0 6px; font-size: 15px; white-space: nowrap; color: #333; background: var(--yellow); border-radius: 8px 5px 9px 4px; }
 .buy-count, .buy-gain { font-size: 15px; }
 .buy[aria-disabled='false'] .buy-gain { color: #14693a; }
-.weapon-bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
+.weapon-bar { grid-column: 1 / 3; grid-row: 2; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.weapon:has(.captain[hidden]) .weapon-bar { grid-column: 1 / -1; }
 .weapon-bar .bar { flex: 1; height: 11px; }
 .bar-text { min-width: 66px; text-align: right; font-size: 15px; line-height: 1; font-variant-numeric: tabular-nums; }
-.captain { grid-column: 2; grid-row: 1; width: 46px; min-height: 58px; padding: 1px; background: var(--paper); border: 2px solid var(--green); border-radius: 12px 9px 13px 8px; cursor: pointer; }
-.captain-face { display: block; height: 38px; }
+.captain { grid-column: 3; grid-row: 2; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 6px; background: var(--paper); border: 2px solid var(--green); border-radius: 12px 9px 13px 8px; cursor: pointer; }
+.captain-face { display: block; width: 34px; height: 34px; }
 .captain-face svg { width: 100%; height: 100%; }
 .captain-state { font-size: 15px; line-height: 1; color: var(--green); }
 .captain.resting { border-color: var(--faint); border-style: dashed; }
@@ -270,6 +283,24 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .mystery { display: flex; gap: 9px; border-style: dashed; border-color: var(--faint); cursor: help; }
 .mystery .weapon-name { color: var(--gray); }
 .shadow svg { filter: brightness(0) opacity(0.78); }
+
+/* ---------------------------------------------------------------- captains */
+
+.bosses { display: grid; gap: 10px; }
+.boss { padding: 9px 12px; background: var(--sheet); border: 2px solid var(--gray); border-radius: var(--wonky); }
+.boss-head { display: flex; align-items: center; justify-content: space-between; font-size: 20px; }
+.boss .modes { margin-top: 6px; }
+.share-slider { flex: 1; min-width: 110px; accent-color: var(--blue); }
+.crew { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.crew li { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: var(--sheet); border: 2px solid var(--gray); border-radius: var(--wonky); }
+.crew li:nth-child(even) { border-radius: var(--wonky2); }
+.crew-face { flex: none; width: 58px; height: 62px; }
+.crew-face svg { width: 100%; height: 100%; }
+.crew-words { flex: 1; min-width: 0; }
+.crew-words b { font-size: 19px; }
+.crew .away { border-style: dashed; border-color: var(--faint); }
+.crew .away .crew-face { opacity: 0.45; }
+.crew .switch.ready { background: var(--yellow); color: #333; }
 
 /* ---------------------------------------------------------------- map */
 
@@ -419,6 +450,7 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 }
 @keyframes unfold { from { transform: perspective(900px) rotateX(-88deg); filter: brightness(0.75); } }
 @media (min-width: 1250px) {
+  .bosses, .crew { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .weapons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .weapon { grid-template-columns: minmax(0, 1fr) auto 116px; }
 }
@@ -434,7 +466,7 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
   .modes .mode { padding: 4px 9px; }
 }
 @media (pointer: coarse) {
-  .mode, .switch, .offers-more { min-height: 44px; min-width: 44px; }
+  .mode, .switch, .offers-more, .tool, .captain { min-height: 44px; min-width: 44px; }
   .note-close { min-height: 44px; margin: -10px -8px -14px 4px; padding: 10px 10px 0; }
 }
 

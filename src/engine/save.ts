@@ -160,6 +160,9 @@ function checked(raw: RawSave): GameState {
   // Every id counts for loot, so only real ones, and each of them once.
   const real = Object.values(LEVELS).flatMap((level) => level.achievements.map((a) => a.id));
   state.achievements = [...new Set(state.achievements)].filter((id) => real.includes(id));
+  for (const name of ['captainShare', 'quartermasterShare'] as const) {
+    if (!(state.settings[name] > 0 && state.settings[name] <= 1)) state.settings[name] = RULES.autoBuy.maxShareOfLoot;
+  }
   if (levelId === 'earth' && state.progress.fastest === 0) state.progress.fastest = state.stats.fastestLevel;
   return state;
 }

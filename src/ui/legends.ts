@@ -11,7 +11,7 @@ import { withCard } from './cards.ts';
 import { openDialog } from './dialog.ts';
 import { button, el, setClass, setHidden, setOff, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
-import { capitalized, medals as medalText, number, perkShort, places, stuckLine } from './words.ts';
+import { capitalized, medals as medalText, number, perkShort, places } from './words.ts';
 
 /** "2.3x", or "4%" when the step is too small to see as a multiplier. */
 function stronger(state: GameState, ratio: number): string {
@@ -147,7 +147,7 @@ export function createLegends(ui: Ui): Part {
         ? `Retire now for ${medalText(state, medals)}. Everything gets ${stronger(state, medalMult(state, progress.medalsEarned + medals) / medalMult(state))} stronger, for good.`
         : `You would get ${medalText(state, medals)}. ${guyName(generationOf(state))} can retire at ${RULES.prestige.minMedals}.`);
       setText(retireHint, progress.prestiges > 0
-        ? `This run: ${run.conquered} taken. Family record: ${progress.recordTerritories}.${ready && run.conquered <= progress.recordTerritories && !stuckLine(state) ? ' It pays to beat the record first.' : ''}`
+        ? `This run: ${places(state, run.conquered)}. Most in one run so far: ${progress.recordTerritories}. Most ${levelOf(state).medalWord[1]} from one run: ${number(state, Math.max(0, ...progress.family.map((a) => a.medals)))}.`
         : `${capitalized(levelOf(state).medalWord[1])} grow with all the loot you earn in one run.`);
       setHidden(perksBox, progress.prestiges === 0);
       setHidden(wallBox, progress.prestiges === 0);

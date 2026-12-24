@@ -15,8 +15,9 @@ export const RULES = {
   },
 
   autoBuy: {
-    /** Captains and the Quartermaster only spend up to this share of the loot. */
+    /** Captains and the Quartermaster only spend up to this share of the loot, until the player picks another one. */
     maxShareOfLoot: 0.25,
+    shares: [0.05, 0.1, 0.25, 0.5, 1],
     /** Captains also skip anything that gives less might per loot than the best deal in the shop, divided by this. */
     worstDeal: 10,
   },
@@ -56,18 +57,19 @@ export const RULES = {
     feats: { wireSeconds: 1, overkillSeconds: 25, soCloseShare: 0.95, awayHours: 8 },
   },
 
-  /** When the "Next up" line starts to mention something. */
-  goals: {
-    /** Owning this many of a weapon. */
-    captainNear: 14,
-    /** Things further away than this are not worth saving for yet. */
-    farSeconds: 900,
-    /** A new weapon this close is mentioned even when it is a good time to retire. */
-    soonSeconds: 180,
-    medalsNear: 4,
-    /** Waiting longer than this for a wall or a territory counts as stuck, if retiring makes you this much stronger. */
-    stuckSeconds: 420,
-    stuckRetireMult: 1.5,
+  /** Waiting longer than this for a wall or a territory counts as stuck, if retiring makes you this much stronger. */
+  goals: { stuckSeconds: 420, stuckRetireMult: 1.5 },
+
+  /** The Hint button. */
+  hint: {
+    /** A siege is worth trying with this many hits a second on the glowing spot. */
+    easyHits: 2,
+    /** Things that add less than this share of might are not worth a hint. */
+    smallestGain: 0.004,
+    /** Saving up makes sense for something this close, and this much better than what you could buy now. */
+    saveSeconds: 150,
+    worthSaving: 3,
+    showSeconds: 20,
   },
 
   /** How long the retirement scene takes, the first time and later. */

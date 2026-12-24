@@ -1,7 +1,9 @@
 /** Shows the tutorial: a note taped to the battlefield, and a hand-drawn marker around the thing it talks about. */
 import { LESSONS, lessonsWaiting, nextLesson, type Lesson, type LessonContext } from './lessons.ts';
 import { doodle, toSvg } from './art/pen.ts';
-import { button, el, setHidden, setText } from './dom.ts';
+import { RULES } from '../data/rules.ts';
+import type { Hint } from './hint.ts';
+import { button, el, setClass, setHidden, setText } from './dom.ts';
 import { dialogOpen } from './dialog.ts';
 import type { Ui } from './ui.ts';
 
@@ -17,6 +19,8 @@ export interface Coach {
   note: HTMLElement;
   /** Id of the lesson on the page. */
   current(): string | null;
+  /** Show the answer of the Hint button, with the same note and marker as a lesson. */
+  hint(hint: Hint | null): void;
   update(): void;
 }
 
@@ -30,8 +34,12 @@ export function createCoach(ui: Ui, layer: HTMLElement): Coach {
   let shownFor = 0;
   let last = performance.now();
 
+  let asked: Hint | null = null;
+  let askedAt = 0;
+
   const finish = (): void => {
-    if (lesson) ui.game.state.progress.notesDone[lesson.id] = true;
+    if (asked) asked = null;
+    else if (lesson) ui.game.state.progress.notesDone[lesson.id] = true;
   };
   const close = button('note-close', () => {
     finish();
@@ -51,10 +59,10 @@ export function createCoach(ui: Ui, layer: HTMLElement): Coach {
   /** Things in a row point down from above, so the arrow never covers a neighbor. */
   let inRow = false;
   function findTarget(): DOMRect | null {
-    for (const selector of lesson?.point ?? []) {
+    for (const selector of (asked ?? lesson)?.point ?? []) {
       if (selector === `.tab-${ui.currentTab()}`) continue;
       const element = document.querySelector(selector);
-      if (!element) continue;
+      if (!element || (ui.fightIsBig() && !element.closest('.field'))) continue;
       const box = element.getBoundingClientRect();
       if (box.width === 0 || box.height === 0) continue;
       const frame = element.closest('.panel')?.getBoundingClientRect();
@@ -80,16 +88,28 @@ export function createCoach(ui: Ui, layer: HTMLElement): Coach {
     arrow.dataset.from = inRow && above ? 'top' : box.left > ARROW + 14 ? 'left' : innerWidth - box.right > ARROW + 14 ? 'right' : above ? 'top' : 'bottom';
   }
 
+  /** Play the little pop again for the new note. */
+  function pop(): void {
+    note.style.animation = 'none';
+    void note.offsetWidth;
+    note.style.animation = '';
+  }
+
   return {
     note,
-    current: () => lesson?.id ?? null,
+    current: () => (asked ? 'hint' : lesson?.id ?? null),
+    hint(hint) {
+      asked = hint;
+      askedAt = performance.now();
+      pop();
+    },
     update() {
       const { state } = ui.game;
       const context = lessonContext(ui);
       const now = performance.now();
       const passed = Math.min(1, (now - last) / 1000);
       last = now;
-      if (lesson && !lesson.stays && !dialogOpen()) {
+      if (lesson && !asked && !lesson.stays && !dialogOpen()) {
         shownFor += passed;
         if (shownFor > (lessonsWaiting(state, context) > 1 ? READING_SECONDS_BUSY : READING_SECONDS)) finish();
       }
@@ -97,13 +117,13 @@ export function createCoach(ui: Ui, layer: HTMLElement): Coach {
       if (next !== lesson) {
         lesson = next;
         shownFor = 0;
-        // Play the little pop again for the new note.
-        note.style.animation = 'none';
-        void note.offsetWidth;
-        note.style.animation = '';
+        pop();
       }
-      setHidden(note, lesson === null);
-      if (lesson) setText(text, lesson.note(state, context));
+      if (asked && now - askedAt > RULES.hint.showSeconds * 1000) asked = null;
+      setHidden(note, asked === null && lesson === null);
+      setClass(note, 'hint', asked !== null);
+      if (asked) setText(text, asked.text);
+      else if (lesson) setText(text, lesson.note(state, context));
       moveSpot();
     },
   };

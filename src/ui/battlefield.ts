@@ -22,6 +22,8 @@ const WORDS = ['BONK', 'THWACK', 'BOP'];
 const WEAK_WORDS = ['CRACK', 'BONK!', 'CRUNCH'];
 /** Letters that hit the weak spot from the keyboard. C is taken by supply drops. */
 const WEAK_KEYS = 'FJDKSLAG';
+/** Bonk words come at most this often. */
+const WORD_GAP_MS = 420;
 const MAX_EFFECTS = 40;
 /** Stands in for the id of a world while someone else sits on it. */
 const INVADERS = 'invaders';
@@ -100,6 +102,10 @@ export class Battlefield {
   private unit = 0;
   private guyX = 0;
   private lastBonk = -1e9;
+  /** 1 for a single bonk, near 0 in a fast row of them. Keeps hammering from looking like a glitch. */
+  private punch = 1;
+  private swing = false;
+  private lastWord = -1e9;
   private looks: Looks = { hair: 0, hat: 0 };
   private looksKey = '';
   private hops: number[] = [];
@@ -200,13 +206,18 @@ export class Battlefield {
 
   private showBonk(loot: number, weakSpot: boolean): void {
     const now = performance.now();
+    this.punch = clamp((now - this.lastBonk - 60) / 260, 0.12, 1);
+    this.swing = !this.swing;
     this.lastBonk = now;
     const spot = weakSpot ? this.weakSpot() : null;
     const x = spot?.x ?? this.strikeX() + this.guyUnit() * 0.5;
     const y = spot?.y ?? this.height * GROUND - this.guyUnit() * 0.42;
     this.add({ kind: 'burst', x, y, vx: 0, vy: 0, size: this.guyUnit() * (weakSpot ? 1.1 : 0.75), turn: random(0, 1), life: 130 });
-    this.addStars(x, y, weakSpot ? 6 : 3);
-    if (this.motion.words) {
+    this.addStars(x, y, weakSpot ? 6 : this.punch < 0.5 ? 1 : 3);
+    // One word at a time: a pile of them covers Guy.
+    if (this.motion.words && (weakSpot || now - this.lastWord > WORD_GAP_MS)) {
+      this.lastWord = now;
+      this.effects = this.effects.filter((effect) => effect.kind !== 'word');
       const words = weakSpot ? WEAK_WORDS : WORDS;
       this.add({
         kind: 'word', text: words[Math.floor(Math.random() * words.length)],
@@ -217,7 +228,7 @@ export class Battlefield {
     }
     this.add({
       kind: 'number', text: `+${format(loot, this.state.settings.numberStyle)}`,
-      x: clamp(x + random(-24, 40), 30, this.width - 40), y: y - 16, vx: random(-8, 8), vy: -70,
+      x: clamp(x + random(-24, this.punch < 0.5 ? 90 : 40), 30, this.width - 40), y: y - 16, vx: random(-8, 8), vy: -70,
       size: clamp(this.height * 0.055, 17, 24), turn: 0, life: 850, color: COLORS.green,
     });
   }
@@ -344,7 +355,7 @@ export class Battlefield {
     ctx.save();
     const sinceBonk = now - this.lastBonk;
     if (this.motion.shake && !this.motion.still && sinceBonk < 110) {
-      const push = 2.5 * (1 - sinceBonk / 110);
+      const push = 2.5 * this.punch * (1 - sinceBonk / 110);
       ctx.translate(push, -push * 0.6);
     }
     if (lookOf(state.levelId).space) this.drawStars();
@@ -495,7 +506,11 @@ export class Battlefield {
     let pose: GuyPose = 'idle';
     let stretch = 1;
     let x = this.guyX;
-    if (since < 95) {
+    if (since < 210 && this.punch < 0.5) {
+      // Hammering: every click is one clear swing, back and forth, without the squash.
+      pose = this.swing || since > 95 ? 'hit' : 'windup';
+      stretch = 0.97;
+    } else if (since < 95) {
       // Contact on the very first frame: squash, then spring back.
       pose = 'hit';
       stretch = 0.84 + 0.16 * (since / 95);
@@ -566,7 +581,7 @@ export class Battlefield {
     const walkIn = this.motion.still ? 0 : 1 - easeOut((this.now - squad.born) / 900);
     const dizzy = gone >= 0 ? squad.members.length
       : Math.floor(((squad.territory.id === INVADERS ? run.retakeDamage : run.territoryDamage) / squad.territory.health) * (squad.members.length + 0.5));
-    const recoil = Math.max(0, 1 - (this.now - this.lastBonk) / 140);
+    const recoil = this.punch * Math.max(0, 1 - (this.now - this.lastBonk) / 140);
     squad.members.forEach((member, i) => {
       const order = squad.members.length - 1 - i;
       let x = this.width * (0.71 + 0.24 * member.x) + walkIn * this.width * 0.4;
@@ -604,7 +619,7 @@ export class Battlefield {
     const groundY = this.height * GROUND;
     const rise = this.motion.still ? 1 : easeOut((this.now - (this.squad?.born ?? 0)) / 700);
     const share = run.siege ? clamp(run.siege.damage / run.wall, 0, 1) : 0;
-    const jolt = run.siege ? Math.max(0, 1 - (this.now - this.lastBonk) / 120) * 4 : 0;
+    const jolt = run.siege ? Math.max(0, 1 - (this.now - this.lastBonk) / 120) * 4 * this.punch : 0;
     const wallY = groundY + (1 - rise) * WALL_HEIGHT * scale;
 
     // The ruler peeks over the top. For the last one that is Emperor Gregory himself.

@@ -219,7 +219,8 @@ export function autoBuy(state: GameState, emit: EventSink = ignoreEvents): void 
  */
 function captainsBuy(state: GameState, emit: EventSink): void {
   const { run } = state;
-  const { maxShareOfLoot: limit, worstDeal } = RULES.autoBuy;
+  const { worstDeal } = RULES.autoBuy;
+  const limit = state.settings.captainShare;
   const mult = weaponCostMult(state);
   const prices = run.owned.map((_, i) => (weaponUnlocked(state, i) ? weaponCost(state, i, 1, mult) : Infinity));
   const costs = prices.map((price, i) => (run.captains[i] && run.captainOn[i] ? price : Infinity));
@@ -250,7 +251,7 @@ function captainsBuy(state: GameState, emit: EventSink): void {
 function quartermasterBuys(state: GameState, emit: EventSink): void {
   for (;;) {
     const cheapest = offers(state)[0];
-    if (!cheapest || cheapest.cost > state.run.loot * RULES.autoBuy.maxShareOfLoot) return;
+    if (!cheapest || cheapest.cost > state.run.loot * state.settings.quartermasterShare) return;
     buyOffer(state, cheapest, emit, 'quartermaster');
   }
 }

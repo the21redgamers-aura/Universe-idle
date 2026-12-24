@@ -151,6 +151,13 @@ export interface Settings {
   autoSiege: boolean;
   captainsOn: boolean;
   quartermasterOn: boolean;
+  /** The share of the loot one thing may cost before captains or the Quartermaster leave it alone. */
+  captainShare: number;
+  quartermasterShare: number;
+  /** Show how long things take: "falls in 2m". */
+  showTimes: boolean;
+  /** Tag the best deal in the shop. */
+  showBestDeal: boolean;
   /** Hide weapons that hardly matter anymore. */
   foldSmall: boolean;
   backupReminderDone: boolean;
@@ -232,6 +239,10 @@ export function newSettings(): Settings {
     autoSiege: true,
     captainsOn: true,
     quartermasterOn: true,
+    captainShare: RULES.autoBuy.maxShareOfLoot,
+    quartermasterShare: RULES.autoBuy.maxShareOfLoot,
+    showTimes: false,
+    showBestDeal: true,
     foldSmall: false,
     backupReminderDone: false,
   };

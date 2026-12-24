@@ -24,6 +24,7 @@ import { createTicker } from './ui/ticker.ts';
 import { createMap } from './ui/map.ts';
 import { createMore, openBackupDialog, openRestoreDialog } from './ui/more.ts';
 import { openReport } from './ui/report.ts';
+import { createCaptains } from './ui/captains.ts';
 import { createShop } from './ui/shop.ts';
 import { Sound } from './ui/sound.ts';
 import { playReveal } from './ui/telescope.ts';
@@ -70,6 +71,15 @@ const ui: Ui = {
   currentTab: () => tab,
   say: (text, kind) => field.say(text, kind),
   confirmRetire: () => openRetireDialog(ui, retire),
+  toggleFight() {
+    const big = !page.classList.contains('fight-big');
+    setClass(page, 'fight-big', big);
+    // The browser may refuse, for example in a frame. The page still shows only the fight then.
+    if (big) document.documentElement.requestFullscreen?.().catch(() => {});
+    else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    refresh();
+  },
+  fightIsBig: () => page.classList.contains('fight-big'),
   openTravel: () => openTravelDialog(ui, travel, () => zoomOut(null)),
   lookUp,
 };
@@ -82,12 +92,13 @@ const topbar = createTopbar(ui);
 const coach = createCoach(ui, app);
 const field = createField(ui, battlefield, coach, () => battlefield.bonk());
 // These know the weapons, places and perks of one level, so another level gets new ones.
-const levelParts = () => ({ shop: createShop(ui), map: createMap(ui), legends: createLegends(ui), more: createMore(ui, applySettings) });
+const levelParts = () => ({ shop: createShop(ui), captains: createCaptains(ui), map: createMap(ui), legends: createLegends(ui), more: createMore(ui, applySettings) });
 let parts = levelParts();
 const ticker = createTicker(ui);
 
 const TABS: { id: TabId; label: string; ready: (state: GameState) => boolean }[] = [
   { id: 'army', label: 'Army', ready: (s) => Boolean(s.progress.unlocked.shop) },
+  { id: 'captains', label: 'Captains', ready: (s) => Boolean(s.progress.unlocked.captains) },
   { id: 'map', label: 'Map', ready: (s) => Boolean(s.progress.unlocked.map) },
   { id: 'legends', label: 'Legends', ready: (s) => Boolean(s.progress.unlocked.legends) },
   { id: 'more', label: 'More', ready: (s) => Boolean(s.progress.unlocked.shop) },
@@ -104,7 +115,7 @@ const reminder = el('div', 'reminder',
     refresh();
   }, 'No'));
 
-const page = el('div', 'page', banner, topbar.root, field.root, tabs, reminder, parts.shop.root, parts.map.root, parts.legends.root, parts.more.root, ticker.root);
+const page = el('div', 'page', banner, topbar.root, field.root, tabs, reminder, parts.shop.root, parts.captains.root, parts.map.root, parts.legends.root, parts.more.root, ticker.root);
 app.append(page);
 mountCards(app);
 mountDialogs(app);
@@ -217,6 +228,7 @@ function refresh(): void {
   topbar.update();
   if (unlocked.shop && tab === 'army') parts.shop.update();
   if (unlocked.map) parts.map.update();
+  if (tab === 'captains') parts.captains.update();
   if (tab === 'legends') parts.legends.update();
   if (tab === 'more') parts.more.update();
   ticker.update();
@@ -427,7 +439,10 @@ window.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || dialogOpen() || game.handedOver) return;
   const focus = document.activeElement;
   if ((focus instanceof HTMLInputElement && focus.type !== 'range') || focus instanceof HTMLTextAreaElement) return;
-  if (event.key === 'Escape') return hideCard();
+  if (event.key === 'Escape') {
+    if (ui.fightIsBig()) ui.toggleFight();
+    return hideCard();
+  }
   if (event.key === ' ') {
     if (usesSpace(focus)) return;
     event.preventDefault();
@@ -444,6 +459,10 @@ window.addEventListener('keydown', (event) => {
   } else if (event.key.toUpperCase() === battlefield.weakKey()) {
     battlefield.bonk(true);
   }
+});
+// Escape leaves the browser's full screen without telling the page.
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && ui.fightIsBig()) ui.toggleFight();
 });
 window.addEventListener('keyup', (event) => {
   if (event.key === ' ') holdingSpace = false;

@@ -9,7 +9,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
-export function button(className: string, onClick: () => void, ...children: (Node | string)[]): HTMLButtonElement {
+export function button(className: string, onClick: (event: MouseEvent) => void, ...children: (Node | string)[]): HTMLButtonElement {
   const element = el('button', className, ...children);
   element.type = 'button';
   element.addEventListener('click', onClick);

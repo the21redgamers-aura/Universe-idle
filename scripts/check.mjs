@@ -87,9 +87,13 @@ const CHECKS = {
     await page.locator('#buy-1').click();
     await wait(150);
     is((await hideThen(page)).run.owned[1] === 10, '"To next upgrade" did not buy up to 10');
-    is(!(await page.getByRole('button', { name: '100', exact: true }).isVisible()), '100 shows before the first prestige');
+    // Max is there from the start (asked for by the player).
+    await page.getByRole('button', { name: 'Max', exact: true }).click();
+    await page.locator('#buy-1').click();
+    await wait(150);
+    is((await hideThen(page)).run.owned[1] > 12, 'Max did not buy as many as it could');
   }],
-  'the upgrade row stays still under the mouse': [WIDE, { ...MIDDLE, loot: 6e6 }, async (page) => {
+  'a bought upgrade leaves at once, and a stray double click buys only one': [WIDE, { ...MIDDLE, loot: 6e6 }, async (page) => {
     const chips = page.locator('.offer:not(.gone)');
     const first = await chips.nth(0).getAttribute('id');
     const second = await chips.nth(1).getAttribute('id');
@@ -97,14 +101,14 @@ const CHECKS = {
     await page.mouse.move(400, 100);
     await chips.nth(0).hover();
     is(/2x stronger.*One bonk/s.test(await page.locator('#card').innerText()), 'the card has no real numbers');
-    await chips.nth(0).click();
-    await wait(300);
+    const owned = (await hideThen(page)).run;
+    await page.mouse.down(); await page.mouse.up(); await wait(60); await page.mouse.down(); await page.mouse.up();
+    await wait(450);
+    const after = (await hideThen(page)).run;
+    is(after.bonkUpgrades === owned.bonkUpgrades + 1 && after.armyUpgrades === owned.armyUpgrades, 'a double click bought something else too');
+    is((await page.locator(`#${first}`).count()) === 0, 'the gap did not close');
     const now = await page.locator(`#${second}`).boundingBox();
-    is(Math.abs(now.x - at.x) < 2, 'the next upgrade slid under the cursor');
-    is(await page.locator(`#${first}`).evaluate((e) => getComputedStyle(e).visibility === 'hidden'), 'the bought upgrade is still there');
-    await page.mouse.move(200, 300);
-    await wait(300);
-    is((await page.locator(`#${first}`).count()) === 0, 'the gap never closed');
+    is(now.x < at.x - 40, 'the next upgrade did not move up');
     await tab(page, 'More');
     await page.getByRole('button', { name: 'Collection' }).click();
     is((await page.locator('.collection li').first().innerText()).startsWith('Firm Grip'), 'Firm Grip is not in the Collection');
@@ -413,6 +417,52 @@ const CHECKS = {
     await page.getByRole('button', { name: 'Achievements' }).click();
     await wait(200);
     is(await page.locator('.achievements .done').count() > before, 'achievements are not saved');
+  }],
+  'bonking fast looks calm: one word at a time, nothing selected, nothing moves': [WIDE, MIDDLE, async (page) => {
+    const before = await hideThen(page);
+    const box = await page.locator('#bonk').boundingBox();
+    await page.mouse.move(box.x + 60, box.y + 20);
+    const at = () => page.evaluate(() => ['.stage', '.weapons', '.strip'].map((s) => JSON.stringify(document.querySelector(s).getBoundingClientRect())).join());
+    const start = await at();
+    for (let i = 0; i < 30; i++) { await page.mouse.down(); await wait(25); await page.mouse.up(); await wait(50); }
+    is(await at() === start, 'the page moved');
+    is(await page.evaluate(() => getSelection().toString()) === '', 'text got selected');
+    is((await hideThen(page)).stats.bonks - before.stats.bonks >= 28, 'clicks got lost');
+    await page.mouse.down(); await wait(1000); await page.mouse.up();
+    const held = (await hideThen(page)).stats.bonks;
+    await wait(400);
+    is((await hideThen(page)).stats.bonks === held, 'it goes on after letting go');
+  }],
+  'the Hint button names a next step and points at it': [WIDE, MIDDLE, async (page) => {
+    await page.getByRole('button', { name: 'Hint' }).click();
+    await wait(200);
+    is(/^(Buy|Save up for)/.test(await page.locator('.note-text').innerText()), `it says: ${await page.locator('.note-text').innerText()}`);
+    is(await page.locator('.spot').isVisible(), 'nothing is marked');
+    await page.getByRole('button', { name: 'Got it' }).click();
+    is(!/^(Buy|Save up for)/.test(await page.locator('.note').isVisible() ? await page.locator('.note-text').innerText() : ''), 'the hint stays');
+  }],
+  'the fight on the full screen, and back with Escape': [WIDE, MIDDLE, async (page) => {
+    await page.getByRole('button', { name: /full screen/ }).click();
+    await wait(300);
+    const size = await page.locator('.battlefield').boundingBox();
+    is(size.width > 1200 && size.height > 600, `the fight is only ${size.width} by ${size.height}`);
+    const before = (await hideThen(page)).stats.bonks;
+    await page.keyboard.press('Space');
+    is((await hideThen(page)).stats.bonks > before, 'no bonk in there');
+    await page.getByRole('button', { name: /whole page/ }).click();
+    await wait(300);
+    is(await page.locator('.weapons').isVisible() && (await page.locator('.battlefield').boundingBox()).width < 800, 'no way back');
+  }],
+  'the Captains tab: see them, and choose what they may spend': [WIDE, { ...LATE, perks: ['quartermaster'] }, async (page) => {
+    await tab(page, 'Captains');
+    is(await page.locator('.crew li:visible').count() >= 16, 'captains are missing');
+    await page.locator('.boss').first().getByRole('button', { name: '50%' }).click();
+    await page.locator('.boss').nth(1).getByRole('button', { name: '100%' }).click();
+    is((await page.locator('.boss').nth(1).innerText()).includes('as soon as you can afford it'), 'no words for 100%');
+    await page.locator('.crew li').first().getByRole('button').click();
+    const state = await hideThen(page);
+    is(state.settings.captainShare === 0.5 && state.settings.quartermasterShare === 1, 'the shares were not saved');
+    is(state.run.captainOn[0] === false, 'Gary still shops');
   }],
   'Space never retires anyone by accident': [WIDE, LATE, async (page) => {
     await tab(page, 'Legends');

@@ -3,12 +3,11 @@ import type { AchievementDef, PerkDef } from '../data/types.ts';
 import { hasAchievement, isSpoiler } from '../engine/achievements.ts';
 import { RULES } from '../data/rules.ts';
 import {
-  armySiegeShare, atCapital, bestDeal, bonkValue, canPrestige, conquestMult, conquestOrder, globalMult, isGoodTimeToRetire, levelIsDone, lootPerSec, medalMult, medalsFor, might, mightGain, nextMilestone, retakeHealth, runWithOffer, secondsToCapture,
-  siegeSeconds, weakSpotDamage, weaponCost, weaponMight, weaponUnlocked, type Offer, type OfferKind,
+  armySiegeShare, atCapital, bestDeal, bonkValue, canPrestige, conquestMult, conquestOrder, globalMult, levelIsDone, lootPerSec, medalMult, medalsFor, might, mightGain, nextMilestone, retakeHealth, runWithOffer, secondsToCapture,
+  siegeSeconds, weakSpotDamage, weaponCost, weaponMight, type Offer, type OfferKind,
 } from '../engine/formulas.ts';
-import { format, formatPercent, formatTime, guyName, type Rounding } from '../engine/num.ts';
-import { newLevelWaiting } from '../engine/travel.ts';
-import { buyerName, generationOf, levelOf, type GameState } from '../engine/state.ts';
+import { format, formatPercent, formatTime, type Rounding } from '../engine/num.ts';
+import { buyerName, levelOf, type GameState } from '../engine/state.ts';
 import type { AwayReport } from '../engine/offline.ts';
 
 export const number = (state: GameState, value: number, rounding: Rounding = 'round'): string =>
@@ -117,7 +116,7 @@ export function offerLines(state: GameState, offer: Offer): string[] {
   }
   if (offer.kind === 'captain') {
     const weapon = weapons[offer.index];
-    lines.push(`${weapon.captain}${weapon.captainNote ? ` (${weapon.captainNote})` : ''} buys ${weapon.plural} for you when one costs ${formatPercent(RULES.autoBuy.maxShareOfLoot)} or less of your loot, even while you are away. Captains agree on the best deal first.`);
+    lines.push(`${weapon.captain}${weapon.captainNote ? ` (${weapon.captainNote})` : ''} buys ${weapon.plural} for you when one costs ${formatPercent(state.settings.captainShare)} or less of your loot, even while you are away. Captains agree on the best deal first.`);
   }
   return lines;
 }
@@ -128,7 +127,7 @@ export function priceLine(state: GameState, price: number): string {
   const base = `Costs ${bold(cost(state, price))} loot.`;
   if (missing <= 0) return base;
   const income = lootPerSec(state);
-  return income > 0 ? `${base} Your army earns that in ${formatTime(missing / income)}.` : base;
+  return income > 0 && state.settings.showTimes ? `${base} Your army earns that in ${formatTime(missing / income)}.` : base;
 }
 
 export function weaponLines(state: GameState, i: number, count: number): string[] {
@@ -188,43 +187,8 @@ export function siegeEstimate(state: GameState): string {
   if (needed <= 5) return `${start} You'd need to bonk hard: about ${Math.ceil(needed)} hits a second on the glowing spot.`;
   const wait = secondsToWall(state);
   const stronger = `Get ${number(state, 1 / share, 'up')}x stronger`;
-  return Number.isFinite(wait) ? `${start} ${stronger}, or wait about ${formatTime(wait)}: the guys with spoons are digging.` : start;
-}
-
-/** The one thing worth aiming for now, or nothing while the battlefield already says it. */
-export function nextGoal(state: GameState): string | null {
-  const { run, progress } = state;
-  const { weapons, numbers } = levelOf(state);
-  if (!progress.unlocked.rates) return null;
-  if (levelIsDone(state)) return newLevelWaiting(state) ? 'Next up: the Telescope. It is free.' : null;
-  const goodTime = isGoodTimeToRetire(state);
-  const retiring = 'Next up: retiring! It is a good time. See Legends.';
-  if (goodTime && atCapital(state)) return retiring;
-  const stuck = stuckLine(state);
-  if (!goodTime && (stuck || atCapital(state))) return stuck;
-
-  // The first captain, once one is near.
-  const most = run.owned.reduce((best, count, i) => (count > run.owned[best] ? i : best), 0);
-  if (!progress.hiredEver.some(Boolean) && !run.captains.some(Boolean) && run.owned[most] >= RULES.goals.captainNear && run.owned[most] < numbers.captainAt) {
-    return `Next up: ${numbers.captainAt} ${weapons[most].plural} for your first captain. You have ${run.owned[most]}.`;
-  }
-
-  const fresh = weapons.findIndex((_, i) => run.owned[i] === 0 && weaponUnlocked(state, i));
-  if (fresh > 0) {
-    const price = weaponCost(state, fresh, 1);
-    const goal = `Next up: your first ${weapons[fresh].name}`;
-    if (price <= run.loot) return `${goal}. You can afford it!`;
-    const seconds = (price - run.loot) / lootPerSec(state);
-    if (seconds < (goodTime ? RULES.goals.soonSeconds : RULES.goals.farSeconds)) return `${goal}, in about ${formatTime(seconds)} if you save up.`;
-  }
-  if (goodTime) return retiring;
-
-  const now = medalsFor(state);
-  if (progress.prestiges === 0 && now >= RULES.goals.medalsNear && !canPrestige(state)) {
-    return `Next up: ${medals(state, RULES.prestige.minMedals)}, so ${guyName(generationOf(state))} can retire. You would get ${now} now.`;
-  }
-  const left = numbers.territoryHealth.length - run.conquered;
-  return left > 0 ? `Next up: ${left} more ${levelOf(state).placeWord[left === 1 ? 0 : 1]} to own it all.` : null;
+  if (!Number.isFinite(wait)) return start;
+  return state.settings.showTimes ? `${start} ${stronger}, or wait about ${formatTime(wait)}: the guys with spoons are digging.` : `${start} ${stronger}. The guys with spoons are digging, so it gets easier.`;
 }
 
 /** The invaders are sitting on a world: which one, how far along, and how long until it is back. */
