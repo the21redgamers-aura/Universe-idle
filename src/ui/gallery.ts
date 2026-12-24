@@ -3,6 +3,7 @@ import './style.css';
 import { EARTH } from '../data/levels/earth.ts';
 import { captainArt } from './art/captains.ts';
 import { defenderArt, gregoryArt } from './art/defenders.ts';
+import { ALL_ICONS, icon } from './art/icons.ts';
 import { toSvg, type Doodle } from './art/pen.ts';
 import { weaponArt } from './art/weapons.ts';
 import { wallArt } from './art/walls.ts';
@@ -27,3 +28,4 @@ section('Defenders', [
   ['Emperor Gregory', gregoryArt(), 'g-troop'],
 ]);
 section('Walls', territories.filter((t) => t.wall).map((t) => [t.wall!, wallArt(t.id), 'g-wall']));
+section('Icons and perks', ALL_ICONS.map((name) => [name, icon(name), 'g-item']));

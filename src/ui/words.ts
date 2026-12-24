@@ -1,0 +1,188 @@
+/** Turns game state into sentences with real numbers. No DOM, so it can be tested in Node. */
+import { RULES } from '../data/rules.ts';
+import {
+  armySiegeShare, bonkValue, conquestMult, globalMult, lootPerSec, might, mightGain, nextMilestone, runWithOffer,
+  siegeSeconds, weaponCost, weaponMight, type Offer, type OfferKind,
+} from '../engine/formulas.ts';
+import { format, formatPercent, formatTime, type Rounding } from '../engine/num.ts';
+import { levelOf, type GameState } from '../engine/state.ts';
+import type { AwayReport } from '../engine/offline.ts';
+
+export const number = (state: GameState, value: number, rounding: Rounding = 'round'): string =>
+  format(value, state.settings.numberStyle, rounding);
+export const cost = (state: GameState, value: number): string => number(state, value, 'up');
+
+/** 74.9% shows as 74%, and 99.9% never shows as 100%. */
+const percentDown = (share: number): string => formatPercent(share < 0.1 ? Math.floor(share * 1000) / 1000 : Math.floor(share * 100) / 100);
+
+const bold = (text: string): string => `<b>${text}</b>`;
+const change = (state: GameState, before: number, after: number): string =>
+  `${number(state, before)} to ${bold(number(state, after))}`;
+
+export interface OfferId {
+  kind: OfferKind;
+  index: number;
+  tier: number;
+}
+
+/** Offer ids are also what the Collection page remembers. */
+export function parseOffer(id: string): OfferId {
+  const [kind, index, tier] = id.split('-');
+  return { kind: kind as OfferKind, index: Number(index), tier: Number(tier ?? 0) };
+}
+
+export function offerName(state: GameState, { kind, index, tier }: OfferId): string {
+  const level = levelOf(state);
+  switch (kind) {
+    case 'weapon': return level.weapons[index].upgrades[tier];
+    case 'captain': return level.weapons[index].captain;
+    case 'teamUp': return level.teamUpNames[index];
+    case 'bonk': return level.bonkUpgradeNames[index];
+    case 'army': return level.armyUpgradeNames[index];
+  }
+}
+
+/** What it does, in general. Used on the Collection page, where before and after no longer apply. */
+export function offerEffect(state: GameState, { kind, index }: OfferId): string {
+  const { weapons, numbers } = levelOf(state);
+  switch (kind) {
+    case 'weapon': return `${weapons[index].plural} hit 2x harder.`;
+    case 'captain': return `${weapons[index].plural} are ${formatPercent(numbers.captainMult - 1)} stronger and get bought for you.`;
+    case 'teamUp': {
+      const [older, newer] = numbers.teamUps[index];
+      return `${weapons[newer].plural} get +${numbers.teamUpPercentPerUnit}% for each ${weapons[older].name} you own.`;
+    }
+    case 'bonk':
+      return index < RULES.bonk.doublingUpgrades
+        ? 'Bonks are 2x stronger.'
+        : `Each bonk also earns ${formatPercent(RULES.bonk.lootShare)} of your loot per second.`;
+    case 'army': return `Everything is ${numbers.armyUpgradeMult}x stronger.`;
+  }
+}
+
+/** "Rocks hit 2x harder." and "Rocks: 4.2K to 8.4K might." */
+export function offerLines(state: GameState, offer: Offer): string[] {
+  const { run } = state;
+  const { weapons, numbers } = levelOf(state);
+  const next = runWithOffer(run, offer);
+  const lines = [offerEffect(state, offer)];
+  if (offer.kind === 'bonk') {
+    lines.push(`One bonk: ${change(state, bonkValue(state), bonkValue(state, next))} loot.`);
+  } else if (offer.kind === 'army') {
+    lines.push(`Whole army: ${change(state, might(state), might(state, next))} might.`);
+  } else {
+    const weapon = offer.kind === 'teamUp' ? numbers.teamUps[offer.index][1] : offer.index;
+    const all = globalMult(state);
+    lines.push(`${weapons[weapon].plural}: ${change(state, weaponMight(state, weapon) * all, weaponMight(state, weapon, next) * all)} might.`);
+  }
+  if (offer.kind === 'teamUp') {
+    const older = numbers.teamUps[offer.index][0];
+    lines.push(`You own ${run.owned[older]} ${weapons[older].plural}.`);
+  }
+  if (offer.kind === 'captain') {
+    const weapon = weapons[offer.index];
+    lines.push(`${weapon.captain}${weapon.captainNote ? ` (${weapon.captainNote})` : ''} buys ${weapon.plural} for you when one costs ${formatPercent(RULES.autoBuy.maxShareOfLoot)} or less of your loot, even while you are away. Captains agree on the best deal first.`);
+  }
+  return lines;
+}
+
+/** "Costs 1.2K. You can pay for it in 2m 05s." */
+export function priceLine(state: GameState, price: number): string {
+  const missing = price - state.run.loot;
+  const base = `Costs ${bold(cost(state, price))} loot.`;
+  if (missing <= 0) return base;
+  const income = lootPerSec(state);
+  return income > 0 ? `${base} Your army earns that in ${formatTime(missing / income)}.` : base;
+}
+
+export function weaponLines(state: GameState, i: number, count: number): string[] {
+  const { run } = state;
+  const { weapons, numbers } = levelOf(state);
+  const weapon = weapons[i];
+  const total = might(state);
+  const mine = weaponMight(state, i) * globalMult(state);
+  const lines = [`<i>${weapon.shopLine}</i>`];
+  if (run.owned[i] > 0) {
+    lines.push(`Your ${run.owned[i]} make ${bold(number(state, mine))} might, ${formatPercent(total > 0 ? mine / total : 0)} of the army.`);
+  }
+  lines.push(`${count} more ${count === 1 ? 'adds' : 'add'} ${bold(number(state, mightGain(state, i, count)))} might. Each might earns 1 loot a second.`);
+  const at = nextMilestone(state, i);
+  if (at !== null) {
+    const tier = numbers.upgradeAt.indexOf(at);
+    const things: string[] = [];
+    if (tier >= 0) things.push(`the upgrade "${weapon.upgrades[tier]}"`);
+    if (at === numbers.captainAt && !run.captains[i] && state.progress.unlocked.captains) things.push(`the captain ${weapon.captain}`);
+    lines.push(`At ${at} owned: ${things.join(' and ') || 'something new'}.`);
+  }
+  if (weapon.special) lines.push(`${bold(`${weapon.special.name}:`)} ${weapon.special.text}`);
+  lines.push(priceLine(state, weaponCost(state, i, count)));
+  return lines;
+}
+
+// ---------------------------------------------------------------- sieges
+
+/** An honest guess at whether a siege works out, with the real number of bonks it would take. */
+export function siegeEstimate(state: GameState): string {
+  const { run, settings } = state;
+  const share = armySiegeShare(state);
+  if (share >= 1) {
+    return settings.autoSiege && state.progress.firstCapitalDone
+      ? 'Your army can do this alone.'
+      : 'Your army can do this alone. Go on, start it.';
+  }
+  const start = `Your army can do ${percentDown(share)} alone.`;
+  const seconds = siegeSeconds(state);
+  const perBonk = bonkValue(state) * conquestMult(state) * RULES.bonk.weakSpotMult;
+  const needed = ((1 - share) * run.wall) / perBonk / seconds;
+  const wait = Math.log(share) / Math.log(levelOf(state).numbers.siegeCampKeepPerMinute);
+  if (needed <= 2) return `${start} Bonk the glowing spot and you can win this.`;
+  if (needed <= 6) return `${start} You'd need to bonk hard: about ${Math.ceil(needed)} weak spot hits a second.`;
+  const waiting = share > 0 ? ` The spoon crew alone gets you there in about ${formatTime(wait * 60)}.` : '';
+  return `${start} Too early for bonking to save you.${waiting}`;
+}
+
+export function siegeLostLine(share: number): string {
+  const percent = percentDown(Math.min(share, 0.999));
+  if (share >= 0.9) return `So close! ${percent} of the wall was gone. You lost nothing.`;
+  if (share >= 0.5) return `${percent} of the wall was gone. You lost nothing, and the spoon crew keeps digging.`;
+  return `${percent} of the wall was gone. Nothing lost. Come back with more friends.`;
+}
+
+// ---------------------------------------------------------------- the War Report
+
+/** Two or three silly but true lines about the time away. */
+export function reportLines(state: GameState, report: AwayReport, random: () => number = Math.random): string[] {
+  const level = levelOf(state);
+  const pick = (options: string[]): string => options[Math.floor(random() * options.length)];
+  const lines: string[] = [];
+  const busiest = report.bought.indexOf(Math.max(...report.bought));
+  if (report.bought[busiest] > 0) {
+    const count = report.bought[busiest];
+    const weapon = level.weapons[busiest];
+    const what = `${count} ${count === 1 ? weapon.name : weapon.plural}`;
+    lines.push(pick([
+      `${weapon.captain} bought ${what} and says they were on sale.`,
+      `${weapon.captain} bought ${what}. The receipt is very long.`,
+      `${weapon.captain} came back from the shop with ${what} and no snacks.`,
+    ]));
+  }
+  if (report.territories.length > 1) {
+    lines.push(pick([
+      `The army took ${report.territories.length} places and only got lost twice.`,
+      `${report.territories.length} places were taken. Somebody forgot to bring enough flags.`,
+    ]));
+  }
+  if (report.upgrades.length > 0) {
+    lines.push(`The Quartermaster signed for ${report.upgrades.length} ${report.upgrades.length === 1 ? 'upgrade' : 'upgrades'}, including "${offerName(state, parseOffer(report.upgrades[report.upgrades.length - 1]))}".`);
+  }
+  const quiet = [
+    'It rained once. The army hid under one umbrella.',
+    'Someone taught the troops a card game. Nobody agrees on the rules.',
+    'A dog visited the camp. It was the best part of the day.',
+    'Lunch was soup. Then it was soup again.',
+    'Guy practiced holding the rock with the other hand.',
+    'The troops named a cloud. The cloud left.',
+  ];
+  while (lines.length < 2) lines.push(...quiet.splice(Math.floor(random() * quiet.length), 1));
+  return lines.slice(0, 3);
+}

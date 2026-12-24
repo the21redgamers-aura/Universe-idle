@@ -48,6 +48,7 @@ export function format(value: number, style: NumberStyle = 'short', rounding: Ro
 
 export function formatPercent(share: number): string {
   const percent = share * 100;
+  if (percent > 0 && percent < 0.05) return 'under 0.1%';
   return `${percent > 0 && percent < 10 ? roundTo(percent, 1, 'round') : Math.round(percent)}%`;
 }
 

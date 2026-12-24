@@ -1,0 +1,325 @@
+/** The More tab: the Collection of jokes, the stats, and the settings. */
+import { conquestOrder, globalMult, might, weaponMight } from '../engine/formulas.ts';
+import { formatPercent, formatTime } from '../engine/num.ts';
+import type { SaveInfo } from '../engine/save.ts';
+import { levelOf, type GameState } from '../engine/state.ts';
+import { toSvg } from './art/pen.ts';
+import { closeDialog, openDialog } from './dialog.ts';
+import { button, el, setHidden, setHtml, setText } from './dom.ts';
+import { offerArt } from './shop.ts';
+import type { Part, Ui } from './ui.ts';
+import { number, offerEffect, offerName, parseOffer } from './words.ts';
+
+type Page = 'collection' | 'stats' | 'settings';
+const PAGES: { id: Page; label: string }[] = [
+  { id: 'collection', label: 'Collection' },
+  { id: 'stats', label: 'Stats' },
+  { id: 'settings', label: 'Settings' },
+];
+
+export function createMore(ui: Ui, applySettings: () => void): Part {
+  let page: Page = 'settings';
+  const pages: Record<Page, Part> = {
+    collection: createCollection(ui),
+    stats: createStats(ui),
+    settings: createSettings(ui, applySettings),
+  };
+  const tabs = PAGES.map(({ id, label }) => ({
+    id,
+    element: button('mode', () => {
+      page = id;
+      ui.refresh();
+    }, label),
+  }));
+  const root = el('section', 'panel more', el('div', 'modes', ...tabs.map((t) => t.element)), ...PAGES.map((p) => pages[p.id].root));
+  root.setAttribute('aria-label', 'More');
+  return {
+    root,
+    update() {
+      const { progress } = ui.game.state;
+      // The Collection stays hidden until there is something in it.
+      if (page === 'collection' && progress.collection.length === 0) page = 'settings';
+      for (const { id, element } of tabs) {
+        element.setAttribute('aria-pressed', String(id === page));
+        setHidden(element, id === 'collection' && progress.collection.length === 0);
+        setHidden(pages[id].root, id !== page);
+      }
+      pages[page].update();
+    },
+  };
+}
+
+// ---------------------------------------------------------------- Collection
+
+function createCollection(ui: Ui): Part {
+  const count = el('p');
+  const list = el('ul', 'collection');
+  let shown = '';
+  return {
+    root: el('div', '', count, list),
+    update() {
+      const { state } = ui.game;
+      const { collection } = state.progress;
+      const key = `${collection.length}/${collection[collection.length - 1]}`;
+      if (key === shown) return;
+      shown = key;
+      const { weapons, teamUpNames, bonkUpgradeNames, armyUpgradeNames } = levelOf(state);
+      const all = weapons.reduce((sum, w) => sum + w.upgrades.length, 0) + teamUpNames.length + bonkUpgradeNames.length + armyUpgradeNames.length;
+      setText(count, `${collection.length} of ${all} upgrades found. Newest first.`);
+      list.replaceChildren(...[...collection].reverse().map((id) => {
+        const offer = parseOffer(id);
+        const picture = el('span', 'offer-art');
+        picture.innerHTML = toSvg(offerArt(ui, offer));
+        return el('li', '', picture, el('div', '', el('b', '', offerName(state, offer)), el('div', '', offerEffect(state, offer))));
+      }));
+    },
+  };
+}
+
+// ---------------------------------------------------------------- stats
+
+function statRows(state: GameState): [string, string][] {
+  const { stats, run, progress } = state;
+  const n = (value: number): string => number(state, value, 'down');
+  const rows: [string, string][] = [
+    ['Bonks', n(stats.bonks)],
+    ['Play time', formatTime(stats.playTime)],
+    ['Loot this run', n(run.earned)],
+    ['Loot ever', n(stats.lootEver)],
+    ['Best might', n(stats.bestMight)],
+  ];
+  const { unlocked } = progress;
+  if (unlocked.map) rows.push(['Territories ever taken', n(stats.territoriesEver)]);
+  if (unlocked.siege) rows.push(['Sieges won', n(stats.siegesWon)], ['Sieges lost', n(stats.siegesLost)]);
+  if (unlocked.drops) rows.push(['Supply drops caught', n(stats.dropsCaught)], ['Geese caught', n(stats.geeseCaught)]);
+  if (progress.prestiges > 0) {
+    rows.push(['Medals earned', n(progress.medalsEarned)], ['Guys retired', n(progress.prestiges)],
+      ['Most territories in one run', `${Math.max(progress.recordTerritories, run.conquered)} of ${conquestOrder(state).length}`]);
+  }
+  if (stats.fastestLevel > 0) rows.push([`Fastest ${levelOf(state).name}`, formatTime(stats.fastestLevel)]);
+  return rows;
+}
+
+function createStats(ui: Ui): Part {
+  const table = el('dl', 'stats');
+  const chart = el('div', 'chart');
+  const heading = el('h2', '', 'Might by weapon');
+  return {
+    root: el('div', '', table, heading, chart),
+    update() {
+      const { state } = ui.game;
+      setHtml(table, statRows(state).map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join(''));
+      const total = might(state);
+      const all = globalMult(state);
+      const bars = levelOf(state).weapons
+        .map((weapon, i) => ({ name: weapon.name, value: weaponMight(state, i) * all }))
+        .filter((bar) => bar.value > 0);
+      const most = Math.max(...bars.map((bar) => bar.value));
+      setHidden(heading, bars.length === 0);
+      setHtml(chart, bars.map((bar) => `<div class="chart-row"><span class="chart-name">${bar.name}</span>
+        <span class="chart-track"><span class="chart-bar" style="width:${((bar.value / most) * 100).toFixed(1)}%"></span></span>
+        <span class="chart-value">${number(state, bar.value)} (${formatPercent(bar.value / total)})</span></div>`).join(''));
+    },
+  };
+}
+
+// ---------------------------------------------------------------- settings
+
+type Toggle = 'sound' | 'reducedMotion' | 'screenShake' | 'bonkWords' | 'autoSiege';
+const TOGGLES: { key: Toggle; label: string; about: string; when?: (state: GameState) => boolean }[] = [
+  { key: 'sound', label: 'Sound', about: '' },
+  { key: 'reducedMotion', label: 'Reduced motion', about: 'Stops the wobbling and most of the hopping.' },
+  { key: 'screenShake', label: 'Screen shake', about: 'A tiny nudge when you bonk.' },
+  { key: 'bonkWords', label: 'Bonk words', about: 'BONK, THWACK and BOP.' },
+  {
+    key: 'autoSiege', label: 'Auto-siege', about: 'Starts a siege by itself when your army can win it alone.',
+    when: (state) => Boolean(state.progress.unlocked.siege),
+  },
+];
+
+function createSettings(ui: Ui, applySettings: () => void): Part {
+  const change = (act: (state: GameState) => void): void => {
+    act(ui.game.state);
+    applySettings();
+    ui.refresh();
+  };
+  const toggles = TOGGLES.map((toggle) => {
+    const element = button('switch', () => change((s) => (s.settings[toggle.key] = !s.settings[toggle.key])));
+    const row = el('div', 'setting', el('div', '', el('b', '', toggle.label), el('div', 'about', toggle.about)), element);
+    return { ...toggle, element, row };
+  });
+
+  const volume = el('input', 'volume');
+  volume.type = 'range';
+  volume.min = '0';
+  volume.max = '100';
+  volume.setAttribute('aria-label', 'Sound volume');
+  volume.addEventListener('input', () => change((s) => (s.settings.volume = Number(volume.value) / 100)));
+  volume.addEventListener('change', () => ui.sound.play('bonk'));
+  const volumeRow = el('div', 'setting', el('b', '', 'Volume'), volume);
+
+  const styles = (['short', 'scientific'] as const).map((style) => ({
+    style,
+    element: button('mode', () => change((s) => (s.settings.numberStyle = style)), style === 'short' ? '1.23M' : '1.23e6'),
+  }));
+  const numberRow = el('div', 'setting', el('b', '', 'Big numbers'), el('div', 'modes', ...styles.map((s) => s.element)));
+
+  const savedAt = el('p');
+  const root = el('div', 'settings',
+    toggles[0].row, volumeRow, numberRow, ...toggles.slice(1).map((t) => t.row),
+    el('h2', '', 'Your save'), savedAt,
+    el('div', 'button-row',
+      button('big', () => openBackupDialog(ui), 'Copy a backup code'),
+      button('big', () => openRestoreDialog(ui), 'Restore from a code'),
+      button('big', () => openSavesDialog(ui), 'See saves'),
+      button('big danger', () => openEraseDialog(ui), 'Erase everything')),
+    el('p', 'about', 'Keys: Space bonks, C catches supply drops, letters hit the glowing spot in a siege.'));
+
+  return {
+    root,
+    update() {
+      const { state } = ui.game;
+      const { settings } = state;
+      for (const { key, element, row, when, label } of toggles) {
+        setHidden(row, when !== undefined && !when(state));
+        element.setAttribute('aria-pressed', String(settings[key]));
+        element.setAttribute('aria-label', label);
+        setText(element, settings[key] ? 'on' : 'off');
+      }
+      if (document.activeElement !== volume) volume.value = String(Math.round(settings.volume * 100));
+      for (const { style, element } of styles) element.setAttribute('aria-pressed', String(settings.numberStyle === style));
+      const ago = Math.max(0, (Date.now() - state.savedAt) / 1000);
+      setText(savedAt, ui.game.notices.has('blocked') || ui.game.notices.has('full')
+        ? 'This browser is not letting the game save. Copy a backup code before you go.'
+        : ago < 3 ? 'Saved just now.' : `Saved ${formatTime(ago)} ago. It saves by itself.`);
+    },
+  };
+}
+
+async function copyText(box: HTMLTextAreaElement): Promise<boolean> {
+  box.select();
+  try {
+    await navigator.clipboard.writeText(box.value);
+    return true;
+  } catch {
+    // No clipboard permission, for example in a file opened by double click.
+    return document.execCommand('copy');
+  }
+}
+
+export function openBackupDialog(ui: Ui): void {
+  ui.game.state.settings.backupReminderDone = true;
+  const box = el('textarea', 'code');
+  box.readOnly = true;
+  box.rows = 5;
+  box.value = ui.game.backupCode();
+  box.setAttribute('aria-label', 'Backup code');
+  const result = el('p', 'result', 'Keep it somewhere safe, like a note or an email to yourself.');
+  result.setAttribute('role', 'status');
+  openDialog('Backup code', [el('p', '', 'This code is your whole game.'), box, result], [
+    {
+      label: 'Copy it', main: true,
+      run: () => {
+        void copyText(box).then((ok) => setText(result, ok ? 'Copied. Paste it somewhere safe.' : 'Copying did not work here. Select the text and copy it yourself.'));
+        return false;
+      },
+    },
+    { label: 'Done' },
+  ]);
+}
+
+/** Says what is in a save before it replaces the current one. */
+function askToRestore(ui: Ui, state: GameState): void {
+  const taken = (s: GameState): string => `${s.progress.prestiges} retired, ${s.run.conquered} territories, ${number(s, s.progress.medalsEarned)} medals, saved ${new Date(s.savedAt).toLocaleString()}`;
+  const current = ui.game.state;
+  current.savedAt = Date.now();
+  openDialog('Swap your game for this one?', [
+    el('p', '', `This save: ${taken(state)}.`),
+    el('p', '', `Your game now: ${taken(current)}.`),
+    el('p', '', 'Your game now is kept as a backup. You can find it under "See saves".'),
+  ], [
+    { label: 'Restore it', main: true, run: () => ui.game.restore(state) },
+    { label: 'Keep my game' },
+  ]);
+}
+
+function openRestoreDialog(ui: Ui): void {
+  const box = el('textarea', 'code');
+  box.rows = 5;
+  box.setAttribute('aria-label', 'Paste a backup code');
+  box.placeholder = 'GUY1.';
+  const problem = el('p', 'result bad');
+  problem.setAttribute('role', 'alert');
+  openDialog('Restore from a code', [el('p', '', 'Paste a backup code here.'), box, problem], [
+    {
+      label: 'Check it', main: true,
+      run: () => {
+        let state: GameState;
+        try {
+          state = ui.game.readCode(box.value);
+        } catch (error) {
+          setText(problem, error instanceof Error ? error.message : 'That code does not work.');
+          return false;
+        }
+        askToRestore(ui, state);
+        return false;
+      },
+    },
+    { label: 'Never mind' },
+  ]);
+  box.focus();
+}
+
+const KINDS: Record<SaveInfo['kind'], string> = {
+  auto: 'Autosave',
+  prestige: 'Before the last retirement',
+  keep: 'Kept from before a restore or erase',
+};
+
+function openSavesDialog(ui: Ui): void {
+  ui.game.save();
+  const saves = ui.game.saves();
+  const list = el('ul', 'saves', ...saves.map((save) => {
+    const about = save.ok
+      ? `${KINDS[save.kind]}: ${save.prestiges} retired, ${save.territories} territories`
+      : `${KINDS[save.kind]}: this one is damaged. It was left alone.`;
+    const row = el('li', '', el('div', '', el('b', '', new Date(save.savedAt).toLocaleString()), el('div', '', about)));
+    if (save.ok) {
+      row.append(button('mode', () => {
+        const state = ui.game.openSave(save.key);
+        if (state) askToRestore(ui, state);
+      }, 'Open'));
+    }
+    return row;
+  }));
+  openDialog('Saves', [saves.length > 0 ? list : el('p', '', 'There are no saves in this browser.')], [{ label: 'Close', main: true }]);
+}
+
+function openEraseDialog(ui: Ui): void {
+  const box = el('input', 'erase-word');
+  box.type = 'text';
+  box.autocomplete = 'off';
+  box.setAttribute('aria-label', 'Type ERASE');
+  const problem = el('p', 'result bad');
+  problem.setAttribute('role', 'alert');
+  const erase = (): boolean => {
+    if (box.value.trim().toUpperCase() !== 'ERASE') {
+      setText(problem, 'Type the word ERASE to go on.');
+      return false;
+    }
+    ui.game.erase();
+    ui.refresh();
+    return true;
+  };
+  box.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && erase()) closeDialog();
+  });
+  openDialog('Erase everything?', [
+    el('p', '', 'This goes all the way back to one guy and one rock. Medals, perks and stats go too. One backup is kept, just in case.'),
+    el('p', '', 'Type ERASE to confirm.'), box, problem,
+  ], [
+    { label: 'Erase', run: erase },
+    { label: 'Keep my game', main: true },
+  ]);
+  box.focus();
+}

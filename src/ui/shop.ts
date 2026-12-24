@@ -1,0 +1,356 @@
+/** The Army tab: buy amounts, the upgrade row, and one card per weapon. */
+import { buyOffer, buyWeaponMode } from '../engine/actions.ts';
+import {
+  buyCount, globalMult, mightGain, might, nextMilestone, offers, perkTotals, weaponCost, weaponMight, weaponUnlocked,
+  type BuyMode, type Offer,
+} from '../engine/formulas.ts';
+import { formatPercent } from '../engine/num.ts';
+import { levelOf } from '../engine/state.ts';
+import { captainArt } from './art/captains.ts';
+import { icon, teamUpArt } from './art/icons.ts';
+import { toSvg, type Doodle } from './art/pen.ts';
+import { weaponArt } from './art/weapons.ts';
+import { withCard } from './cards.ts';
+import { Bar, button, el, holdToRepeat, setClass, setHidden, setHtml, setOff, setText } from './dom.ts';
+import type { Part, Ui } from './ui.ts';
+import { cost, number, offerLines, offerName, priceLine, weaponLines } from './words.ts';
+
+const MODES: { mode: BuyMode; label: string; late: boolean }[] = [
+  { mode: 1, label: '1', late: false },
+  { mode: 10, label: '10', late: false },
+  // These two wait for the first prestige (section 14).
+  { mode: 100, label: '100', late: true },
+  { mode: 'max', label: 'Max', late: true },
+  { mode: 'next', label: 'To next upgrade', late: false },
+];
+/** How many mystery weapons to show. */
+const SILHOUETTES = 2;
+/** After a finger leaves the upgrade row, wait this long before moving anything. */
+const TOUCH_REST_MS = 1000;
+
+export function offerArt(ui: Ui, offer: Offer | { kind: Offer['kind']; index: number }): Doodle {
+  const { numbers } = levelOf(ui.game.state);
+  switch (offer.kind) {
+    case 'weapon': return weaponArt(offer.index, 'item');
+    case 'captain': return captainArt(offer.index);
+    case 'teamUp': return teamUpArt(...numbers.teamUps[offer.index]);
+    case 'bonk': return icon('bonk');
+    case 'army': return icon('army');
+  }
+}
+
+export function createShop(ui: Ui): Part {
+  let mode: BuyMode = 1;
+  const modeButtons = MODES.map(({ mode: value, label, late }) => ({
+    value, late,
+    element: button('mode', () => {
+      mode = value;
+      ui.refresh();
+    }, label),
+  }));
+  const modes = el('div', 'modes', el('span', 'modes-label', 'Buy'), ...modeButtons.map((b) => b.element));
+  modes.setAttribute('role', 'group');
+  modes.setAttribute('aria-label', 'How many to buy');
+
+  const switchButton = (label: string, key: 'captainsOn' | 'quartermasterOn', card: string[]): HTMLButtonElement => {
+    const element = button('switch', () => {
+      const { settings } = ui.game.state;
+      settings[key] = !settings[key];
+      ui.refresh();
+    }, label);
+    withCard(element, () => ({ title: label, lines: card }), false);
+    return element;
+  };
+  const captainsSwitch = switchButton('Captains', 'captainsOn', [
+    'Turns all captains on or off at once. While they are off, nobody shops for you. The 25% strength they give stays.',
+  ]);
+  const quartermasterSwitch = switchButton('Quartermaster', 'quartermasterOn', [
+    'Buys upgrades, team-ups and captains for you when they cost 25% or less of your loot.',
+  ]);
+  const switches = el('div', 'switches', captainsSwitch, quartermasterSwitch);
+
+  const offerRow = new OfferRow(ui);
+  const list = el('div', 'weapons');
+  const mystery = el('div', 'mysteries');
+  const cards: (WeaponCard | undefined)[] = [];
+  const shadows = Array.from({ length: SILHOUETTES }, () => new Silhouette(ui));
+  mystery.append(...shadows.map((s) => s.root));
+
+  const root = el('section', 'panel army', el('div', 'controls', modes, switches), offerRow.root, list, mystery);
+  root.setAttribute('aria-label', 'Army');
+
+  return {
+    root,
+    update() {
+      const { state } = ui.game;
+      const { progress, settings, run } = state;
+      const { weapons } = levelOf(state);
+      const later = progress.prestiges > 0;
+      if (!later && (mode === 100 || mode === 'max')) mode = 1;
+      setHidden(modes, !progress.unlocked.rates);
+      for (const { value, late, element } of modeButtons) {
+        setHidden(element, late && !later);
+        element.setAttribute('aria-pressed', String(mode === value));
+      }
+      const hired = run.captains.some(Boolean);
+      const quartermaster = perkTotals(state).quartermaster;
+      setHidden(captainsSwitch, !hired);
+      setHidden(quartermasterSwitch, !quartermaster);
+      setHidden(switches, !hired && !quartermaster);
+      setSwitch(captainsSwitch, 'Captains', settings.captainsOn);
+      setSwitch(quartermasterSwitch, 'Quartermaster', settings.quartermasterOn);
+
+      offerRow.update();
+      const total = might(state);
+      let shown = 0;
+      for (let i = 0; i < weapons.length; i++) {
+        const visible = weaponUnlocked(state, i);
+        if (visible) {
+          shown = i + 1;
+          if (!cards[i]) {
+            cards[i] = new WeaponCard(ui, i, () => mode);
+            list.append(cards[i]!.root);
+          }
+          cards[i]!.update(total, buyCount(state, i, mode));
+        }
+        if (cards[i]) setHidden(cards[i]!.root, !visible);
+      }
+      shadows.forEach((shadow, n) => shadow.show(progress.unlocked.rates && shown + n < weapons.length ? shown + n : -1));
+    },
+  };
+}
+
+function setSwitch(element: HTMLElement, label: string, on: boolean): void {
+  element.setAttribute('aria-pressed', String(on));
+  setText(element, `${label}: ${on ? 'on' : 'off'}`);
+}
+
+class WeaponCard {
+  readonly root: HTMLElement;
+  private readonly owned = el('span', 'owned');
+  private readonly share = el('div', 'weapon-share');
+  private readonly buy: HTMLButtonElement;
+  private readonly buyCountText = el('span', 'buy-count');
+  private readonly buyCost = el('span', 'buy-cost');
+  private readonly buyGain = el('span', 'buy-gain');
+  private readonly bar = new Bar();
+  private readonly barText = el('span', 'bar-text');
+  private readonly captain: HTMLButtonElement;
+  private readonly captainState = el('span', 'captain-state');
+  private readonly ui: Ui;
+  private readonly i: number;
+
+  constructor(ui: Ui, i: number, mode: () => BuyMode) {
+    this.ui = ui;
+    this.i = i;
+    const weapon = levelOf(ui.game.state).weapons[i];
+    const picture = el('div', 'weapon-icon');
+    picture.innerHTML = toSvg(weaponArt(i, 'item'));
+    const info = el('div', 'weapon-info', el('div', 'weapon-name', weapon.name), this.owned, this.share);
+    const about = el('div', 'weapon-about', picture, info);
+    about.tabIndex = 0;
+    about.setAttribute('role', 'group');
+    about.setAttribute('aria-label', weapon.name);
+
+    this.captain = button('captain', () => {
+      const { captainOn } = ui.game.state.run;
+      captainOn[i] = !captainOn[i];
+      ui.refresh();
+    });
+    const face = el('span', 'captain-face');
+    face.innerHTML = toSvg(captainArt(i));
+    this.captain.append(face, this.captainState);
+    withCard(this.captain, () => ({
+      title: weapon.captain,
+      lines: [
+        weapon.captainNote ? `(${weapon.captainNote})` : '',
+        `Makes ${weapon.plural} 25% stronger and buys them for you, even while you are away.`,
+        `Click to turn the shopping ${ui.game.state.run.captainOn[i] ? 'off' : 'on'}. The strength stays either way.`,
+      ],
+    }), false);
+
+    this.buy = el('button', 'buy');
+    this.buy.type = 'button';
+    this.buy.id = `buy-${i}`;
+    this.buy.append(this.buyCountText, this.buyCost, this.buyGain);
+    holdToRepeat(this.buy, () => {
+      const done = buyWeaponMode(ui.game.state, i, mode(), ui.game.emit);
+      if (done) ui.refresh();
+      return done;
+    });
+
+    this.root = el('div', 'weapon', about, this.captain, this.buy, el('div', 'weapon-bar', this.bar.root, this.barText));
+    const content = () => ({
+      title: weapon.name,
+      lines: weaponLines(ui.game.state, i, buyCount(ui.game.state, i, mode())),
+    });
+    withCard(about, content);
+    withCard(this.buy, content, false);
+  }
+
+  update(total: number, count: number): void {
+    const { state } = this.ui.game;
+    const { run } = state;
+    const { i } = this;
+    const price = weaponCost(state, i, count);
+    const owned = run.owned[i];
+    setText(this.owned, `${owned} owned`);
+    const mine = weaponMight(state, i) * globalMult(state);
+    setText(this.share, state.progress.unlocked.rates && owned > 0 && total > 0 ? `${formatPercent(mine / total)} of might` : '');
+    setText(this.buyCountText, `Recruit${count > 1 ? ` ${count}` : ''}`);
+    setText(this.buyCost, `${cost(state, price)} loot`);
+    setText(this.buyGain, state.progress.unlocked.rates ? `+${number(state, mightGain(state, i, count))} might` : '');
+    setOff(this.buy, price > run.loot);
+
+    const next = nextMilestone(state, i);
+    const { upgradeAt, captainAt } = levelOf(state).numbers;
+    const before = Math.max(0, ...[...upgradeAt, captainAt].filter((at) => at <= owned));
+    this.bar.set(next === null ? 1 : (owned - before) / (next - before));
+    setText(this.barText, next === null ? 'all unlocked' : `${owned} / ${next}`);
+
+    setHidden(this.captain, !run.captains[i]);
+    const working = run.captainOn[i] && state.settings.captainsOn;
+    setClass(this.captain, 'resting', !working);
+    this.captain.setAttribute('aria-pressed', String(run.captainOn[i]));
+    setText(this.captainState, run.captainOn[i] ? 'on' : 'off');
+    this.captain.setAttribute('aria-label', `${levelOf(state).weapons[i].captain}, shopping ${run.captainOn[i] ? 'on' : 'off'}`);
+  }
+}
+
+class Silhouette {
+  readonly root = el('div', 'weapon mystery');
+  private readonly picture = el('div', 'weapon-icon shadow');
+  private index = -1;
+
+  constructor(ui: Ui) {
+    this.root.append(this.picture, el('div', 'weapon-name', '???'));
+    this.root.hidden = true;
+    this.root.tabIndex = 0;
+    withCard(this.root, () => this.index < 0 ? null
+      : { title: '???', lines: [levelOf(ui.game.state).weapons[this.index].hint] });
+  }
+
+  show(index: number): void {
+    this.index = index;
+    setHidden(this.root, index < 0);
+    if (index >= 0) setHtml(this.picture, toSvg(weaponArt(index, 'item')));
+  }
+}
+
+/**
+ * The upgrade row, cheapest first. While you point at it nothing moves: bought ones leave a gap
+ * and new ones join at the end, so a second click never buys something you did not mean to.
+ */
+class OfferRow {
+  readonly root: HTMLElement;
+  private readonly row = el('div', 'offers');
+  private readonly heading = el('span', 'offers-title');
+  private readonly more: HTMLButtonElement;
+  private readonly chips = new Map<string, { element: HTMLButtonElement; price: HTMLElement; offer: Offer }>();
+  private order: string[] = [];
+  private pointing = false;
+  private restUntil = 0;
+  private open = false;
+  private readonly ui: Ui;
+
+  constructor(ui: Ui) {
+    this.ui = ui;
+    this.more = button('offers-more', () => {
+      this.open = !this.open;
+      ui.refresh();
+    });
+    this.root = el('div', 'offers-box', el('div', 'offers-head', this.heading, this.more), this.row);
+    this.row.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'mouse') this.pointing = true;
+    });
+    this.row.addEventListener('pointerleave', () => (this.pointing = false));
+    this.row.addEventListener('pointerdown', () => (this.restUntil = performance.now() + TOUCH_REST_MS));
+  }
+
+  private frozen(): boolean {
+    const focus = document.activeElement;
+    return this.pointing || performance.now() < this.restUntil || (this.row.contains(focus) && focus!.matches(':focus-visible'));
+  }
+
+  private makeChip(offer: Offer): HTMLButtonElement {
+    const { ui } = this;
+    const buy = (): void => {
+      const chip = this.chips.get(offer.id);
+      if (chip && buyOffer(ui.game.state, chip.offer, ui.game.emit)) ui.refresh();
+    };
+    let byFinger = false;
+    const element = button('offer', () => {
+      // With a finger there is no hover, so a tap opens the card first and its button buys.
+      if (!byFinger) buy();
+    });
+    element.addEventListener('pointerdown', (event) => (byFinger = event.pointerType !== 'mouse'));
+    element.addEventListener('keydown', () => (byFinger = false));
+    element.id = `offer-${offer.id}`;
+    const { state } = ui.game;
+    const level = levelOf(state);
+    const picture = el('span', 'offer-art');
+    picture.innerHTML = toSvg(offerArt(ui, offer));
+    const badge = offer.kind === 'army' ? `${level.numbers.armyUpgradeMult}x` : offer.kind === 'captain' ? 'hire' : offer.kind === 'teamUp' ? 'team' : offer.kind === 'weapon' ? '2x' : '';
+    const price = el('span', 'offer-price', cost(state, offer.cost));
+    element.append(picture, ...(badge ? [el('span', 'offer-badge', badge)] : []), price);
+    element.setAttribute('aria-label', offerName(state, offer));
+    withCard(element, () => {
+      const { state: now } = ui.game;
+      const current = this.chips.get(offer.id)?.offer;
+      if (!current || element.classList.contains('gone')) return null;
+      return {
+        title: offerName(now, current),
+        lines: [
+          offer.kind === 'captain' ? `Captain of the ${level.weapons[offer.index].plural}.` : '',
+          ...offerLines(now, current), priceLine(now, current.cost),
+        ],
+        action: { label: offer.kind === 'captain' ? 'Hire' : 'Buy', ready: now.run.loot >= current.cost, run: buy },
+      };
+    });
+    this.chips.set(offer.id, { element, price, offer });
+    return element;
+  }
+
+  update(): void {
+    const { state } = this.ui.game;
+    const current = offers(state);
+    setHidden(this.root, !state.progress.unlocked.upgrades);
+    if (!state.progress.unlocked.upgrades) return;
+    const live = new Map(current.map((offer) => [offer.id, offer]));
+    const wanted = current.map((offer) => offer.id);
+    if (this.frozen()) {
+      this.order = [...this.order, ...wanted.filter((id) => !this.order.includes(id))];
+    } else if (wanted.join() !== this.order.join()) {
+      this.order = wanted;
+    }
+    for (const id of [...this.chips.keys()]) {
+      if (this.order.includes(id)) continue;
+      this.chips.get(id)!.element.remove();
+      this.chips.delete(id);
+    }
+    this.order.forEach((id, at) => {
+      const offer = live.get(id);
+      let chip = this.chips.get(id);
+      if (!chip) {
+        if (!offer) return;
+        this.makeChip(offer);
+        chip = this.chips.get(id)!;
+      }
+      if (this.row.children[at] !== chip.element) this.row.insertBefore(chip.element, this.row.children[at] ?? null);
+      setClass(chip.element, 'gone', !offer);
+      const affordable = offer !== undefined && offer.cost <= state.run.loot;
+      setClass(chip.element, 'ready', affordable);
+      setOff(chip.element, !affordable);
+      if (offer) {
+        chip.offer = offer;
+        setText(chip.price, cost(state, offer.cost));
+      }
+    });
+    setText(this.heading, current.length > 0 ? `Upgrades (${current.length})` : 'Upgrades: none right now. Recruit more!');
+    // Only offer to unfold the row when something is hidden.
+    const hidden = this.row.scrollHeight > this.row.clientHeight + 8;
+    setClass(this.row, 'open', this.open);
+    setHidden(this.more, !this.open && !hidden);
+    setText(this.more, this.open ? 'Show less' : 'Show all');
+  }
+}

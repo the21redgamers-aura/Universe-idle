@@ -2,6 +2,9 @@
 
 export const MAX_FIGURES = 150;
 const ONE_EACH_UP_TO = 20;
+/** How far each row is drawn above the one in front of it. */
+export const ROW_STEP = 0.3;
+const MAX_ROWS = 9;
 
 export interface Slot {
   weapon: number;
@@ -33,9 +36,10 @@ export function figureCounts(owned: number[], max = MAX_FIGURES): number[] {
 
 /**
  * The newest weapon stands at the front, so buying one always changes the picture.
- * `widths` is how wide each weapon's figure is.
+ * `widths` is how wide each weapon's figure is. `space` is the width of the free space divided by its height:
+ * a tall space gets more rows.
  */
-export function formation(counts: number[], widths: number[], flies: boolean[]): Formation {
+export function formation(counts: number[], widths: number[], flies: boolean[], space = 1): Formation {
   const groundOrder: number[] = [];
   const airOrder: number[] = [];
   for (let weapon = counts.length - 1; weapon >= 0; weapon--) {
@@ -43,7 +47,7 @@ export function formation(counts: number[], widths: number[], flies: boolean[]):
   }
 
   const footprint = groundOrder.reduce((sum, weapon) => sum + widths[weapon], 0);
-  const rows = Math.max(1, Math.min(7, Math.round(Math.sqrt(footprint / 1.6))));
+  const rows = Math.max(1, Math.min(MAX_ROWS, Math.round(Math.sqrt((footprint * 0.62) / (ROW_STEP * space)))));
   const ground: Slot[] = [];
   let x = 0;
   for (let start = 0; start < groundOrder.length; start += rows) {
@@ -51,7 +55,7 @@ export function formation(counts: number[], widths: number[], flies: boolean[]):
     const width = Math.max(...column.map((weapon) => widths[weapon])) * (rows > 1 ? 0.62 : 0.8);
     column.forEach((weapon, row) => {
       ground.push({
-        weapon, row, y: row * 0.17, phase: ((start + row) * 0.37) % 1,
+        weapon, row, y: row * ROW_STEP, phase: ((start + row) * 0.37) % 1,
         x: x + width / 2 + (row % 2) * width * 0.4,
       });
     });

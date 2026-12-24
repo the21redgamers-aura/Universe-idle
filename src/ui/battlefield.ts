@@ -12,7 +12,7 @@ import {
 } from './art/scene.ts';
 import { wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
 import { WEAPON_ART, weaponArt } from './art/weapons.ts';
-import { figureCounts, formation, type Formation, type Slot } from './formation.ts';
+import { figureCounts, formation, ROW_STEP, type Formation, type Slot } from './formation.ts';
 import { Sprites } from './sprites.ts';
 
 const TAU = Math.PI * 2;
@@ -22,6 +22,8 @@ const WEAK_WORDS = ['CRACK', 'BONK!', 'CRUNCH'];
 /** Letters that hit the weak spot from the keyboard. C is taken by supply drops. */
 const WEAK_KEYS = 'FJDKSLAG';
 const MAX_EFFECTS = 40;
+/** Pixels at the top that the name and health of the target need. */
+const TEXT_ROOM = 70;
 const ROBOT = 19;
 
 interface Effect {
@@ -240,7 +242,7 @@ export class Battlefield {
   // -------------------------------------------------------------- where things are
 
   private guyUnit(): number {
-    return Math.max(this.unit * 1.1, this.height * 0.24);
+    return Math.max(this.unit * 1.1, Math.min(this.height * 0.24, this.width * 0.2));
   }
 
   /** Where Guy stands when he hits something. */
@@ -251,11 +253,13 @@ export class Battlefield {
   }
 
   private enemyUnit(): number {
-    return clamp(this.unit * 1.05, this.height * 0.22, this.height * 0.34);
+    return Math.min(clamp(this.unit * 1.05, this.height * 0.22, this.height * 0.34), this.width * 0.17);
   }
 
   private wallPlace(): { x: number; left: number; scale: number } {
-    const scale = Math.min((this.height * 0.68) / WALL_HEIGHT, (this.width * 0.36) / WALL_WIDTH);
+    // Room for the ruler on top and for the target text above that.
+    const room = this.height * GROUND - TEXT_ROOM;
+    const scale = Math.max(0.35, Math.min(room / (WALL_HEIGHT + 52), (this.width * 0.36) / WALL_WIDTH));
     const x = this.width * 0.78;
     return { x, left: x - (WALL_WIDTH / 2) * scale, scale };
   }
@@ -287,7 +291,7 @@ export class Battlefield {
     }
     return {
       x: this.width * (0.1 + 0.8 * along) + Math.sin(drop.age * 1.6) * 14,
-      y: this.height * 0.26 + Math.sin(drop.age * 1.1) * 8,
+      y: Math.max(this.height * 0.26, 106) + Math.sin(drop.age * 1.1) * 8,
       radius: 66 * scale, scale, flip: false,
     };
   }
@@ -331,14 +335,16 @@ export class Battlefield {
     const { run, progress } = state;
     // One of the rocks is Guy himself.
     const counts = figureCounts(run.owned.map((count, i) => (i === 0 ? Math.max(0, count - 1) : count)));
-    const key = counts.join();
+    const roomWide = this.width * 0.42;
+    const roomTall = this.height * GROUND * 0.8;
+    const key = `${counts.join()}/${(roomWide / roomTall).toFixed(1)}`;
     if (key !== this.formationKey) {
       this.formationKey = key;
       const widths = WEAPON_ART.map((art, i) => {
         const [left, , right] = weaponArt(i, 'troop').box;
         return ((right - left) / 100) * (art.size ?? 1);
       });
-      this.army = formation(counts, widths, WEAPON_ART.map((art) => art.flies ?? false));
+      this.army = formation(counts, widths, WEAPON_ART.map((art) => art.flies ?? false), roomWide / roomTall);
       this.army.ground.sort((a, b) => b.row - a.row || b.x - a.x);
     }
     const looksKey = `${progress.prestiges}/${progress.guySeed}`;
@@ -352,10 +358,11 @@ export class Battlefield {
     const guyTarget = this.width * (started ? 0.44 : 0.5);
     const rows = ground.reduce((most, slot) => Math.max(most, slot.row), 0);
     const tall = ground.some((slot) => slot.weapon === ROBOT) ? 1.75 : 1.2;
-    const needed = (air.length > 0 ? 3.1 : tall) + rows * 0.17;
+    const needed = (air.length > 0 ? 3.1 : tall) + rows * ROW_STEP;
+    const biggest = Math.min(this.height * 0.4, this.width * (started ? 0.2 : 0.6));
     const target = clamp(
-      Math.min(this.height * 0.4, (this.width * 0.42) / (depth + 0.7), (this.height * GROUND * 0.96) / needed),
-      this.height * 0.115, this.height * 0.4,
+      Math.min(biggest, roomWide / (depth + 0.7), (air.length > 0 ? this.height * GROUND * 0.96 : roomTall) / needed),
+      Math.min(this.height * 0.115, biggest), biggest,
     );
     const ease = this.unit === 0 || this.motion.still ? 1 : 1 - Math.exp(-dt * 2.2);
     this.unit += (target - this.unit) * ease;
@@ -406,13 +413,13 @@ export class Battlefield {
       const wave = Math.abs(Math.sin((this.now / 1000) * speed * 2.6 + slot.phase * TAU));
       const sinceHop = (this.now - (this.hops[slot.weapon] ?? -1e9)) / 260;
       const hop = sinceHop < 1 && !this.motion.still ? Math.sin(sinceHop * Math.PI) * 0.22 : 0;
-      const scale = (this.unit / 100) * (WEAPON_ART[slot.weapon].size ?? 1) * (1 - slot.row * 0.045);
+      const scale = (this.unit / 100) * (WEAPON_ART[slot.weapon].size ?? 1) * (1 - slot.row * 0.035);
       this.sprites.draw(this.ctx, art, x, baseY - slot.y * this.unit - (wave * bounce + hop) * this.unit, scale, (frame + Math.floor(slot.phase * 3)) % WOBBLE_FRAMES, {
-        fade: slot.row, stretch: 1 + hop * 0.35,
+        fade: Math.ceil(slot.row / 2), stretch: 1 + hop * 0.35,
       });
     };
     const rows = ground.length > 0 ? ground[0].row : 0;
-    for (const slot of air) drawSlot(slot, groundY - this.unit * (1.65 + rows * 0.17));
+    for (const slot of air) drawSlot(slot, groundY - this.unit * (1.65 + rows * ROW_STEP));
     for (const slot of ground) drawSlot(slot, groundY);
   }
 
@@ -474,7 +481,7 @@ export class Battlefield {
     squad.members.forEach((member, i) => {
       const order = squad.members.length - 1 - i;
       let x = this.width * (0.71 + 0.24 * member.x) + walkIn * this.width * 0.4;
-      let y = groundY - member.row * unit * 0.16;
+      let y = groundY - member.row * unit * 0.24;
       let turn = 0;
       const running = gone > 0.55;
       if (gone < 0) {
@@ -514,7 +521,7 @@ export class Battlefield {
     // The ruler peeks over the top. For the last one that is Emperor Gregory himself.
     const boss = territory.position === conquestOrder(this.state).length - 1;
     const peek = this.motion.still ? 0 : Math.sin(this.now / 700) * 5;
-    this.sprites.draw(ctx, boss ? gregoryArt() : defenderArt(territory.id), x + jolt, wallY - (WALL_HEIGHT - 12) * scale + peek * scale, scale * 0.8, frame, { flip: true });
+    this.sprites.draw(ctx, boss ? gregoryArt() : defenderArt(territory.id), x + jolt, wallY - (WALL_HEIGHT - 12) * scale + peek * scale, scale * 0.72, frame, { flip: true });
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, this.width, groundY + 2);

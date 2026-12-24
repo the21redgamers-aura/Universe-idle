@@ -1,0 +1,168 @@
+/** Retiring, choosing where the next Guy starts, and the corkboard of perks. */
+import { RULES } from '../data/rules.ts';
+import { buyPerk, canBuyPerk } from '../engine/actions.ts';
+import { canPrestige, isGoodTimeToRetire, medalMult, medalsFor, medalsToSpend } from '../engine/formulas.ts';
+import { formatTime, guyName } from '../engine/num.ts';
+import { levelOf } from '../engine/state.ts';
+import { hasIcon, icon } from './art/icons.ts';
+import { toSvg } from './art/pen.ts';
+import { withCard } from './cards.ts';
+import { openDialog } from './dialog.ts';
+import { button, el, setClass, setHidden, setOff, setText } from './dom.ts';
+import type { Part, Ui } from './ui.ts';
+import { number } from './words.ts';
+
+export function createLegends(ui: Ui): Part {
+  const retireText = el('div', 'retire-text');
+  const retireHint = el('div', 'retire-hint');
+  const star = el('span', 'good-time');
+  star.innerHTML = `${toSvg(icon('star'))}<span>Good time to retire</span>`;
+  const retire = button('retire big', () => {
+    if (canPrestige(ui.game.state)) ui.confirmRetire();
+  }, 'Retire as a Legend');
+  retire.id = 'retire';
+  const purse = el('div', 'purse');
+
+  const board = el('div', 'corkboard');
+  const strings = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  strings.setAttribute('class', 'strings');
+  strings.setAttribute('aria-hidden', 'true');
+  board.append(strings);
+  const perks = levelOf(ui.game.state).perks;
+  const pins = perks.map((perk, i) => {
+    let byFinger = false;
+    const buy = (): void => {
+      if (!buyPerk(ui.game.state, perk.id)) return;
+      ui.sound.play('upgrade');
+      ui.game.save();
+      ui.refresh();
+    };
+    const state = el('span', 'perk-price');
+    const picture = el('span', 'perk-art');
+    if (hasIcon(perk.id)) picture.innerHTML = toSvg(icon(perk.id));
+    const element = button('perk', () => {
+      if (!byFinger) buy();
+    }, picture, el('span', 'perk-name', perk.name), state);
+    element.addEventListener('pointerdown', (event) => (byFinger = event.pointerType !== 'mouse'));
+    element.addEventListener('keydown', () => (byFinger = false));
+    element.id = `perk-${perk.id}`;
+    element.style.setProperty('--tilt', `${((i * 37) % 7) - 3}deg`);
+    withCard(element, () => {
+      const { state: now } = ui.game;
+      const has = now.progress.perks.includes(perk.id);
+      const missing = perk.cost - medalsToSpend(now);
+      const replaced = perk.replacedBy !== undefined && now.progress.perks.includes(perk.replacedBy);
+      return {
+        title: perk.name,
+        lines: [
+          perk.text,
+          has ? 'Yours forever.' : replaced ? 'You own something better already.'
+            : `Costs <b>${number(now, perk.cost)}</b> medals.${missing > 0 ? ` You need ${number(now, missing)} more.` : ' It helps right away, in this run too.'}`,
+        ],
+        action: has || replaced ? undefined : { label: 'Pin it up', ready: canBuyPerk(now, perk.id), run: buy },
+      };
+    });
+    board.append(element);
+    return { perk, element, state };
+  });
+  const perksBox = el('div', 'perks-box', el('h2', '', 'Family perks'), purse, board);
+
+  const root = el('section', 'panel legends', el('div', 'retire-box', retire, star, retireText, retireHint), perksBox);
+  root.setAttribute('aria-label', 'Legends');
+
+  /** String from pin to pin. It turns around at the end of each row, so it never crosses the text. */
+  const drawStrings = (): void => {
+    const box = board.getBoundingClientRect();
+    if (box.width === 0) return;
+    const rows = new Map<number, [number, number][]>();
+    for (const { element } of pins) {
+      const row = rows.get(element.offsetTop) ?? [];
+      rows.set(element.offsetTop, row);
+      row.push([element.offsetLeft + element.offsetWidth / 2, element.offsetTop + 7]);
+    }
+    const points = [...rows.values()].flatMap((row, i) => (i % 2 ? row.reverse() : row));
+    strings.setAttribute('viewBox', `0 0 ${board.clientWidth} ${board.scrollHeight}`);
+    strings.innerHTML = `<path d="${points.map(([x, y], i) => {
+      if (i === 0) return `M${x} ${y}`;
+      const [px, py] = points[i - 1];
+      return py === y ? `Q${(px + x) / 2} ${y + 22} ${x} ${y}` : `L${x} ${y}`;
+    }).join('')}"/>`;
+  };
+  new ResizeObserver(drawStrings).observe(board);
+
+  return {
+    root,
+    update() {
+      const { state } = ui.game;
+      const { progress, run } = state;
+      const medals = medalsFor(state);
+      const ready = canPrestige(state);
+      setOff(retire, !ready);
+      setClass(retire, 'ready', ready);
+      setHidden(star, !isGoodTimeToRetire(state));
+      setText(retireText, ready
+        ? `Retire now for ${number(state, medals)} medals. Everything gets ${number(state, medalMult(state, progress.medalsEarned + medals) / medalMult(state))}x stronger, for good.`
+        : `You would get ${number(state, medals)} medals. ${guyName(progress.prestiges + 1)} can retire at ${RULES.prestige.minMedals}.`);
+      setText(retireHint, progress.prestiges > 0
+        ? `This run: ${run.conquered} taken. Family record: ${progress.recordTerritories}.`
+        : 'Medals grow with all the loot you earn in one run.');
+      setHidden(perksBox, progress.prestiges === 0);
+      setText(purse, `Medals earned: ${number(state, progress.medalsEarned)}. To spend: ${number(state, medalsToSpend(state))}.`);
+      for (const { perk, element, state: label } of pins) {
+        const has = progress.perks.includes(perk.id);
+        const replaced = perk.replacedBy !== undefined && progress.perks.includes(perk.replacedBy);
+        const can = canBuyPerk(state, perk.id);
+        setClass(element, 'has', has);
+        setClass(element, 'ready', can);
+        setOff(element, !can);
+        setText(label, has ? 'yours' : replaced ? 'replaced' : `${number(state, perk.cost)} medals`);
+      }
+    },
+  };
+}
+
+/** Shows what you get, and asks where the next Guy should start. */
+export function openRetireDialog(ui: Ui, retire: (start: string) => void): void {
+  const { state } = ui.game;
+  const { progress, run } = state;
+  const level = levelOf(state);
+  const medals = medalsFor(state);
+  const now = medalMult(state);
+  const after = medalMult(state, progress.medalsEarned + medals);
+  const kid = guyName(progress.prestiges + 2);
+  let start = run.start;
+
+  const facts = el('ul', 'facts',
+    el('li', '', `Medals: +${number(state, medals)}, for ${number(state, progress.medalsEarned + medals)} in total.`),
+    el('li', '', `Family bonus: ${number(state, now)}x now, ${number(state, after)}x after.`),
+    el('li', '', `This run took ${formatTime(run.time)} and ${run.conquered} territories.`));
+  const starts = el('div', 'starts');
+  starts.setAttribute('role', 'radiogroup');
+  starts.setAttribute('aria-label', `Where ${kid} starts`);
+  const options = level.starts.map((choice) => {
+    const picture = el('span', 'start-art');
+    if (hasIcon(choice.id)) picture.innerHTML = toSvg(icon(choice.id));
+    const option = button('start', () => {
+      start = choice.id;
+      mark();
+    }, picture, el('b', '', choice.name), el('span', '', choice.bonus));
+    option.setAttribute('role', 'radio');
+    return { id: choice.id, option };
+  });
+  const mark = (): void => {
+    for (const { id, option } of options) option.setAttribute('aria-checked', String(id === start));
+  };
+  mark();
+  starts.append(...options.map((o) => o.option));
+
+  openDialog('Retire as a Legend?', [
+    el('p', '', `${guyName(progress.prestiges + 1)} walks into the sunset, and ${kid} picks up a rock.`),
+    facts,
+    el('p', '', 'Loot, weapons, upgrades, captains and territories start over. Medals, perks, stats and the Collection stay.'),
+    el('h3', '', `Where does ${kid} start?`),
+    starts,
+  ], [
+    { label: 'Retire', main: true, run: () => retire(start) },
+    { label: 'Not yet' },
+  ]);
+}

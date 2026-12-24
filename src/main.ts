@@ -1,79 +1,330 @@
-/** Phase 1: a plain page with buttons and numbers, to use the engine by hand. */
-import { bonk, buyOffer, buyPerk, buyWeapon, claimDrop, startSiege } from './engine/actions.ts';
-import {
-  armySiegeShare, atCapital, canPrestige, currentTarget, lootPerSec, medalsFor, medalsToSpend, might, offers,
-  weaponCost, weaponUnlocked,
-} from './engine/formulas.ts';
-import { format, formatPercent, formatTime } from './engine/num.ts';
-import { levelOf } from './engine/state.ts';
-import { Game } from './game.ts';
+/** Puts the page together: the loop, input, tabs and messages. */
+import './ui/style.css';
+import { RULES } from './data/rules.ts';
+import { bonk, claimDrop } from './engine/actions.ts';
+import { conquestOrder, medalsToSpend } from './engine/formulas.ts';
+import { formatTime, guyName } from './engine/num.ts';
+import { levelOf, type GameState } from './engine/state.ts';
+import { Game, type Notice } from './game.ts';
+import { Battlefield } from './ui/battlefield.ts';
+import { hideCard, mountCards, refreshCard } from './ui/cards.ts';
+import { dialogOpen, mountDialogs, openDialog } from './ui/dialog.ts';
+import { button, el, setClass, setHidden, setText } from './ui/dom.ts';
+import { createField } from './ui/field.ts';
+import { createLegends, openRetireDialog } from './ui/legends.ts';
+import { Limiter } from './ui/limiter.ts';
+import { createMap } from './ui/map.ts';
+import { createMore, openBackupDialog } from './ui/more.ts';
+import { openReport } from './ui/report.ts';
+import { createShop } from './ui/shop.ts';
+import { Sound } from './ui/sound.ts';
+import { createTopbar } from './ui/topbar.ts';
+import type { TabId, Ui } from './ui/ui.ts';
+import { number, siegeLostLine } from './ui/words.ts';
+
+const REFRESH_MS = 100;
+/** How long the page is covered while one Guy hands the rock to the next. */
+const RETIRE_MS = 1000;
 
 const game = new Game();
+const sound = new Sound();
+const limiter = new Limiter(RULES.bonk.maxPerSecond);
 const app = document.getElementById('app')!;
-const info = document.createElement('pre');
-const buttons = document.createElement('div');
-app.append(info, buttons);
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+/** Same width as in style.css. On wide screens the map is always in view, so it has no tab. */
+const wide = matchMedia('(min-width: 860px)');
 
-const all = new Map<string, HTMLButtonElement>();
-function button(id: string, label: string, enabled: boolean, onClick: () => void): void {
-  let element = all.get(id);
-  if (!element) {
-    element = document.createElement('button');
-    element.id = id;
-    buttons.append(element);
-    all.set(id, element);
+let tab: TabId = 'army';
+let shownState: GameState | null = null;
+
+const battlefield = new Battlefield(el('canvas', 'battlefield'), {
+  bonk(weakSpot) {
+    if (!limiter.allow(performance.now())) return null;
+    sound.play(weakSpot && game.state.run.siege ? 'weak' : 'bonk');
+    return bonk(game.state, weakSpot, game.emit);
+  },
+  claimDrop: () => claim(),
+});
+
+const ui: Ui = {
+  game,
+  sound,
+  refresh,
+  openTab(next) {
+    tab = next;
+    hideCard();
+    refresh();
+  },
+  currentTab: () => tab,
+  say: (text, kind) => field.say(text, kind),
+  confirmRetire: () => openRetireDialog(ui, retire),
+};
+
+// ---------------------------------------------------------------- the page
+
+const banner = el('div', 'banner');
+banner.setAttribute('role', 'alert');
+const topbar = createTopbar(ui);
+const field = createField(ui, battlefield, () => battlefield.bonk());
+const shop = createShop(ui);
+const map = createMap(ui);
+const legends = createLegends(ui);
+const more = createMore(ui, applySettings);
+
+const TABS: { id: TabId; label: string; ready: (state: GameState) => boolean }[] = [
+  { id: 'army', label: 'Army', ready: (s) => Boolean(s.progress.unlocked.shop) },
+  { id: 'map', label: 'Map', ready: (s) => Boolean(s.progress.unlocked.map) },
+  { id: 'legends', label: 'Legends', ready: (s) => Boolean(s.progress.unlocked.legends) },
+  { id: 'more', label: 'More', ready: (s) => Boolean(s.progress.unlocked.shop) },
+];
+const tabButtons = TABS.map((entry) => ({ ...entry, element: button(`tab tab-${entry.id}`, () => ui.openTab(entry.id), entry.label) }));
+const tabs = el('nav', 'tabs', ...tabButtons.map((t) => t.element));
+tabs.setAttribute('aria-label', 'Pages');
+
+const reminder = el('div', 'reminder',
+  el('span', '', 'Want a backup code, just in case?'),
+  button('mode', () => openBackupDialog(ui), 'Yes'),
+  button('mode', () => {
+    game.state.settings.backupReminderDone = true;
+    refresh();
+  }, 'No'));
+
+const page = el('div', 'page', banner, topbar.root, field.root, tabs, reminder, shop.root, map.root, legends.root, more.root);
+const sunset = el('div', 'sunset');
+sunset.hidden = true;
+app.append(page, sunset);
+mountCards(app);
+mountDialogs(app);
+
+const canvas = battlefield.canvas;
+canvas.tabIndex = 0;
+canvas.setAttribute('role', 'button');
+canvas.setAttribute('aria-label', 'Bonk');
+
+// ---------------------------------------------------------------- settings and notices
+
+function applySettings(): void {
+  const { settings } = game.state;
+  const still = settings.reducedMotion || calm.matches;
+  sound.set(settings.sound, settings.volume);
+  battlefield.motion = { still, shake: settings.screenShake, words: settings.bonkWords };
+  setClass(document.documentElement, 'still', still);
+}
+calm.addEventListener('change', applySettings);
+
+const NOTICES: Record<Notice, string> = {
+  blocked: 'Your browser is blocking saves, so progress is lost when you close this page. Copy a backup code from More before you go.',
+  full: 'The last save did not work, because the browser storage is full or blocked. Your older saves are still there.',
+  usedOlderSave: 'Your newest save was damaged, so this is the one before it. The damaged one was left alone.',
+  allSavesBroken: 'None of your saves would open. They were left alone, and this is a new game. You can restore a backup code under More.',
+  otherTab: '',
+};
+const closed = new Set<Notice>();
+let bannerShows = '';
+
+function updateNotices(): void {
+  if (game.handedOver) {
+    if (!page.inert) {
+      page.inert = true;
+      const over = el('div', 'handed-over', el('div', 'dialog',
+        el('h2', '', 'The game moved to another tab'),
+        el('p', '', 'Only one tab can play at a time, so your saves never get mixed up.'),
+        button('big main', () => location.reload(), 'Play here instead')));
+      app.append(over);
+      over.querySelector('button')!.focus();
+    }
+    return;
   }
-  element.textContent = label;
-  element.disabled = !enabled;
-  element.hidden = false;
-  element.onclick = onClick;
+  const open = [...game.notices].filter((notice) => !closed.has(notice) && NOTICES[notice]);
+  const key = open.join();
+  if (key === bannerShows) return;
+  bannerShows = key;
+  banner.replaceChildren(...open.map((notice) => el('div', '', el('span', '', NOTICES[notice]), button('mode', () => {
+    closed.add(notice);
+    updateNotices();
+  }, 'OK'))));
 }
 
-function draw(): void {
+// ---------------------------------------------------------------- redraw
+
+function refresh(): void {
   const { state } = game;
-  const { run, progress } = state;
-  const level = levelOf(state);
-  const target = currentTarget(state);
-  for (const element of all.values()) element.hidden = true;
-  info.textContent = [
-    `Loot ${format(run.loot, 'short', 'down')}   Might ${format(might(state))}   Per second ${format(lootPerSec(state))}`,
-    target
-      ? `Target ${run.conquered + 1}/25 ${target.name}: ${format(target.capital ? run.wall : target.health - run.territoryDamage)} left`
-      : 'You own the world.',
-    run.siege ? `Siege! ${formatTime(run.siege.left)} left, ${formatPercent(run.siege.damage / run.wall)} broken` : '',
-    `Medals earned ${progress.medalsEarned}. To spend ${medalsToSpend(state)}.`,
-    run.frenzy > 0 ? `War Frenzy ${formatTime(run.frenzy)}` : '',
-    game.awayReport ? `Away ${formatTime(game.awayReport.secondsAway)}, earned ${format(game.awayReport.loot)}` : '',
-    [...game.notices].join(' '),
-  ].join('\n');
-  button('bonk', 'Bonk', true, () => bonk(state, false, game.emit));
-  if (atCapital(state) && !run.siege) {
-    button('siege', `Siege! Army alone: ${formatPercent(armySiegeShare(state))}`, true, () => startSiege(state, game.emit));
+  if (state !== shownState) {
+    // Another game was swapped in: restore, erase, or the first draw.
+    shownState = state;
+    battlefield.reset();
+    applySettings();
+    closed.clear();
   }
-  if (run.drop) button('drop', 'Supply drop!', true, () => claimDrop(state, game.rng, game.emit));
-  level.weapons.forEach((weapon, i) => {
-    if (!weaponUnlocked(state, i)) return;
-    const cost = weaponCost(state, i);
-    button(`weapon-${i}`, `${weapon.name} x${run.owned[i]}: ${format(cost, 'short', 'up')}`, run.loot >= cost, () =>
-      buyWeapon(state, i, 1, game.emit));
-  });
-  for (const offer of offers(state)) {
-    button(`offer-${offer.id}`, `${offer.id}: ${format(offer.cost)}`, run.loot >= offer.cost, () =>
-      buyOffer(state, offer, game.emit));
+  const { unlocked, notesDone } = state.progress;
+  if (!TABS.find((t) => t.id === tab)!.ready(state) || (tab === 'map' && wide.matches)) tab = 'army';
+  page.dataset.tab = tab;
+  setClass(page, 'has-shop', Boolean(unlocked.shop));
+  setClass(page, 'has-map', Boolean(unlocked.map));
+  setHidden(tabs, !unlocked.shop);
+  for (const { id, element, ready } of tabButtons) {
+    setHidden(element, !ready(state));
+    element.setAttribute('aria-current', String(id === tab));
   }
-  if (canPrestige(state)) button('retire', `Retire for ${medalsFor(state)} medals`, true, () => game.retire('rome'));
-  if (progress.prestiges > 0) {
-    for (const perk of level.perks) {
-      if (progress.perks.includes(perk.id)) continue;
-      button(`perk-${perk.id}`, `${perk.name}: ${perk.cost} medals`, medalsToSpend(state) >= perk.cost, () =>
-        buyPerk(state, perk.id));
+  setHidden(reminder, state.progress.prestiges === 0 || state.settings.backupReminderDone);
+  topbar.update();
+  field.update();
+  if (unlocked.shop && tab === 'army') shop.update();
+  if (unlocked.map) map.update();
+  if (tab === 'legends') legends.update();
+  if (tab === 'more') more.update();
+  refreshCard();
+  updateNotices();
+  if (!dialogOpen() && !game.handedOver && sunset.hidden) {
+    if (game.awayReport) {
+      const report = game.awayReport;
+      game.awayReport = null;
+      openReport(ui, report);
+    } else if (unlocked.world && !notesDone.world) {
+      notesDone.world = true;
+      openVictory();
     }
   }
 }
 
-setInterval(draw, 100);
-const loop = (): void => {
+function openVictory(): void {
+  const { state } = game;
+  sound.play('fanfare');
+  openDialog(`${levelOf(state).name} is yours`, [
+    el('p', '', 'All 25 territories. One guy, one rock, and a very long list of helpers.'),
+    el('ul', 'facts',
+      el('li', '', `Play time: ${formatTime(state.stats.playTime)}.`),
+      el('li', '', `This run: ${formatTime(state.run.time)}.`),
+      el('li', '', `Bonks: ${number(state, state.stats.bonks)}.`),
+      el('li', '', `Guys who helped: ${state.progress.prestiges + 1}.`)),
+    el('p', '', 'You can keep playing: finish the corkboard, fill the Collection, or retire and take it all again, faster.'),
+  ], [{ label: 'I own the world', main: true }]);
+}
+
+// ---------------------------------------------------------------- things that happen
+
+game.onEvent((event) => {
+  battlefield.onEvent(event);
+  const { state } = game;
+  switch (event.type) {
+    case 'bought':
+      if (event.by === 'player') sound.play('buy');
+      break;
+    case 'upgraded':
+      if (event.by === 'player') sound.play('upgrade');
+      break;
+    case 'captured': {
+      const territory = conquestOrder(state)[event.position];
+      sound.play(event.how === 'nuke' ? 'poof' : event.capital ? 'fanfare' : 'paper');
+      ui.say(`${territory.name} is yours! ${territory.captureLine}`);
+      break;
+    }
+    case 'siegeStarted':
+      sound.play('siege');
+      break;
+    case 'siegeLost':
+      sound.play('lose');
+      ui.say(siegeLostLine(event.share), 'bad');
+      break;
+    case 'dropAppeared':
+      sound.play(event.goose ? 'goose' : 'drop');
+      break;
+    case 'dropClaimed': {
+      sound.play('claim');
+      const { frenzyMult, feverMult } = RULES.drops;
+      ui.say(event.prize === 'frenzy' ? `War Frenzy! ${frenzyMult}x loot for ${formatTime(event.seconds)}.`
+        : event.prize === 'fever' ? `Bonk Fever! Bonks are ${feverMult}x for ${formatTime(event.seconds)}.`
+          : `Loot crate! +${number(state, event.loot)} loot.`);
+      break;
+    }
+    case 'unlocked':
+      if (event.id === 'map') sound.play('paper');
+      if (event.id === 'legends') sound.play('upgrade');
+      break;
+    case 'dropMissed':
+    case 'trampled':
+      break;
+  }
+});
+
+function claim(): void {
+  const { state } = game;
+  if (claimDrop(state, game.rng, game.emit) === 'almost') sound.play('goose');
+  refresh();
+}
+
+function retire(start: string): void {
+  const generation = game.state.progress.prestiges + 1;
+  const medals = game.retire(start);
+  if (medals === 0) return;
+  sound.play('fanfare');
+  setText(sunset, `${guyName(generation)} walks into the sunset with ${number(game.state, medals)} medals. ${guyName(generation + 1)} picks up a rock.`);
+  sunset.hidden = false;
+  setTimeout(() => (sunset.hidden = true), RETIRE_MS);
+  battlefield.reset();
+  const { perks } = game.state.progress;
+  const cheapest = Math.min(...levelOf(game.state).perks.filter((p) => !perks.includes(p.id)).map((p) => p.cost));
+  ui.openTab(medalsToSpend(game.state) >= cheapest ? 'legends' : 'army');
+}
+
+// ---------------------------------------------------------------- keyboard
+
+let holdingSpace = false;
+let nextHold = 0;
+
+/** A button reached with the keyboard keeps its own Space key. */
+function usesSpace(element: Element | null): boolean {
+  return element instanceof HTMLButtonElement && element.matches(':focus-visible');
+}
+
+window.addEventListener('keydown', (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey || dialogOpen() || game.handedOver) return;
+  const focus = document.activeElement;
+  if (focus instanceof HTMLInputElement || focus instanceof HTMLTextAreaElement) return;
+  if (event.key === 'Escape') return hideCard();
+  if (event.key === ' ') {
+    if (usesSpace(focus)) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    holdingSpace = true;
+    nextHold = performance.now() + 1000 / RULES.bonk.holdPerSecond;
+    battlefield.bonk();
+  } else if (event.repeat) {
+    return;
+  } else if (event.key === 'Enter' && focus === canvas) {
+    battlefield.bonk();
+  } else if (event.key.toLowerCase() === 'c' && game.state.run.drop) {
+    claim();
+  } else if (event.key.toUpperCase() === battlefield.weakKey()) {
+    battlefield.bonk(true);
+  }
+});
+window.addEventListener('keyup', (event) => {
+  if (event.key === ' ') holdingSpace = false;
+});
+window.addEventListener('blur', () => (holdingSpace = false));
+// After a mouse click the button lets go of the keyboard, so Space goes back to bonking.
+document.addEventListener('click', (event) => {
+  if (event.detail > 0 && document.activeElement instanceof HTMLButtonElement && !dialogOpen()) document.activeElement.blur();
+});
+
+// ---------------------------------------------------------------- the loop
+
+let lastRefresh = 0;
+function loop(now: number): void {
   game.frame();
+  if (!game.handedOver) {
+    if (holdingSpace && now >= nextHold && !dialogOpen()) {
+      nextHold = Math.max(now, nextHold + 1000 / RULES.bonk.holdPerSecond);
+      battlefield.bonk();
+    }
+    battlefield.draw(game.state, now);
+  }
+  if (now - lastRefresh >= REFRESH_MS) {
+    lastRefresh = now;
+    refresh();
+  }
   requestAnimationFrame(loop);
-};
+}
+refresh();
 requestAnimationFrame(loop);
