@@ -134,8 +134,9 @@ In this order. Tick off here when it was used in a real browser.
 - [x] Late Earth territories feel alike: a choice of two roads (`src/data/roads.ts`)
 - [x] Rebellions from the plan (protests with tiny signs)
 - [x] Endless pages that take off ("don't be afraid to use like 20e54 loot")
-- [ ] Known weak spots: Ceres is a big jump, the space map is a bit empty
-- [ ] Only after all that: a setting for another graphics style (3D)
+- [x] Ceres is a big jump: measured, and it is simply the place where the first retirement comes (8 minutes, like on every level), so the plan's numbers stay
+- [ ] The space map is a bit empty
+- [x] Only after all that: a setting for another graphics style (3D)
 
 ## Decisions
 - **Captains cooperate (change from the plan).** The plan says each captain buys its weapon whenever one costs 25% or
@@ -159,6 +160,11 @@ In this order. Tick off here when it was used in a real browser.
 - **Protests.** The plan's numbers, with two words changed: the button says "Bonk it out", because "Crush it" next to the
   name of a real country is not this game's kind of joke, and the signs only ask for snacks, naps and chairs. A protest never
   comes in a challenge, and it ends at once when you leave. In practice there is at most one per run.
+- **3D look (More, Settings).** No 3D library: `src/ui/art/solid.ts` builds a faceted model from the same points as each doodle
+  (blobs become balls, shapes become blocks, lines become sticks, thin lines are paint), with one lamp and a visible back.
+  So every new drawing gets a model for free. `src/ui/diorama.ts` draws hills and floor. Models have their own colors, the same on
+  every level, because paper-colored heads were black on dark paper. The map and the small icons stay doodles.
+  Models do not wobble. Measured 60 frames a second in both looks.
 - **Endless pages.** Before, a test player was still at e19 loot after 27 hours. Now every new page gives 2.25x loot for good:
   e54 after about 2 hours, e61 after 4. 2x crawls, 2.4x explodes. The last page is 460, because one computer number can not hold
   much more than e308. Loot, might and a bonk stop at e290: a bonk used to overflow to infinity, and infinity times zero

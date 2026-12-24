@@ -7,7 +7,7 @@ import { needleAt, needlePower } from '../engine/needle.ts';
 import { formatTime } from '../engine/num.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { weaponArt } from './art/looks.ts';
-import { toSvg } from './art/pen.ts';
+import { isSolid, toPicture } from './sprites.ts';
 import { withCard } from './cards.ts';
 import { button, el, setClass, setHidden, setOff, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
@@ -79,15 +79,17 @@ export function createMoves(ui: Ui): Moves {
   }
 
   let level = '';
+  let models = false;
   let buttons: { element: HTMLButtonElement; time: HTMLElement; shade: HTMLElement }[] = [];
   const build = (): void => {
     const { state } = ui.game;
     level = state.levelId;
+    models = isSolid();
     swinging = null;
     needle.hidden = true;
     buttons = levelOf(state).moves.map((move, i) => {
       const art = el('span', 'move-art');
-      art.innerHTML = toSvg(weaponArt(level, move.weapon, 'item'));
+      art.innerHTML = toPicture(weaponArt(level, move.weapon, 'item'));
       const time = el('span', 'move-time');
       const shade = el('span', 'move-shade');
       const element = button('move', () => start(i), shade, art, time);
@@ -114,7 +116,7 @@ export function createMoves(ui: Ui): Moves {
     root, needle, stop,
     update() {
       const { state } = ui.game;
-      if (state.levelId !== level) build();
+      if (state.levelId !== level || isSolid() !== models) build();
       let any = false;
       buttons.forEach(({ element, time, shade }, i) => {
         const open = moveUnlocked(state, i);

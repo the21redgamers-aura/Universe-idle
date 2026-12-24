@@ -7,6 +7,7 @@ import { formatPercent, formatTime, guyName } from '../engine/num.ts';
 import { generationOf, levelOf, wholeFamily, type Ancestor, type GameState } from '../engine/state.ts';
 import { hasIcon, icon } from './art/icons.ts';
 import { toSvg } from './art/pen.ts';
+import { toPicture } from './sprites.ts';
 import { looksOf, portraitArt } from './art/scene.ts';
 import { withCard } from './cards.ts';
 import { openDialog } from './dialog.ts';
@@ -134,7 +135,7 @@ export function createLegends(ui: Ui): Part {
     wallShows = key;
     const portrait = (generation: number, seed: number, fact: string): HTMLElement => {
       const frame = el('span', 'frame');
-      frame.innerHTML = toSvg(portraitArt(looksOf(generation, seed), seed));
+      frame.innerHTML = toPicture(portraitArt(looksOf(generation, seed), seed));
       const item = el('li', 'portrait', frame, el('b', '', guyName(generation)), el('span', '', fact));
       item.style.setProperty('--tilt', `${((generation * 5) % 7) - 3}deg`);
       return item;

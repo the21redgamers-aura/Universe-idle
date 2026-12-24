@@ -9,6 +9,7 @@ import { levelOf, type GameState } from '../engine/state.ts';
 import { guardArt } from './art/defenders.ts';
 import { icon } from './art/icons.ts';
 import { toSvg } from './art/pen.ts';
+import { toPicture } from './sprites.ts';
 import { looksOf } from './art/scene.ts';
 import { withCard } from './cards.ts';
 import { button, el, setClass, setHidden, setHtml, setText } from './dom.ts';
@@ -96,7 +97,7 @@ export function createGuys(ui: Ui, decide: () => void): Part {
         const key = `${page.id}/${guard.generation}/${guard.seed}/${known}`;
         if (card.shown !== key) {
           card.shown = key;
-          setHtml(card.art, toSvg(guardArt(page.id, looksOf(guard.stranger ? 2 : guard.generation, guard.seed))));
+          setHtml(card.art, toPicture(guardArt(page.id, looksOf(guard.stranger ? 2 : guard.generation, guard.seed))));
         }
         setClass(card.element, 'unknown', !known);
         setClass(card.element, 'star', page.position === run.conquered);

@@ -15,7 +15,7 @@ export interface Style {
   width?: number;
 }
 
-interface Shape {
+export interface Shape {
   points: number[];
   closed: boolean;
   smooth: boolean;
@@ -191,6 +191,8 @@ function wobbly(shape: Shape, seed: number, amount: number): string {
 /** A finished drawing, with one set of paths per wobble frame. */
 export interface Doodle {
   frames: PathPart[][];
+  /** The clean shapes it was made from. The 3D look builds its models from these. */
+  shapes: Shape[];
   /** Left, top, right, bottom, with room for the line width. */
   box: [number, number, number, number];
 }
@@ -215,7 +217,7 @@ export function doodle(draw: (pen: Pen) => void, main: Ink = 'blue', wobble = 0.
       fill: shape.fill,
       width: shape.width,
     })));
-  return { frames, box };
+  return { frames, shapes: pen.shapes, box };
 }
 
 // ---------------------------------------------------------------- output
@@ -249,6 +251,13 @@ const COLORS_MULTIVERSE: Colors = {
 /** White notebook paper, a chalkboard, black construction paper, purple paper for the galaxy, a blueprint for the universe. */
 export type Paper = 'light' | 'dark' | 'space' | 'galaxy' | 'universe' | 'multiverse';
 const PAPERS: Record<Paper, Colors> = { light: COLORS_LIGHT, dark: COLORS_DARK, space: COLORS_SPACE, galaxy: COLORS_GALAXY, universe: COLORS_UNIVERSE, multiverse: COLORS_MULTIVERSE };
+
+/** Paint for the 3D models: the same on every level, so a face is never as dark as the sky behind it. */
+const COLORS_SOLID: Colors = {
+  blue: '#3c62e6', red: '#e4413b', gray: '#5d6376', yellow: '#ffcf3a', green: '#33a566',
+  paper: '#f6f1e6', pink: '#f7a5ae', faint: '#b7bdcb',
+};
+export const solidColor = (ink: Ink): string => (ink === 'blue' && pen ? pen.onLight : COLORS_SOLID[ink as keyof Colors]);
 
 /** Real colors for the canvas. SVG uses the CSS variables with the same names. */
 export const COLORS: Colors = { ...COLORS_LIGHT };

@@ -1,12 +1,42 @@
 /** Drawings turned into small pictures, so 150 figures cost almost nothing to draw. */
-import { COLORS, paint, type Doodle } from './art/pen.ts';
+import { COLORS, paint, toSvg, type Doodle } from './art/pen.ts';
+import { paintSolid, SOLID_ROOM } from './art/solid.ts';
 
 interface Sprite {
   canvas: HTMLCanvasElement;
   /** Pixels per drawing unit in the picture. */
   scale: number;
+  /** Room around the drawing, in drawing units. */
+  room: number;
 }
 
+/** The 3D look, for every picture on a canvas. Pictures made before have to be made again. */
+let solid = false;
+export function useSolid(on: boolean): void {
+  solid = on;
+}
+export const isSolid = (): boolean => solid;
+
+/** Pixels per drawing unit for pictures on the page. */
+const PICTURE_SCALE = 2;
+const pictures = new WeakMap<Doodle, string>();
+
+/** A drawing for the page: a doodle, or its model in the 3D look. */
+export function toPicture(art: Doodle): string {
+  if (!solid) return toSvg(art);
+  let html = pictures.get(art);
+  if (!html) {
+    const { canvas, room } = render(art, PICTURE_SCALE, 0, 0);
+    const [wide, tall] = [canvas.width / PICTURE_SCALE, canvas.height / PICTURE_SCALE];
+    // A little of the room is needed for the backs, most of it is empty.
+    const cut = room - 4;
+    html = `<svg class="doodle" viewBox="${cut} ${cut} ${wide - cut * 2} ${tall - cut * 2}" aria-hidden="true"><image href="${canvas.toDataURL()}" width="${wide}" height="${tall}"/></svg>`;
+    pictures.set(art, html);
+  }
+  return html;
+}
+
+const SHADOW = 'rgba(18,22,44,.22)';
 const STEP = 1.25;
 /** How much paper color is mixed in per row further back. */
 const FADE_PER_LEVEL = 0.15;
@@ -19,6 +49,8 @@ function pixelsPerUnit(ctx: CanvasRenderingContext2D): number {
 }
 
 export class Sprites {
+  /** Where models throw a shadow, in screen pixels from the top. Not set: nowhere. */
+  floor = Infinity;
   private readonly cache = new Map<Doodle, Map<number, Sprite>>();
 
   /** Draw with its feet at x, y. `scale` is screen pixels per drawing unit. */
@@ -27,14 +59,21 @@ export class Sprites {
     options: { fade?: number; flip?: boolean; turn?: number; stretch?: number } = {},
   ): void {
     const { fade = 0, flip = false, turn = 0, stretch = 1 } = options;
-    const sprite = this.get(art, scale * pixelsPerUnit(ctx), frame, Math.min(FADE_LEVELS, fade));
+    const sprite = this.get(art, scale * pixelsPerUnit(ctx), solid ? 0 : frame, Math.min(FADE_LEVELS, fade));
     const [left, top] = art.box;
     const size = scale / sprite.scale;
+    if (solid && y > this.floor && !turn && Math.abs(art.box[3]) < 12) {
+      const wide = ((art.box[2] - left) * scale) / 2;
+      ctx.fillStyle = SHADOW;
+      ctx.beginPath();
+      ctx.ellipse(x + ((flip ? -1 : 1) * (left + art.box[2]) * scale) / 2 + wide * 0.12, y + 1, wide * 0.95, Math.min(9, wide * 0.2), 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.save();
     ctx.translate(x, y);
     if (turn) ctx.rotate(turn);
     ctx.scale((flip ? -1 : 1) / Math.sqrt(stretch), stretch);
-    ctx.drawImage(sprite.canvas, left * scale, top * scale, sprite.canvas.width * size, sprite.canvas.height * size);
+    ctx.drawImage(sprite.canvas, (left - sprite.room) * scale, (top - sprite.room) * scale, sprite.canvas.width * size, sprite.canvas.height * size);
     ctx.restore();
   }
 
@@ -54,13 +93,18 @@ export class Sprites {
 }
 
 function render(art: Doodle, scale: number, frame: number, fade: number): Sprite {
-  const [left, top, right, bottom] = art.box;
+  const room = solid ? SOLID_ROOM : 0;
+  const left = art.box[0] - room;
+  const top = art.box[1] - room;
+  const right = art.box[2] + room;
+  const bottom = art.box[3] + room;
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.ceil((right - left) * scale));
   canvas.height = Math.max(1, Math.ceil((bottom - top) * scale));
   const ctx = canvas.getContext('2d')!;
   ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
-  paint(ctx, art, frame);
+  if (solid) paintSolid(ctx, art);
+  else paint(ctx, art, frame);
   if (fade > 0) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-atop';
@@ -68,5 +112,5 @@ function render(art: Doodle, scale: number, frame: number, fade: number): Sprite
     ctx.fillStyle = COLORS.paper;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
-  return { canvas, scale };
+  return { canvas, scale, room };
 }

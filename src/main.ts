@@ -36,6 +36,7 @@ import { playReveal, playZoomOut } from './ui/telescope.ts';
 import { openTravelDialog } from './ui/travel.ts';
 import { createTopbar } from './ui/topbar.ts';
 import type { TabId, Ui } from './ui/ui.ts';
+import { isSolid, useSolid } from './ui/sprites.ts';
 import { capitalized, medals as medalText, number, parseOffer, places, siegeLostLine, times } from './ui/words.ts';
 
 const REFRESH_MS = 100;
@@ -158,7 +159,17 @@ function applySettings(): void {
   battlefield.motion = { still, shake: settings.screenShake, words: settings.bonkWords };
   setClass(document.documentElement, 'still', still);
   const next: Paper = lookOf(game.state.levelId).paper ?? (settings.dark ? 'dark' : 'light');
-  if (next !== paper || game.state.pen !== pen) usePaperFor(next);
+  const solid = isSolid() !== settings.solid;
+  useSolid(settings.solid);
+  if (solid) {
+    // The map has no models, and the switch you just pressed has to stay under your finger.
+    const fresh = { ...levelParts(), map: parts.map, more: parts.more };
+    for (const key of Object.keys(fresh) as (keyof typeof fresh)[]) {
+      if (fresh[key] !== parts[key]) parts[key].root.replaceWith(fresh[key].root);
+    }
+    parts = fresh;
+  }
+  if (next !== paper || game.state.pen !== pen || solid) usePaperFor(next);
 }
 function usePaperFor(next: Paper): void {
   paper = next;

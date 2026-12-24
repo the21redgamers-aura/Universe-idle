@@ -192,6 +192,8 @@ export interface Settings {
   screenShake: boolean;
   bonkWords: boolean;
   dark: boolean;
+  /** Little low-poly models instead of doodles. */
+  solid: boolean;
   tutorial: boolean;
   autoSiege: boolean;
   captainsOn: boolean;
@@ -304,6 +306,7 @@ export function newSettings(): Settings {
     screenShake: true,
     bonkWords: true,
     dark: false,
+    solid: false,
     tutorial: true,
     autoSiege: true,
     captainsOn: true,

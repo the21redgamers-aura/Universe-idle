@@ -16,7 +16,8 @@ import { saucerArt, visitorArt } from './art/space.ts';
 import { gagArt, wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
 import { finaleArt, lookOf, projectileArt, weaponArt } from './art/looks.ts';
 import { figureCounts, formation, ROW_STEP, type Formation, type Slot } from './formation.ts';
-import { Sprites } from './sprites.ts';
+import { drawDiorama } from './diorama.ts';
+import { isSolid, Sprites } from './sprites.ts';
 
 const TAU = Math.PI * 2;
 const GROUND = 0.88;
@@ -418,8 +419,11 @@ export class Battlefield {
       const push = 2.5 * this.punch * (1 - sinceBonk / 110);
       ctx.translate(push, -push * 0.6);
     }
+    this.sprites.floor = this.height * GROUND - 3;
+    const outside = Boolean(state.progress.unlocked.shop);
+    if (isSolid() && outside) drawDiorama(this.ctx, this.width, this.height, GROUND, state.levelId, Boolean(lookOf(state.levelId).space));
     if (lookOf(state.levelId).space) this.drawStars();
-    this.drawGround(frame);
+    if (!isSolid() || !outside) this.drawGround(frame);
     const started = Boolean(state.progress.unlocked.shop);
     if (started) this.drawEnemies(frame);
     this.drawArmy(frame);

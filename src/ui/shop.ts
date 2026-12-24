@@ -9,7 +9,8 @@ import { formatPercent } from '../engine/num.ts';
 import { buyerName, levelOf } from '../engine/state.ts';
 import { icon } from './art/icons.ts';
 import { captainArt, teamUpArt, weaponArt } from './art/looks.ts';
-import { toSvg, type Doodle } from './art/pen.ts';
+import { type Doodle } from './art/pen.ts';
+import { toPicture } from './sprites.ts';
 import { withCard } from './cards.ts';
 import { Bar, button, el, holdToRepeat, setClass, setHidden, setHtml, setOff, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
@@ -170,7 +171,7 @@ class WeaponCard {
     this.i = i;
     const weapon = levelOf(ui.game.state).weapons[i];
     const picture = el('div', 'weapon-icon');
-    picture.innerHTML = toSvg(weaponArt(ui.game.state.levelId, i, 'item'));
+    picture.innerHTML = toPicture(weaponArt(ui.game.state.levelId, i, 'item'));
     const info = el('div', 'weapon-info', el('div', 'weapon-name', weapon.name), this.owned, this.best, this.share);
     const about = el('div', 'weapon-about', picture, info);
     about.tabIndex = 0;
@@ -183,7 +184,7 @@ class WeaponCard {
       ui.refresh();
     });
     const face = el('span', 'captain-face');
-    face.innerHTML = toSvg(captainArt(ui.game.state.levelId, i));
+    face.innerHTML = toPicture(captainArt(ui.game.state.levelId, i));
     this.captain.append(face, this.captainState);
     withCard(this.captain, () => ({
       title: weapon.captain,
@@ -267,7 +268,7 @@ class Silhouette {
   show(index: number): void {
     this.index = index;
     setHidden(this.root, index < 0);
-    if (index >= 0) setHtml(this.picture, toSvg(weaponArt(this.ui.game.state.levelId, index, 'item')));
+    if (index >= 0) setHtml(this.picture, toPicture(weaponArt(this.ui.game.state.levelId, index, 'item')));
   }
 }
 
@@ -334,7 +335,7 @@ class OfferRow {
     const { state } = ui.game;
     const level = levelOf(state);
     const picture = el('span', 'offer-art');
-    picture.innerHTML = toSvg(offerArt(ui, offer));
+    picture.innerHTML = toPicture(offerArt(ui, offer));
     const badge = offer.kind === 'army' ? `${level.numbers.armyUpgradeMult}x` : offer.kind === 'captain' ? 'hire' : offer.kind === 'teamUp' ? 'team' : offer.kind === 'weapon' ? '2x' : '';
     const price = el('span', 'offer-price', cost(state, offer.cost));
     element.append(picture, ...(badge ? [el('span', 'offer-badge', badge)] : []), price);

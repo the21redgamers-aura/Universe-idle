@@ -5,7 +5,7 @@ import { nextHeadline } from '../engine/news.ts';
 import type { Rng } from '../engine/rng.ts';
 import { levelOf } from '../engine/state.ts';
 import { captainArt } from './art/looks.ts';
-import { toSvg } from './art/pen.ts';
+import { isSolid, toPicture } from './sprites.ts';
 import { button, el, setHidden, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
 
@@ -23,6 +23,14 @@ export function createTicker(ui: Ui): Part {
   }, tag, face, text);
   root.setAttribute('aria-label', 'News. Press for the next headline.');
 
+  /** Who is talking, and if the picture is a model. */
+  let speaker: number | undefined;
+  let models = false;
+  function drawFace(): void {
+    models = isSolid();
+    if (speaker !== undefined) face.innerHTML = toPicture(captainArt(ui.game.state.levelId, speaker));
+  }
+
   function next(): void {
     const { state } = ui.game;
     const headline = nextHeadline(state, recent, rng);
@@ -33,7 +41,8 @@ export function createTicker(ui: Ui): Part {
     const { captain } = headline;
     setHidden(tag, captain !== undefined);
     setHidden(face, captain === undefined);
-    if (captain !== undefined) face.innerHTML = toSvg(captainArt(state.levelId, captain));
+    speaker = captain;
+    drawFace();
     // The name goes in the same text, so long names still leave room for the line on a phone.
     setText(text, captain === undefined ? headline.text : `${levelOf(state).weapons[captain].captain}: "${headline.text}"`);
     // Slide in again.
@@ -48,6 +57,7 @@ export function createTicker(ui: Ui): Part {
       const shown = Boolean(ui.game.state.progress.unlocked.rates);
       setHidden(root, !shown);
       if (shown && performance.now() >= changeAt) next();
+      else if (isSolid() !== models) drawFace();
     },
   };
 }

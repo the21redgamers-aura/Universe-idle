@@ -193,10 +193,11 @@ function createStats(ui: Ui): Part {
 
 // ---------------------------------------------------------------- settings
 
-type Toggle = 'sound' | 'reducedMotion' | 'screenShake' | 'bonkWords' | 'dark' | 'tutorial' | 'autoSiege' | 'showTimes' | 'showBestDeal';
+type Toggle = 'sound' | 'reducedMotion' | 'screenShake' | 'bonkWords' | 'dark' | 'solid' | 'tutorial' | 'autoSiege' | 'showTimes' | 'showBestDeal';
 const TOGGLES: { key: Toggle; label: string; about: string; when?: (state: GameState) => boolean }[] = [
   { key: 'sound', label: 'Sound', about: '' },
   { key: 'dark', label: 'Dark mode', about: 'Chalk on a blackboard. Same doodles.' },
+  { key: 'solid', label: '3D look', about: 'Everybody in the fight turns into a little low-poly model.' },
   { key: 'reducedMotion', label: 'Reduced motion', about: 'Stops the wobbling and most of the hopping.' },
   { key: 'screenShake', label: 'Screen shake', about: 'A tiny nudge when you bonk.' },
   { key: 'bonkWords', label: 'Bonk words', about: 'BONK, THWACK and BOP.' },

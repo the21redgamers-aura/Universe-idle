@@ -8,6 +8,7 @@ import { levelOf, type GameState } from '../engine/state.ts';
 import { bitArt } from './art/bits.ts';
 import { weaponArt } from './art/looks.ts';
 import { toSvg } from './art/pen.ts';
+import { toPicture } from './sprites.ts';
 import { stampArt } from './art/scene.ts';
 import { closeDialog, openDialog } from './dialog.ts';
 import { button, el, setClass, setHidden, setHtml, setText } from './dom.ts';
@@ -19,8 +20,8 @@ const starsHtml = (stars: number): string => [1, 2, 3].map((n) => toSvg(stampArt
 
 /** The picture on the front of a postcard. */
 function frontArt(card: PostcardDef, levelId: string): string {
-  if (card.weapon !== undefined) return toSvg(weaponArt(levelId, card.weapon, 'item'));
-  return toSvg(bitArt(card.hero ?? (card.kind === 'odd' || card.kind === 'whack' || card.kind === 'throw' ? card.place! : card.good![0])));
+  if (card.weapon !== undefined) return toPicture(weaponArt(levelId, card.weapon, 'item'));
+  return toPicture(bitArt(card.hero ?? (card.kind === 'odd' || card.kind === 'whack' || card.kind === 'throw' ? card.place! : card.good![0])));
 }
 const placeName = (state: GameState, card: PostcardDef): string =>
   card.place ? conquestOrder(state).find((t) => t.id === card.place)!.name : levelOf(state).weapons[card.weapon!].name;

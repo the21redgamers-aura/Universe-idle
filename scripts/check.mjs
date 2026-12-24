@@ -801,6 +801,29 @@ const CHECKS = {
     is((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--blue').trim())) === '#0f6133', 'the pen is not green');
     is((await page.locator('#bonk').isVisible()) && !(await page.locator('.tabs').isVisible()), 'it does not start with one rock');
   }],
+  'the 3D look goes on and off without a reload, and stays on after one': [WIDE, LATE, async (page) => {
+    const picture = () => page.locator('.field canvas').evaluate((c) => c.toDataURL().length);
+    const doodles = await picture();
+    await tab(page, 'More');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const toggle = page.locator('.setting', { hasText: '3D look' }).locator('button');
+    await toggle.click();
+    await wait(400);
+    is(await toggle.isVisible(), 'the settings closed');
+    is((await picture()) > doodles * 1.15, 'the fight still looks flat');
+    is(await page.locator('.field-map svg, .map svg').first().evaluate((e) => e.getBoundingClientRect().height > 100), 'the map is gone');
+    await tab(page, 'Army');
+    is((await page.locator('.page svg.doodle image').count()) > 10, 'the shop has no models');
+    is((await hideThen(page)).settings.solid === true, 'not in the save');
+    await page.reload();
+    await wait(600);
+    is((await page.locator('.page svg.doodle image').count()) > 10, 'gone after a reload');
+    await tab(page, 'More');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.locator('.setting', { hasText: '3D look' }).locator('button').click();
+    await tab(page, 'Army');
+    is((await page.locator('.page svg.doodle image').count()) === 0, 'the models stayed');
+  }],
   'text and button sizes on a phone': [PHONE, LATE, async (page) => {
     for (const name of ['Army', 'Map', 'Legends', 'More']) {
       await tab(page, name);

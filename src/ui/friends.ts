@@ -5,6 +5,7 @@ import { levelOf, type GameState } from '../engine/state.ts';
 import { friendArt } from './art/defenders.ts';
 import { icon } from './art/icons.ts';
 import { toSvg } from './art/pen.ts';
+import { toPicture } from './sprites.ts';
 import { withCard } from './cards.ts';
 import { button, el, setClass, setHidden, setOff, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
@@ -59,7 +60,7 @@ export function createFriends(ui: Ui): Part {
   const list = el('ul', 'friends');
   const people = (level.friends ?? []).map((friend) => {
     const face = el('span', 'friend-art');
-    face.innerHTML = toSvg(friendArt(friend.place));
+    face.innerHTML = toPicture(friendArt(friend.place));
     const name = el('b');
     const does = el('span', 'about');
     const choose = (): void => {

@@ -5,7 +5,7 @@ import { globalMult, might, offers, perkTotals, ruleOf, weaponMight, weaponUnloc
 import { formatPercent } from '../engine/num.ts';
 import { buyerName, levelOf } from '../engine/state.ts';
 import { captainArt } from './art/looks.ts';
-import { toSvg } from './art/pen.ts';
+import { toPicture } from './sprites.ts';
 import { button, el, setClass, setHidden, setOff, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
 import { cost, number } from './words.ts';
@@ -61,7 +61,7 @@ export function createCaptains(ui: Ui): Part {
   const level = levelOf(ui.game.state);
   const people = level.weapons.map((weapon, i) => {
     const face = el('span', 'crew-face');
-    face.innerHTML = toSvg(captainArt(level.id, i));
+    face.innerHTML = toPicture(captainArt(level.id, i));
     const name = el('b');
     const job = el('div');
     const quote = el('div', 'about');

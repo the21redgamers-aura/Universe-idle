@@ -2,7 +2,7 @@
 import { carryRelic } from '../engine/actions.ts';
 import { pockets } from '../engine/formulas.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
-import { toSvg } from './art/pen.ts';
+import { toPicture } from './sprites.ts';
 import { relicArt } from './art/relics.ts';
 import { withCard } from './cards.ts';
 import { button, el, setClass, setHidden, setOff, setText } from './dom.ts';
@@ -41,7 +41,7 @@ export function createRelics(ui: Ui): Part {
   const list = el('ul', 'friends');
   const cards = relics.map((relic) => {
     const art = el('span', 'friend-art');
-    art.innerHTML = toSvg(relicArt(relic.place));
+    art.innerHTML = toPicture(relicArt(relic.place));
     const name = el('b');
     const does = el('span', 'about');
     const card = button('friend', () => move(relic.place), art, name, does);
@@ -78,7 +78,7 @@ export function createRelics(ui: Ui): Part {
         setOff(slot.element, place === '' || run.siege !== null);
         if (slot.shown !== place) {
           slot.shown = place;
-          slot.art.innerHTML = place ? toSvg(relicArt(place)) : '';
+          slot.art.innerHTML = place ? toPicture(relicArt(place)) : '';
         }
         setText(slot.name, place ? nameOf(place) : 'Empty');
       });
