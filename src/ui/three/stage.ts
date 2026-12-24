@@ -33,6 +33,26 @@ const QUALITIES = [
 const DUSK = 1.6;
 const SLOW_MS = 27;
 const FRAMES_TO_JUDGE = 45;
+/** Really slow computers would need a minute for that many frames, so after this long a few are enough. */
+const JUDGE_MS = 3000;
+const FEWEST_TO_JUDGE = 5;
+/** One gap this long is a hidden page or a new land. Two in a row are a slow computer. */
+const PAUSE_MS = 700;
+/** Which quality worked last time. Only a hint for the next start, so it is not part of the save. */
+const HINT = 'one-guy-3d-quality';
+function lastQuality(): number {
+  try {
+    // One step nicer than last time: maybe the computer was just busy.
+    return Math.min(QUALITIES.length - 1, Math.max(0, (Number(localStorage.getItem(HINT)) || 0) - 1));
+  } catch {
+    return 0;
+  }
+}
+function keepQuality(quality: number): void {
+  try {
+    localStorage.setItem(HINT, String(quality));
+  } catch { /* Then the next start tries the nicest one again. */ }
+}
 
 export interface Pose {
   flip?: boolean;
@@ -91,7 +111,9 @@ export class Stage {
   private clear!: Material;
   private readonly crowds = new Map<BufferGeometry, InstancedMesh>();
   private frame: Frame = { width: 1, height: 1, ground: 1, left: 0, top: 0, right: 0, bottom: 0 };
-  private quality = 0;
+  private quality = lastQuality();
+  private paused = false;
+  private judged = 0;
   private slow = 0;
   private counted = 0;
   private last = 0;
@@ -323,19 +345,22 @@ export class Stage {
     this.renderer.render(this.scene, this.camera);
     const took = now - this.last;
     this.last = now;
-    // A hidden page or a new land is not a slow computer.
-    if (took > 700) return false;
+    const again = this.paused;
+    this.paused = took > PAUSE_MS;
+    if (this.paused && !again) return false;
     this.counted += 1;
+    this.judged += took;
     if (took > SLOW_MS * this.every) this.slow += 1;
-    if (this.counted < FRAMES_TO_JUDGE) return false;
+    if (this.counted < FRAMES_TO_JUDGE && !(this.judged > JUDGE_MS && this.counted >= FEWEST_TO_JUDGE)) return false;
     const tooSlow = this.slow > this.counted * 0.6;
-    this.counted = this.slow = 0;
+    this.counted = this.slow = this.judged = 0;
     if (!tooSlow) return false;
     if (this.quality >= QUALITIES.length - 1) {
       this.every = Math.min(4, this.every + 1);
       return false;
     }
     this.quality += 1;
+    keepQuality(this.quality);
     return true;
   }
 }

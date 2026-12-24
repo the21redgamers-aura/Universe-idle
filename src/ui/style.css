@@ -699,7 +699,7 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 /* The picture keeps a light sheet behind it: a blue hat on a blue button is no hat. */
 .hat[aria-pressed='true'] .hat-art { background: var(--sheet); border-radius: var(--wonky2); }
 .hat.missing .hat-art { filter: brightness(0) opacity(0.28); }
-.dark .hat.missing .hat-art { filter: brightness(0) invert(1) opacity(0.28); }
+:is(.dark, .space) .hat.missing .hat-art { filter: brightness(0) invert(1) opacity(0.28); }
 .collection .offer-art { flex: none; width: 46px; height: 46px; }
 .stats { max-width: 520px; margin-bottom: 14px; }
 .stats div { display: flex; justify-content: space-between; gap: 12px; height: var(--pitch); align-items: center; border-bottom: 1.5px dashed var(--faint); }

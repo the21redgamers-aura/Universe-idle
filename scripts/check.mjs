@@ -992,7 +992,7 @@ const CHECKS = {
   }, async (page) => {
     await page.getByRole('button', { name: 'Showdown!' }).click();
     await page.keyboard.press('Space');
-    await page.getByText('Nothing lost. Try again!').waitFor({ timeout: 25000 });
+    await page.getByText('Nothing lost. Try again!').waitFor({ timeout: 60000 });
     await page.getByRole('button', { name: 'Fight again' }).click();
     // Looks at the picture like a player: something low, something high, or something yellow comes close.
     await page.evaluate(() => {
@@ -1024,7 +1024,7 @@ const CHECKS = {
       };
       requestAnimationFrame(look);
     });
-    await page.getByText('Gregory bows.').waitFor({ timeout: 70000 });
+    await page.getByText('Gregory bows.').waitFor({ timeout: 120000 });
     await page.getByRole('button', { name: 'Leave' }).click();
     is(await page.locator('.showdown-button').isHidden(), 'the button is still there');
     const state = await hideThen(page);
