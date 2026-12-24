@@ -1,9 +1,9 @@
 /** The Challenges tab: six runs with an odd rule, and the trophies they leave on the shelf. */
+import { toPicture } from './sprites.ts';
 import type { ChallengeDef } from '../data/types.ts';
 import { challengeOf } from '../engine/formulas.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { icon, type IconName } from './art/icons.ts';
-import { toSvg } from './art/pen.ts';
 import { withCard } from './cards.ts';
 import { openDialog } from './dialog.ts';
 import { button, el, setClass, setHidden, setText } from './dom.ts';
@@ -41,7 +41,7 @@ export function createChallenges(ui: Ui, change: ChangeRun): Part {
 
   const cards = challenges.map((def) => {
     const art = el('span', 'friend-art');
-    art.innerHTML = toSvg(icon(def.id as IconName));
+    art.innerHTML = toPicture(icon(def.id as IconName));
     const does = el('span', 'about');
     const card = button('friend', () => {
       const { state } = ui.game;

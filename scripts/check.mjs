@@ -2,7 +2,7 @@
 import { resolve } from 'node:path';
 import { openChrome, servePreview, URL_BUILT, watchErrors } from './browser.mjs';
 import { EARTH } from '../src/data/levels/earth.ts';
-import { codeFor, moment, startWith } from './moments.mjs';
+import { codeFor, moment, MOMENTS, startWith } from './moments.mjs';
 import { TRAINING } from '../src/data/training.ts';
 
 const EARLY = { weapons: [12, 4], conquered: 1, loot: 2000 };
@@ -803,33 +803,65 @@ const CHECKS = {
     is((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--blue').trim())) === '#0f6133', 'the pen is not green');
     is((await page.locator('#bonk').isVisible()) && !(await page.locator('.tabs').isVisible()), 'it does not start with one rock');
   }],
-  'every look goes on and off without a reload, and stays on after one': [WIDE, LATE, async (page) => {
-    const picture = () => page.locator('.field canvas').evaluate((c) => c.toDataURL().length);
-    const doodles = await picture();
-    await tab(page, 'More');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    const look = (name) => page.getByRole('button', { name, exact: true });
-    const toggle = look('Low-poly');
-    await toggle.click();
-    await wait(400);
-    is(await toggle.isVisible(), 'the settings closed');
-    is((await picture()) > doodles * 1.15, 'the fight still looks flat');
-    const poly = await page.locator('.move-art image').first().getAttribute('href');
-    await look('Blocks').click();
-    await wait(400);
-    is((await page.locator('.move-art image').first().getAttribute('href')) !== poly, 'low-poly and blocks look the same');
-    is(await page.locator('.field-map svg, .map svg').first().evaluate((e) => e.getBoundingClientRect().height > 100), 'the map is gone');
-    await tab(page, 'Army');
-    is((await page.locator('.page svg.doodle image').count()) > 10, 'the shop has no models');
-    is((await hideThen(page)).settings.look === 'blocks', 'not in the save');
+  'every look changes everything, without a reload, and stays on after one': [WIDE, LATE, async (page) => {
+    const settings = async () => { await tab(page, 'More'); await page.getByRole('button', { name: 'Settings', exact: true }).click(); };
+    const seen = () => page.evaluate(() => {
+      const style = getComputedStyle(document.body);
+      const shows = document.querySelector('.stage-3d');
+      return {
+        font: style.fontFamily, paper: getComputedStyle(document.documentElement).getPropertyValue('--paper').trim(), page: getComputedStyle(document.querySelector('.page')).backgroundImage,
+        picture: document.querySelector('.move-art image')?.getAttribute('href') ?? '', scene: Boolean(shows) && shows.getBoundingClientRect().height > 200,
+        flat: [...document.querySelectorAll('.page svg.doodle[data-art]')].filter((svg) => !svg.querySelector('image')).length,
+      };
+    });
+    const looks = [await seen()];
+    is(!looks[0].scene, 'the notebook has a 3D scene');
+    await settings();
+    for (const name of ['Blocky', 'Low-poly', 'Realistic']) {
+      await page.getByRole('button', { name, exact: true }).click();
+      await wait(900);
+      is(await page.getByRole('button', { name, exact: true }).isVisible(), 'the settings closed');
+      const now = await seen();
+      is(now.scene, `${name} has no scene`);
+      is(now.flat === 0, `${name} left ${now.flat} doodles on the page`);
+      for (const old of looks) for (const part of ['font', 'paper', 'page', 'picture']) is(now[part] !== old[part], `${name} has the same ${part} as another look`);
+      looks.push(now);
+    }
+    is((await hideThen(page)).settings.look === 'real', 'not in the save');
     await page.reload();
+    await wait(1200);
+    is((await seen()).scene, 'gone after a reload');
+    // Fullscreen: the land fills every corner.
+    await page.locator('.tools .tool').last().click();
     await wait(600);
-    is((await page.locator('.page svg.doodle image').count()) > 10, 'gone after a reload');
-    await tab(page, 'More');
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
-    await look('Notebook').click();
-    await tab(page, 'Army');
-    is((await page.locator('.page svg.doodle image').count()) === 0, 'the models stayed');
+    const box = await page.locator('.stage-3d').boundingBox();
+    is(box.x <= 0 && box.y <= 0 && box.x + box.width >= WIDE.viewport.width && box.y + box.height >= WIDE.viewport.height, `the fullscreen scene is ${JSON.stringify(box)}`);
+    await page.locator('.tools .tool').last().click();
+    await settings();
+    await page.getByRole('button', { name: 'Notebook', exact: true }).click();
+    await wait(400);
+    const back = await seen();
+    is(!back.scene && back.font === looks[0].font && back.picture === looks[0].picture, 'the notebook did not come back');
+  }],
+  'number keys start a Move, and Bonk stays where it is': [WIDE, () => MOMENTS.roads.state(), async (page) => {
+    const bonk = () => page.locator('#bonk').boundingBox();
+    const before = await bonk();
+    await page.locator('.roads .mode').first().click();
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('1');
+    is(await page.locator('.needle').isVisible(), 'key 1 did not start the first Move');
+    await page.keyboard.press(' ');
+    is(!(await page.locator('.needle').isVisible()), 'Space did not stop the needle');
+    const after = await bonk();
+    is(before.x === after.x && before.y === after.y, 'the Bonk button moved');
+  }],
+  'Buy all buys every yellow upgrade': [WIDE, () => MOMENTS.spaceLate.state(), async (page) => {
+    const ready = page.locator('.offer.ready:not(.gone)');
+    is((await ready.count()) > 2, 'too little to buy for this check');
+    await page.locator('.offers-all').click();
+    await wait(1200);
+    is((await ready.count()) < 2, 'yellow upgrades are left');
+    is(!(await page.locator('.offers-all').isVisible()), 'the button stayed');
   }],
   'a dare: say go, do it, pick a prize': [WIDE, () => {
     const s = moment({ level: 'galaxy', weapons: [70, 55, 40, 28, 14, 4], conquered: 5, loot: 5e6, captains: 4 });

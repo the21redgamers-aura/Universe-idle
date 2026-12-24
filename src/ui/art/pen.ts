@@ -2,6 +2,7 @@
  * A pen that draws like a kid with a ballpoint. Drawings are recorded as points, then turned into a few slightly
  * different wobbly versions, so they can play like a flipbook. The same drawing works on a canvas and as SVG.
  */
+import type { Look } from '../../engine/state.ts';
 
 import { PENS } from '../../data/pens.ts';
 
@@ -22,6 +23,28 @@ export interface Shape {
   ink: Ink | null;
   fill: Ink | null;
   width: number;
+  /** What it is, for the 3D models: a stickman's own body, something on a head, or bare skin. */
+  tag?: Tag;
+  /** An exact color for the 3D looks. */
+  color?: string;
+  /** Which of the drawing's people it belongs to. */
+  who?: number;
+}
+
+/** `sky` things have no place in a 3D view, `land` takes the color of the land around it. */
+export type Tag = 'body' | 'hat' | 'skin' | 'sky' | 'land';
+
+/** A stickman in a drawing. The 3D models put a whole person there. */
+export interface Someone {
+  /** From the person's own measures to the drawing: a, b, c, d, e, f. */
+  place: number[];
+  front: [number, number];
+  back: [number, number];
+  feet: [number, number];
+  lean: number;
+  mood: string;
+  /** Guy wears his own clothes, so you always find him. */
+  hero?: boolean;
 }
 
 export interface PathPart {
@@ -41,6 +64,8 @@ export function wobbleFrame(now: number, still: boolean): number {
 
 export class Pen {
   readonly shapes: Shape[] = [];
+  readonly people: Someone[] = [];
+  private tag: Tag | undefined;
   private m = [1, 0, 0, 1, 0, 0];
   private readonly main: Ink;
 
@@ -65,6 +90,20 @@ export class Pen {
     return this;
   }
 
+  /** Everything drawn in here is this part of somebody. */
+  as(tag: Tag, draw: () => void): this {
+    const old = this.tag;
+    this.tag = tag;
+    draw();
+    this.tag = old;
+    return this;
+  }
+
+  meet(someone: Omit<Someone, 'place'>): this {
+    this.people.push({ ...someone, place: this.m });
+    return this;
+  }
+
   private add(points: number[], closed: boolean, smooth: boolean, style: Style): this {
     const [a, b, c, d, e, f] = this.m;
     const moved: number[] = [];
@@ -77,6 +116,7 @@ export class Pen {
       ink: color(style.ink === undefined ? 'main' : style.ink),
       fill: color(style.fill === undefined ? (closed ? 'paper' : null) : style.fill),
       width: (style.width ?? 3) * Math.sqrt(Math.abs(a * d - b * c)),
+      ...(this.tag && { tag: this.tag, who: this.people.length - 1 }),
     });
     return this;
   }
@@ -193,6 +233,7 @@ export interface Doodle {
   frames: PathPart[][];
   /** The clean shapes it was made from. The 3D look builds its models from these. */
   shapes: Shape[];
+  people: Someone[];
   /** Left, top, right, bottom, with room for the line width. */
   box: [number, number, number, number];
 }
@@ -217,7 +258,7 @@ export function doodle(draw: (pen: Pen) => void, main: Ink = 'blue', wobble = 0.
       fill: shape.fill,
       width: shape.width,
     })));
-  return { frames, shapes: pen.shapes, box };
+  return { frames, shapes: pen.shapes, people: pen.people, box };
 }
 
 // ---------------------------------------------------------------- output
@@ -249,8 +290,14 @@ const COLORS_MULTIVERSE: Colors = {
   paper: '#ecdcbc', pink: '#f0a79b', faint: '#c4b08c',
 };
 /** White notebook paper, a chalkboard, black construction paper, purple paper for the galaxy, a blueprint for the universe. */
-export type Paper = 'light' | 'dark' | 'space' | 'galaxy' | 'universe' | 'multiverse';
-const PAPERS: Record<Paper, Colors> = { light: COLORS_LIGHT, dark: COLORS_DARK, space: COLORS_SPACE, galaxy: COLORS_GALAXY, universe: COLORS_UNIVERSE, multiverse: COLORS_MULTIVERSE };
+export type Paper = 'light' | 'dark' | 'space' | 'galaxy' | 'universe' | 'multiverse' | 'blocks' | 'blocksDark' | 'poly' | 'polyDark' | 'real';
+/** The pages of the 3D looks. The same colors as in looks.css. */
+const COLORS_BLOCKS: Colors = { blue: '#2c4f8f', red: '#b3261e', gray: '#3d3530', yellow: '#ffcf33', green: '#2c7a2e', paper: '#efe6d0', pink: '#f2a6a6', faint: '#a89a80' };
+const COLORS_BLOCKS_DARK: Colors = { blue: '#9ec5ff', red: '#ff9a8d', gray: '#e2dfd8', yellow: '#ffd23f', green: '#93e08a', paper: '#35343d', pink: '#d08a94', faint: '#76737f' };
+const COLORS_POLY: Colors = { blue: '#4a45b8', red: '#c93a4c', gray: '#4b4660', yellow: '#ffc94d', green: '#1c7a5c', paper: '#fffaf2', pink: '#ffb3b8', faint: '#d5cbdc' };
+const COLORS_POLY_DARK: Colors = { blue: '#c3bfff', red: '#ff9fa8', gray: '#e5e0f5', yellow: '#ffd069', green: '#8ee6c0', paper: '#2d2850', pink: '#d98aa0', faint: '#6c6594' };
+const COLORS_REAL: Colors = { blue: '#e3c27a', red: '#f08a76', gray: '#d3d7dc', yellow: '#d9ae55', green: '#9fd08a', paper: '#20252c', pink: '#c98d84', faint: '#5a636e' };
+const PAPERS: Record<Paper, Colors> = { light: COLORS_LIGHT, dark: COLORS_DARK, space: COLORS_SPACE, galaxy: COLORS_GALAXY, universe: COLORS_UNIVERSE, multiverse: COLORS_MULTIVERSE, blocks: COLORS_BLOCKS, blocksDark: COLORS_BLOCKS_DARK, poly: COLORS_POLY, polyDark: COLORS_POLY_DARK, real: COLORS_REAL };
 
 /** Paint for the 3D models: the same on every level, so a face is never as dark as the sky behind it. */
 const COLORS_SOLID: Colors = {
@@ -262,7 +309,7 @@ export const solidColor = (ink: Ink): string => (ink === 'blue' && pen ? pen.onL
 /** Real colors for the canvas. SVG uses the CSS variables with the same names. */
 export const COLORS: Colors = { ...COLORS_LIGHT };
 
-const isLight = (paper: Paper): boolean => paper === 'light' || paper === 'multiverse';
+const isLight = (paper: Paper): boolean => ['light', 'multiverse', 'blocks', 'poly'].includes(paper);
 let pen: { onLight: string; onDark: string } | null = null;
 /** Your side in another color than blue, on every paper from now on. Returns that color for the page, or nothing for blue. */
 export function usePen(id: string, paper: Paper): string {
@@ -272,7 +319,17 @@ export function usePen(id: string, paper: Paper): string {
 }
 
 /** Swap the inks for another kind of paper. Pictures drawn before have to be drawn again. */
-export function usePaper(paper: Paper): void {
+/** The page a look has where the notebook would have this paper. */
+let theme: Look = 'notebook';
+export const useTheme = (look: Look): void => void (theme = look);
+export function paperNow(paper: Paper): Paper {
+  if (theme === 'notebook') return paper;
+  if (theme === 'real') return 'real';
+  return isLight(paper) ? theme : `${theme}Dark`;
+}
+
+export function usePaper(wanted: Paper): void {
+  const paper = paperNow(wanted);
   Object.assign(COLORS, PAPERS[paper], pen && { blue: isLight(paper) ? pen.onLight : pen.onDark });
 }
 

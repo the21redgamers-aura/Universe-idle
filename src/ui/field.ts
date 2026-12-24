@@ -1,4 +1,5 @@
 /** Everything that lies on top of the battlefield canvas: the target, the siege, notes and messages. */
+import { toPicture } from './sprites.ts';
 import { DARE_PRIZES, DARES } from '../data/dares.ts';
 import { acceptDare, dareCount, dropDare, prizeGift, prizeHelps, takePrize } from '../engine/dares.ts';
 import { RULES } from '../data/rules.ts';
@@ -12,7 +13,6 @@ import {
 } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import { icon, type IconName } from './art/icons.ts';
-import { toSvg } from './art/pen.ts';
 import type { Battlefield } from './battlefield.ts';
 import { withCard } from './cards.ts';
 import type { Coach } from './coach.ts';
@@ -34,6 +34,8 @@ export interface Field extends Part {
   clearMessages(): void;
   /** Stops the needle of a Move, if one is swinging. */
   stopNeedle(): boolean;
+  /** The number keys press the Moves. */
+  pressMove(index: number): void;
 }
 
 /** Late in a run the elephants do more than half of the work. Say so, or the numbers look wrong. */
@@ -82,7 +84,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   messages.setAttribute('role', 'log');
   // Everything here is yours, so what is up there?
   const telescope = button('telescope-button big ready', () => ui.lookUp());
-  telescope.innerHTML = `${toSvg(icon('telescope'))}<span>Telescope: free</span>`;
+  telescope.innerHTML = `${toPicture(icon('telescope'))}<span>Telescope: free</span>`;
   // Somebody protests: three buttons, and no hurry.
   const protest = el('div', 'protest');
   const protestText = el('span', 'protest-text');
@@ -136,7 +138,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   const landing = el('div', 'landing');
   // After the last page, the pencil waits in the same corner.
   const pencil = button('pencil-button big ready', () => ui.decide());
-  pencil.innerHTML = `${toSvg(icon('penPage'))}<span>Your pencil</span>`;
+  pencil.innerHTML = `${toPicture(icon('penPage'))}<span>Your pencil</span>`;
   // What a challenge run is about.
   const goal = button('goal', () => ui.openTab('extra'));
   const corner = el('div', 'corner', goal, unrest, telescope, pencil, landing, siegeButton, estimate, coach.note, messages);
@@ -192,7 +194,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       pickHand(ui.game.state, hand);
       ui.refresh();
     });
-    element.innerHTML = `${toSvg(icon(HAND_ICONS[hand]))}<span>${HAND_NAMES[hand]}</span>`;
+    element.innerHTML = `${toPicture(icon(HAND_ICONS[hand]))}<span>${HAND_NAMES[hand]}</span>`;
     withCard(element, () => ({ title: `Throw ${HAND_NAMES[hand]}`, lines: handLines(ui.game.state, hand) }), false);
     return { hand, element };
   });
@@ -212,7 +214,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
     coach.hint(coach.current() === 'hint' ? null : bestHint(ui.game.state));
     ui.refresh();
   });
-  hintButton.innerHTML = `${toSvg(icon('hint'))}<span>Hint</span>`;
+  hintButton.innerHTML = `${toPicture(icon('hint'))}<span>Hint</span>`;
   withCard(hintButton, () => ({ title: 'Hint', lines: ['Looks at your whole army and tells you the best next step.'] }), false);
   const fullButton = button('tool', () => ui.toggleFight());
   const tools = el('div', 'tools', hintButton, fullButton);
@@ -241,7 +243,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   roadBox.setAttribute('role', 'group');
   roadBox.setAttribute('aria-label', 'Which road to take');
 
-  const strip = el('div', 'strip', el('div', 'strip-start', stanceBox, roadBox, handBox, moves.root), bonkButton, el('div', 'strip-end', tools));
+  const strip = el('div', 'strip', el('div', 'choices', stanceBox, roadBox, handBox), el('div', 'strip-start', moves.root), bonkButton, el('div', 'strip-end', tools));
   const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, buffs, protest, dare, moves.needle), strip);
   root.setAttribute('aria-label', 'Battlefield');
 
@@ -264,6 +266,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   return {
     root,
     stopNeedle: () => moves.stop(),
+    pressMove: (index) => moves.press(index),
     say(text, kind = 'good') {
       waiting.push({ text, kind });
       if (waiting.length > MOST_WAITING) waiting.shift();
@@ -325,7 +328,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       setHidden(tools, !unlocked.shop);
       const big = ui.fightIsBig();
       if (big) setText(bigLoot, `${number(state, run.loot, 'down')} loot`);
-      setHtml(fullButton, toSvg(icon(big ? 'smaller' : 'bigger')));
+      setHtml(fullButton, toPicture(icon(big ? 'smaller' : 'bigger')));
       fullButton.setAttribute('aria-label', big ? 'Back to the whole page' : 'Watch the fight on the full screen');
       fullButton.title = big ? 'Back to the whole page (Escape)' : 'Watch the fight on the full screen';
       const red = special(state, 'bigRedButton');
@@ -364,7 +367,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       roads.forEach((element, side) => {
         const def = signs?.choices.find(({ id }) => id === run.roads[side]);
         if (!def) return;
-        setHtml(element, `${toSvg(icon(def.id as IconName))}<span>${def.name}</span>`);
+        setHtml(element, `${toPicture(icon(def.id as IconName))}<span>${def.name}</span>`);
         element.setAttribute('aria-pressed', String(run.road === def.id));
         setOff(element, run.road !== '' && run.road !== def.id);
       });
@@ -374,7 +377,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       if (stance) {
         const { invaders } = levelOf(state);
         for (const { stance: id, element } of stances) {
-          setHtml(element, `${toSvg(icon(id))}<span>${invaders!.stances[id].name}</span>`);
+          setHtml(element, `${toPicture(icon(id))}<span>${invaders!.stances[id].name}</span>`);
           element.setAttribute('aria-pressed', String(run.stance === id));
         }
         const coming = run.landingLeft > 0;
@@ -406,7 +409,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       setHidden(telescope, newLevelWaiting(state) === null);
       if (red) {
         setOff(redButton, !nukeReady(state));
-        setHtml(redButton, `${toSvg(icon('nuke'))}<span>${run.nukeCooldown > 0 ? formatTime(run.nukeCooldown) : 'Press me'}</span>`);
+        setHtml(redButton, `${toPicture(icon('nuke'))}<span>${run.nukeCooldown > 0 ? formatTime(run.nukeCooldown) : 'Press me'}</span>`);
         redButton.setAttribute('aria-label', red.name);
       }
     },

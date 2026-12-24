@@ -3,6 +3,9 @@ import { COLORS, paint, toSvg, type Doodle } from './art/pen.ts';
 import { LOOKS, type Look } from '../engine/state.ts';
 import { BLOCK_ROOM, paintBlocks } from './art/blocks.ts';
 import { paintSolid, SOLID_ROOM } from './art/solid.ts';
+import type { LandDef } from '../data/lands.ts';
+import { can3D } from './three/stage.ts';
+import { landPhoto, photo } from './three/studio.ts';
 
 interface Sprite {
   canvas: HTMLCanvasElement;
@@ -19,6 +22,16 @@ export function useLook(next: Look): void {
   if (look !== picturesIn) {
     picturesIn = look;
     pictures = new WeakMap();
+    // Every picture on the page is taken again, wherever it is.
+    for (const old of document.querySelectorAll<SVGElement>('svg[data-art]')) {
+      const art = shown.get(Number(old.dataset.art));
+      if (!art) continue;
+      const fresh = document.createElement('template');
+      fresh.innerHTML = toPicture(art);
+      const next = fresh.content.firstElementChild!;
+      for (const name of old.classList) next.classList.add(name);
+      old.replaceWith(next);
+    }
   }
 }
 export const lookNow = (): Look => look;
@@ -28,16 +41,41 @@ const PICTURE_SCALE = 2;
 let pictures = new WeakMap<Doodle, string>();
 let picturesIn: Look = 'notebook';
 
+/** Which drawing a picture on the page shows, so it can be drawn again in another look. */
+const shown = new Map<number, Doodle>();
+const numbers = new WeakMap<Doodle, number>();
+function numberOf(art: Doodle): number {
+  let id = numbers.get(art);
+  if (id === undefined) {
+    numbers.set(art, (id = shown.size + 1));
+    shown.set(id, art);
+  }
+  return id;
+}
+
+const FONTS: Record<Look, string> = { notebook: "'Patrick Hand', 'Comic Sans MS', cursive", blocks: "'Jersey 20', monospace", poly: "600 {} 'Fredoka', sans-serif", real: "700 {} 'Barlow', sans-serif" };
+/** For words on a canvas. */
+export function fontNow(size: number): string {
+  const font = FONTS[look];
+  return font.includes('{}') ? font.replace('{}', `${Math.round(size)}px`) : `${Math.round(size)}px ${font}`;
+}
+
+/** A landscape for the 3D looks, or null where paper is the background. */
+export function landNow(def: LandDef, width: number, height: number, options?: Parameters<typeof landPhoto>[4]): HTMLCanvasElement | null {
+  return look !== 'notebook' && can3D() ? landPhoto(def, look, width, height, options) : null;
+}
+
 /** A drawing for the page: a doodle, or its model in the 3D look. */
 export function toPicture(art: Doodle): string {
-  if (look === 'notebook') return toSvg(art);
+  const id = numberOf(art);
+  if (look === 'notebook') return toSvg(art).replace('<svg ', `<svg data-art="${id}" `);
   let html = pictures.get(art);
   if (!html) {
     const { canvas, room } = render(art, PICTURE_SCALE, 0, 0);
     const [wide, tall] = [canvas.width / PICTURE_SCALE, canvas.height / PICTURE_SCALE];
     // A little of the room is needed for the backs, most of it is empty.
     const cut = room - 4;
-    html = `<svg class="doodle" viewBox="${cut} ${cut} ${wide - cut * 2} ${tall - cut * 2}" aria-hidden="true"><image href="${canvas.toDataURL()}" width="${wide}" height="${tall}"/></svg>`;
+    html = `<svg data-art="${id}" class="doodle" viewBox="${cut} ${cut} ${wide - cut * 2} ${tall - cut * 2}" aria-hidden="true"><image href="${canvas.toDataURL()}" width="${wide}" height="${tall}"/></svg>`;
     pictures.set(art, html);
   }
   return html;
@@ -100,17 +138,21 @@ export class Sprites {
 }
 
 function render(art: Doodle, scale: number, frame: number, fade: number): Sprite {
-  const room = { notebook: 0, poly: SOLID_ROOM, blocks: BLOCK_ROOM }[look];
+  const room = { notebook: 0, poly: SOLID_ROOM, blocks: BLOCK_ROOM, real: SOLID_ROOM }[look];
   const left = art.box[0] - room;
   const top = art.box[1] - room;
   const right = art.box[2] + room;
   const bottom = art.box[3] + room;
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.ceil((right - left) * scale));
-  canvas.height = Math.max(1, Math.ceil((bottom - top) * scale));
+  const modeled = look !== 'notebook' && can3D();
+  const canvas = modeled ? photo(art, look as Exclude<Look, 'notebook'>, [left, top, right, bottom], scale) : document.createElement('canvas');
+  if (!modeled) {
+    canvas.width = Math.max(1, Math.ceil((right - left) * scale));
+    canvas.height = Math.max(1, Math.ceil((bottom - top) * scale));
+  }
   const ctx = canvas.getContext('2d')!;
   ctx.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
-  if (look === 'poly') paintSolid(ctx, art);
+  if (modeled) ctx.setTransform(1, 0, 0, 1, 0, 0);
+  else if (look === 'poly' || look === 'real') paintSolid(ctx, art);
   else if (look === 'blocks') paintBlocks(ctx, art);
   else paint(ctx, art, frame);
   if (fade > 0) {

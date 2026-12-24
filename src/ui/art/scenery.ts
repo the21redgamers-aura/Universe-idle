@@ -1,4 +1,5 @@
 /** What you see far behind the fight: one view per territory, about 380 wide and 130 tall, standing on y = 0 around x = 0. */
+import { LAND_OF_LEVEL, LAND_OF_PLACE, LANDS } from '../../data/lands.ts';
 import { doodle, type Doodle, type Ink, type Pen } from './pen.ts';
 
 type Draw = (p: Pen) => void;
@@ -7,7 +8,7 @@ const THIN = 1.8;
 const each = (spots: [number, number, number?][], draw: Draw) => (p: Pen): void => {
   for (const [x, y, size = 1] of spots) p.at(x, y, () => draw(p), 0, size);
 };
-const cloud: Draw = (p) => { p.blob([-26, 0, -30, -10, -16, -14, -10, -24, 6, -24, 12, -15, 28, -13, 28, 0]); };
+const cloud: Draw = (p) => { p.as('sky', () => p.blob([-26, 0, -30, -10, -16, -14, -10, -24, 6, -24, 12, -15, 28, -13, 28, 0])); };
 const pine: Draw = (p) => { p.rect(-3, -8, 6, 8).shape([-16, -6, 0, -32, 16, -6], { fill: 'green' }).shape([-12, -22, 0, -46, 12, -22], { fill: 'green' }); };
 const tree: Draw = (p) => { p.rect(-3, -20, 6, 20).blob([-18, -20, -20, -38, 0, -52, 20, -38, 18, -20, 0, -16], { fill: 'green' }); };
 const palm: Draw = (p) => {
@@ -15,7 +16,7 @@ const palm: Draw = (p) => {
   for (const [x, y] of [[-28, -44], [-20, -66], [24, -68], [30, -44]]) p.blob([0, -52, x * 0.5, -58 + (y + 52) * 0.6, x, y, x * 0.5, -50 + (y + 52) * 0.3], { fill: 'green', width: 2 });
   p.dot(-3, -47, 3.4).dot(5, -46, 3.4);
 };
-const hill = (wide: number, tall: number, fill: Ink = 'paper'): Draw => (p) => { p.blob([-wide, 2, -wide * 0.6, -tall * 0.7, 0, -tall, wide * 0.6, -tall * 0.7, wide, 2], { fill }); };
+const hill = (wide: number, tall: number, fill: Ink = 'paper'): Draw => (p) => { p.as('land', () => p.blob([-wide, 2, -wide * 0.6, -tall * 0.7, 0, -tall, wide * 0.6, -tall * 0.7, wide, 2], { fill })); };
 const peak = (wide: number, tall: number): Draw => (p) => {
   p.shape([-wide, 0, 0, -tall, wide, 0]).shape([-wide * 0.3, -tall * 0.7, 0, -tall, wide * 0.3, -tall * 0.7, wide * 0.1, -tall * 0.62, -wide * 0.08, -tall * 0.72], { width: THIN, fill: 'faint' });
 };
@@ -247,6 +248,10 @@ export function sceneryArt(levelId: string, territoryId: string): Doodle | null 
   if (!draw) return null;
   const key = `${levelId}/${territoryId}`;
   let art = kept.get(key);
-  if (!art) kept.set(key, art = doodle(draw, 'gray', 0.9));
+  if (!art) {
+    kept.set(key, art = doodle(draw, 'gray', 0.9));
+    const { hills } = LANDS[LAND_OF_PLACE[territoryId] ?? LAND_OF_LEVEL[levelId]];
+    for (const shape of art.shapes) if (shape.tag === 'land') shape.color = hills;
+  }
   return art;
 }

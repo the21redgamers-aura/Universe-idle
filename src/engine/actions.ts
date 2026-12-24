@@ -329,6 +329,16 @@ export function buyOffer(
   return true;
 }
 
+/** Every upgrade you can pay for, cheapest first, so you get as many as possible. Returns how many. */
+export function buyAllOffers(state: GameState, emit: EventSink = ignoreEvents): number {
+  let count = 0;
+  for (;;) {
+    const cheapest = offers(state)[0];
+    if (!cheapest || !buyOffer(state, cheapest, emit)) return count;
+    count += 1;
+  }
+}
+
 /** Captains and the Quartermaster spend loot for you, but never more than a share of it on one thing. */
 export function autoBuy(state: GameState, emit: EventSink = ignoreEvents): void {
   if (state.settings.captainsOn) captainsBuy(state, emit);

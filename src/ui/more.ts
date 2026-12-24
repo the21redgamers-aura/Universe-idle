@@ -1,11 +1,11 @@
 /** The More tab: the Collection of jokes, the stats, and the settings. */
+import { can3D } from './three/stage.ts';
 import { RULES } from '../data/rules.ts';
 import { globalMult, might, moraleMult, weaponMight } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import type { SaveInfo } from '../engine/save.ts';
 import { LOOKS, type Look, generationOf, levelOf, type GameState } from '../engine/state.ts';
-import { lookNow } from './sprites.ts';
-import { toSvg } from './art/pen.ts';
+import { lookNow, toPicture } from './sprites.ts';
 import { cheererArt, stampArt } from './art/scene.ts';
 import { lessonContext, replayTutorial } from './coach.ts';
 import { closeDialog, openDialog } from './dialog.ts';
@@ -99,7 +99,7 @@ function createCollection(ui: Ui): Part {
       list.replaceChildren(...[...collection].reverse().map((id) => {
         const offer = parseOffer(id);
         const picture = el('span', 'offer-art');
-        picture.innerHTML = toSvg(offerArt(ui, offer));
+        picture.innerHTML = toPicture(offerArt(ui, offer));
         return el('li', '', picture, el('div', '', el('b', '', offerName(state, offer)), el('div', '', offerEffect(state, offer))));
       }));
     },
@@ -126,7 +126,7 @@ function createAchievements(ui: Ui): Part {
       const done = all.filter((def) => state.achievements.includes(def.id)).length;
       const cheering = Math.round((done / all.length) * RULES.achievements.cheerers);
       army.innerHTML = Array.from({ length: RULES.achievements.cheerers }, (_, i) =>
-        toSvg(cheererArt(i < cheering ? (i % 2 ? 'jump' : 'cheer') : 'stand'))).join('');
+        toPicture(cheererArt(i < cheering ? (i % 2 ? 'jump' : 'cheer') : 'stand'))).join('');
       setText(words, `Morale: +${Math.round((moraleMult(state) - 1) * 100)}% loot`);
       setText(count, `${done} of ${all.length} found. Each one makes all loot ${formatPercent(RULES.achievements.morale)} bigger, forever. The more you find, the harder they cheer.`);
       // Done ones first, newest on top.
@@ -134,7 +134,7 @@ function createAchievements(ui: Ui): Part {
         state.achievements.indexOf(all[b].id) - state.achievements.indexOf(all[a].id));
       list.replaceChildren(...order.map((i) => {
         const picture = el('span', 'offer-art');
-        picture.innerHTML = toSvg(stampArt(lines[i].done));
+        picture.innerHTML = toPicture(stampArt(lines[i].done));
         const entry = el('li', lines[i].done ? 'done' : '', picture, el('div', '', el('b', '', lines[i].name), el('div', '', lines[i].text)));
         if (lines[i].done) entry.title = 'Done';
         return entry;
@@ -194,11 +194,11 @@ function createStats(ui: Ui): Part {
 
 // ---------------------------------------------------------------- settings
 
-const LOOK_NAMES: Record<Look, string> = { notebook: 'Notebook', poly: 'Low-poly', blocks: 'Blocks' };
+const LOOK_NAMES: Record<Look, string> = { notebook: 'Notebook', blocks: 'Blocky', poly: 'Low-poly', real: 'Realistic' };
 type Toggle = 'sound' | 'reducedMotion' | 'screenShake' | 'bonkWords' | 'dark' | 'tutorial' | 'autoSiege' | 'showTimes' | 'showBestDeal';
 const TOGGLES: { key: Toggle; label: string; about: string; when?: (state: GameState) => boolean }[] = [
   { key: 'sound', label: 'Sound', about: '' },
-  { key: 'dark', label: 'Dark mode', about: 'Chalk on a blackboard. Same doodles.' },
+  { key: 'dark', label: 'Dark mode', about: 'A blackboard for the notebook, nighttime for the 3D looks.' },
   { key: 'reducedMotion', label: 'Reduced motion', about: 'Stops the wobbling and most of the hopping.' },
   { key: 'screenShake', label: 'Screen shake', about: 'A tiny nudge when you bonk.' },
   { key: 'bonkWords', label: 'Bonk words', about: 'BONK, THWACK and BOP.' },
@@ -239,7 +239,7 @@ function createSettings(ui: Ui, applySettings: () => void): Part {
   const numberRow = el('div', 'setting', el('b', '', 'Big numbers'), el('div', 'modes', ...styles.map((s) => s.element)));
 
   const looks = LOOKS.map((look) => ({ look, element: button('mode', () => change((s) => (s.settings.look = look)), LOOK_NAMES[look]) }));
-  const lookRow = el('div', 'setting', el('div', '', el('b', '', 'Graphics'), el('div', 'about', 'Doodles, little 3D models, or everything made of blocks.')), el('div', 'modes', ...looks.map((l) => l.element)));
+  const lookRow = el('div', 'setting', el('div', '', el('b', '', 'Graphics'), el('div', 'about', `Doodles on paper, or the whole game in 3D: cubes, simple shapes or realistic.${can3D() ? '' : ' This browser has 3D graphics (WebGL) switched off, so you get simpler pictures.'}`)), el('div', 'modes', ...looks.map((l) => l.element)));
 
   const pens = penButtons((id) => change((s) => (s.pen = id)), () => ui.game.state.pen);
   const penRow = el('div', 'setting', el('div', '', el('b', '', 'Pen'), el('div', 'about', 'The color of your side.')), pens);

@@ -6,7 +6,6 @@ import { canPrestige, challengeOf, isGoodTimeToRetire, medalMult, medalsFor, med
 import { formatPercent, formatTime, guyName } from '../engine/num.ts';
 import { generationOf, levelOf, wholeFamily, type Ancestor, type GameState } from '../engine/state.ts';
 import { hasIcon, icon } from './art/icons.ts';
-import { toSvg } from './art/pen.ts';
 import { toPicture } from './sprites.ts';
 import { looksOf, portraitArt } from './art/scene.ts';
 import { withCard } from './cards.ts';
@@ -38,7 +37,7 @@ export function createLegends(ui: Ui): Part {
   const retireText = el('div', 'retire-text');
   const retireHint = el('div', 'retire-hint');
   const star = el('span', 'good-time');
-  star.innerHTML = `${toSvg(icon('star'))}<span>Good time to retire</span>`;
+  star.innerHTML = `${toPicture(icon('star'))}<span>Good time to retire</span>`;
   const retire = button('retire big', () => {
     if (canPrestige(ui.game.state)) ui.confirmRetire();
   }, 'Retire as a Legend');
@@ -74,7 +73,7 @@ export function createLegends(ui: Ui): Part {
     };
     const state = el('span', 'perk-price');
     const picture = el('span', 'perk-art');
-    if (hasIcon(perk.id)) picture.innerHTML = toSvg(icon(perk.id));
+    if (hasIcon(perk.id)) picture.innerHTML = toPicture(icon(perk.id));
     const element = button('perk', () => {
       if (!byFinger) buy();
     }, picture, el('span', 'perk-name', perk.name), el('span', 'perk-does', perkShort(ui.game.state, perk)), state);
@@ -111,7 +110,7 @@ export function createLegends(ui: Ui): Part {
       ui.refresh();
     };
     const picture = el('span', 'skill-art');
-    if (hasIcon(skill.icon)) picture.innerHTML = toSvg(icon(skill.icon));
+    if (hasIcon(skill.icon)) picture.innerHTML = toPicture(icon(skill.icon));
     const level = el('span', 'skill-level');
     const now = el('div', 'about');
     const price = el('span');
@@ -240,7 +239,7 @@ export function openRetireDialog(ui: Ui, retire: (start: string) => void): void 
   starts.setAttribute('aria-label', `Where ${kid} starts`);
   const options = level.starts.map((choice) => {
     const picture = el('span', 'start-art');
-    if (hasIcon(choice.id)) picture.innerHTML = toSvg(icon(choice.id));
+    if (hasIcon(choice.id)) picture.innerHTML = toPicture(icon(choice.id));
     const option = button('start', () => {
       start = choice.id;
       mark();

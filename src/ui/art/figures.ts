@@ -11,6 +11,7 @@ export interface Pose {
   feet?: [number, number];
   lean?: number;
   face?: Face;
+  hero?: boolean;
 }
 
 export const HEAD = { x: 0, y: -87, r: 14 };
@@ -45,15 +46,18 @@ export function face(pen: Pen, mood: Face, x: number, y: number, size = 1): void
 
 export function stickman(pen: Pen, pose: Pose = {}, extra: { hat?: () => void } = {}): void {
   const { front = [20, -44], back = [-16, -42], feet = [-12, 12], lean = 3 } = pose;
-  limb(pen, 0, HIP, feet[0], 0, 3);
-  limb(pen, 0, HIP, feet[1], 0, -4);
-  pen.line([feet[0], 0, feet[0] + 7, 0]).line([feet[1], 0, feet[1] + 7, 0]);
-  pen.curve([0, HIP, lean / 2 - 1, -55, lean, -74]);
-  limb(pen, lean, SHOULDER, back[0], back[1], -5);
-  pen.circle(HEAD.x + lean, HEAD.y, HEAD.r);
-  face(pen, pose.face ?? 'calm', HEAD.x + lean + 1, HEAD.y + 1);
-  extra.hat?.();
-  limb(pen, lean, SHOULDER, front[0], front[1], 6);
+  pen.meet({ front, back, feet, lean, mood: pose.face ?? 'calm', hero: pose.hero });
+  pen.as('body', () => {
+    limb(pen, 0, HIP, feet[0], 0, 3);
+    limb(pen, 0, HIP, feet[1], 0, -4);
+    pen.line([feet[0], 0, feet[0] + 7, 0]).line([feet[1], 0, feet[1] + 7, 0]);
+    pen.curve([0, HIP, lean / 2 - 1, -55, lean, -74]);
+    limb(pen, lean, SHOULDER, back[0], back[1], -5);
+    pen.circle(HEAD.x + lean, HEAD.y, HEAD.r);
+    face(pen, pose.face ?? 'calm', HEAD.x + lean + 1, HEAD.y + 1);
+  });
+  if (extra.hat) pen.as('hat', extra.hat);
+  pen.as('body', () => limb(pen, lean, SHOULDER, front[0], front[1], 6));
 }
 
 /** Hats sit on a head centered at 0,0 with radius 14. */

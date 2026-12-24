@@ -24,7 +24,7 @@ export async function servePreview() {
 
 export function openChrome() {
   if (!process.env.CHROME_PATH) throw new Error('Set CHROME_PATH to an installed Chrome.');
-  return chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--no-sandbox'] });
+  return chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 }
 
 /** Fails loudly on any page error or console error. */

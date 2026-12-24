@@ -7,7 +7,7 @@ function shoulders(pen: Pen, fill: 'paper' | 'main' = 'paper'): void {
   pen.line([-3, 23, -3, 32]).line([5, 23, 5, 32]).blob([-36, 56, -33, 38, -16, 32, 18, 32, 35, 38, 38, 56, 0, 60], { fill });
 }
 function head(pen: Pen, rx = 24, ry = 25): void {
-  pen.oval(0, 0, rx, ry);
+  pen.as('skin', () => pen.oval(0, 0, rx, ry));
 }
 function eyes(pen: Pen, look: 'dots' | 'wide' | 'sly' | 'closed' = 'dots', y = -3): void {
   for (const x of [-7, 9]) {

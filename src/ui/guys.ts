@@ -8,7 +8,6 @@ import { formatTime, guyName } from '../engine/num.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { guardArt } from './art/defenders.ts';
 import { icon } from './art/icons.ts';
-import { toSvg } from './art/pen.ts';
 import { toPicture } from './sprites.ts';
 import { looksOf } from './art/scene.ts';
 import { withCard } from './cards.ts';
@@ -34,7 +33,7 @@ const beaten = (hand: Hand): Hand => HANDS.find((other) => beaterOf(other) === h
 export function createGuys(ui: Ui, decide: () => void): Part {
   const hands = HANDS.map((hand) => {
     const art = el('span', 'friend-art');
-    art.innerHTML = toSvg(icon(HAND_ICONS[hand]));
+    art.innerHTML = toPicture(icon(HAND_ICONS[hand]));
     const does = el('span', 'about');
     const element = button('friend', () => {
       pickHand(ui.game.state, hand);

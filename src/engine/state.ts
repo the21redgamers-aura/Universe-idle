@@ -198,7 +198,7 @@ export interface Stats {
   daresWon: number;
 }
 
-export const LOOKS = ['notebook', 'poly', 'blocks'] as const;
+export const LOOKS = ['notebook', 'blocks', 'poly', 'real'] as const;
 export type Look = (typeof LOOKS)[number];
 
 export interface Settings {

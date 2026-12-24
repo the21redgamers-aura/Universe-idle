@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  autoBuy, bonk, buyOffer, buyPerk, buyWeapon, capture, claimDrop, crateLoot, gainLoot, hitChance, nuke, prestige, spawnDrop, startSiege,
+  autoBuy, bonk, buyAllOffers, buyOffer, buyPerk, buyWeapon, capture, claimDrop, crateLoot, gainLoot, hitChance, nuke, prestige, spawnDrop, startSiege,
 } from '../src/engine/actions.ts';
 import { armySiegeShare, chanceHelps, conquestMult, lootPerSec, medalsToSpend, might, mightGain, offers, weaponCost } from '../src/engine/formulas.ts';
 import { RULES } from '../src/data/rules.ts';
@@ -232,6 +232,22 @@ describe('buying', () => {
     expect(might(s)).toBeCloseTo(before * 2);
     expect(buyOffer(s, offer)).toBe(false);
     expect(s.progress.collection).toEqual(['weapon-0-0']);
+  });
+
+  it('buys all it can pay for, the cheapest first, and stops there', () => {
+    const s = game((s) => {
+      s.run.owned.fill(30, 0, 4);
+      s.run.loot = 5e4;
+    });
+    const payable = offers(s).filter((offer) => offer.cost <= s.run.loot).length;
+    expect(payable).toBeGreaterThan(2);
+    const { events, emit } = recorder();
+    const count = buyAllOffers(s, emit);
+    expect(count).toBeGreaterThan(1);
+    expect(events.length).toBe(count);
+    expect(s.run.loot).toBeGreaterThanOrEqual(0);
+    expect(offers(s)[0].cost).toBeGreaterThan(s.run.loot);
+    expect(buyAllOffers(s)).toBe(0);
   });
 });
 

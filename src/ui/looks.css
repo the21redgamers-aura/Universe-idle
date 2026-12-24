@@ -1,0 +1,146 @@
+/* The page in the three 3D looks. Same layout as the notebook, but no paper, no pen and no handwriting.
+   The colors have twins in pen.ts (PAPERS) for everything that is drawn on a canvas. */
+@import '@fontsource/jersey-20/latin-400.css';
+@import '@fontsource/fredoka/latin-400.css';
+@import '@fontsource/fredoka/latin-600.css';
+@import '@fontsource/barlow/latin-500.css';
+@import '@fontsource/barlow/latin-700.css';
+
+/* ---------------------------------------------------------------- blocky: wood, stone and square buttons */
+
+:root.look-blocks {
+  --paper: #efe6d0; --line: #e6dbc0; --margin: transparent;
+  --blue: #2c4f8f; --red: #b3261e; --gray: #3d3530; --yellow: #ffcf33; --green: #2c7a2e; --pink: #f2a6a6; --faint: #a89a80;
+  --blue-light: #5f86c9; --red-light: #df6b5e; --note: #fff2b3; --note-ink: #3d3530; --sheet: #f6efdcf5; --off: #d9cdb2; --off-ink: #675b48;
+  --coast: #dccf9f; --coast-line: #8d8058; --aim: #ffb3a1; --veil: #1d1611b0;
+  --wonky: 0; --wonky2: 0;
+  --font: 'Jersey 20', monospace; --bold: 400;
+  --page: conic-gradient(#0000000d 25%, transparent 0 50%, #00000009 0 75%, transparent 0) 0 0 / 32px 32px, #cdb88c;
+  --land: #7fb450; --sea: #4f8fd6; --mine: #3f6fd0;
+}
+:root.look-blocks.dark {
+  --paper: #35343d; --line: #3b3a44; --blue: #9ec5ff; --red: #ff9a8d; --gray: #e2dfd8; --yellow: #ffd23f; --green: #93e08a; --pink: #d08a94; --faint: #76737f;
+  --blue-light: #6488c4; --red-light: #b9635a; --note: #55503a; --note-ink: #f7f0d0; --sheet: #3b3a45f5; --off: #2b2a32; --off-ink: #b4b0bb;
+  --coast: #45505a; --coast-line: #76838d; --aim: #7a4540; --veil: #08070ab8;
+  --page: conic-gradient(#ffffff08 25%, transparent 0 50%, #ffffff05 0 75%, transparent 0) 0 0 / 32px 32px, #26252d;
+  --land: #4f7a48; --sea: #1f3a66; --mine: #5b8ae0;
+}
+.look-blocks :is(.big, .mode, .switch, .tab, .weapon, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .dare, .protest, .landing, .goal, .unrest, .needle, .red-button, .card-action, .hud, .code, .erase-word, .play-sheet, .portrait .frame) {
+  border: 3px solid #2b2420; border-radius: 0; box-shadow: inset 3px 3px 0 #ffffff59, inset -3px -3px 0 #00000026; rotate: none;
+}
+.look-blocks.dark :is(.big, .mode, .switch, .tab, .weapon, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .dare, .protest, .landing, .goal, .unrest, .needle, .red-button, .card-action, .hud, .code, .erase-word, .play-sheet, .portrait .frame) {
+  border-color: #121116; box-shadow: inset 3px 3px 0 #ffffff24, inset -3px -3px 0 #00000040;
+}
+.look-blocks :is(.mode[aria-pressed='true'], .switch[aria-pressed='true'], .tab[aria-current='true']) { background: #4c9a3a; color: #fff; }
+.look-blocks .big.main, .look-blocks .bonk-button { background: #5fb044; color: #fff; text-shadow: 2px 2px 0 #1f4a17; }
+.look-blocks .bonk-button:active { box-shadow: inset -3px -3px 0 #ffffff40, inset 3px 3px 0 #00000040; }
+.look-blocks .bar { border: 3px solid #2b2420; border-radius: 0; }
+.look-blocks .bar-fill, .look-blocks .chart-bar { background: repeating-linear-gradient(90deg, var(--blue) 0 9px, var(--blue-light) 9px 11px); border-radius: 0; }
+.look-blocks .bar.red .bar-fill { background: repeating-linear-gradient(90deg, #d8372c 0 9px, #f07a6a 9px 11px); }
+.look-blocks :is(.best-deal, .offer-badge, .good-time, .news-tag, .needle-track, .needle-pin) { border-radius: 0; }
+.look-blocks .spot { border-radius: 0; }
+
+/* ---------------------------------------------------------------- low-poly: soft cards on a warm sky */
+
+:root.look-poly {
+  --paper: #fffaf2; --line: #fffaf2; --margin: transparent;
+  --blue: #4a45b8; --red: #c93a4c; --gray: #4b4660; --yellow: #ffc94d; --green: #1c7a5c; --pink: #ffb3b8; --faint: #d5cbdc;
+  --blue-light: #8a86e6; --red-light: #f08a8f; --note: #fff0c9; --note-ink: #4b4660; --sheet: #fffdf8f2; --off: #f1e9ea; --off-ink: #6e6780;
+  --coast: #f3e2c6; --coast-line: #cdb596; --aim: #ffc9bd; --veil: #2a2348a6;
+  --wonky: 14px; --wonky2: 14px;
+  --font: 'Fredoka', 'Trebuchet MS', sans-serif; --bold: 600;
+  --page: linear-gradient(115deg, transparent 0 48%, #ffffff40 48% 70%, transparent 70%), linear-gradient(35deg, #ffffff33 0 30%, transparent 30%), linear-gradient(160deg, #fbe0c4, #f2cfd2 55%, #d9cdee);
+  --land: #a5cf86; --sea: #8fcbe8; --mine: #6f6ae0;
+}
+:root.look-poly.dark {
+  --paper: #2d2850; --line: #2d2850; --blue: #c3bfff; --red: #ff9fa8; --gray: #e5e0f5; --yellow: #ffd069; --green: #8ee6c0; --pink: #d98aa0; --faint: #6c6594;
+  --blue-light: #847eda; --red-light: #c2616f; --note: #4a4270; --note-ink: #fff3d6; --sheet: #342e5cf2; --off: #28234a; --off-ink: #b8b1d8;
+  --coast: #3d3768; --coast-line: #6c6594; --aim: #74405e; --veil: #0f0b24b0;
+  --page: linear-gradient(115deg, transparent 0 48%, #ffffff0a 48% 70%, transparent 70%), linear-gradient(35deg, #ffffff08 0 30%, transparent 30%), linear-gradient(160deg, #251f47, #3a2654 60%, #1d2a50);
+  --land: #57507f; --sea: #211d45; --mine: #8a84f0;
+}
+.look-poly :is(.weapon, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .dare, .protest, .landing, .goal, .unrest, .needle, .red-button, .hud, .code, .erase-word, .play-sheet) {
+  border: 1.5px solid #ffffff66; border-radius: 14px; box-shadow: 0 2px 0 #2a234821, 0 5px 14px #2a23481f; rotate: none;
+}
+.look-poly.dark :is(.weapon, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .dare, .protest, .landing, .goal, .unrest, .needle, .red-button, .hud, .code, .erase-word, .play-sheet) { border-color: #ffffff1f; box-shadow: 0 2px 0 #00000040, 0 5px 14px #0000003d; }
+.look-poly :is(.big, .mode, .switch, .tab, .card-action) { border: 1.5px solid transparent; border-radius: 13px; box-shadow: 0 3px 0 #2a234838; }
+.look-poly :is(.mode[aria-pressed='true'], .switch[aria-pressed='true'], .tab[aria-current='true']) { background: #5a54d1; color: #fff; }
+.look-poly :is(.big.main, .bonk-button) { background: linear-gradient(#ff9d5c, #f47a48); color: #fff; text-shadow: 0 1px 2px #7a2c10; }
+.look-poly .bar { border: 0; border-radius: 99px; background: #2a234826; }
+.look-poly.dark .bar { background: #00000059; }
+.look-poly .bar-fill, .look-poly .chart-bar { background: linear-gradient(#8f8af0, #5a54d1); border-radius: 99px; }
+.look-poly .bar.red .bar-fill { background: linear-gradient(#ff8a7a, #dc4456); }
+.look-poly .portrait .frame { border-radius: 14px; rotate: none; }
+.look-poly .news-tag, .look-poly .best-deal, .look-poly .offer-badge { border-radius: 99px; }
+
+/* ---------------------------------------------------------------- realistic: dark steel and brass, whatever the light outside */
+
+:root.look-real {
+  color-scheme: dark;
+  --paper: #20252c; --line: #20252c; --margin: transparent;
+  --blue: #e3c27a; --red: #f08a76; --gray: #d3d7dc; --yellow: #d9ae55; --green: #9fd08a; --pink: #c98d84; --faint: #5a636e;
+  --blue-light: #a98a4c; --red-light: #a34a3c; --note: #3a3527; --note-ink: #f0e6cc; --sheet: #262c34f0; --off: #1b1f25; --off-ink: #a3abb5;
+  --coast: #56604a; --coast-line: #2c3326; --aim: #8a4034; --veil: #05070ab8;
+  --wonky: 4px; --wonky2: 4px;
+  --font: 'Barlow', 'Segoe UI', sans-serif; --bold: 700;
+  --page: radial-gradient(ellipse at 70% 0, #39424d66, transparent 60%), repeating-linear-gradient(90deg, #ffffff05 0 1px, transparent 1px 3px), linear-gradient(#1d2127, #14171b);
+  --land: #75805c; --sea: #1f3a4d; --mine: #b08a44;
+}
+.look-real :is(.big, .mode, .switch, .tab, .weapon, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .dare, .protest, .landing, .goal, .unrest, .needle, .red-button, .card-action, .hud, .code, .erase-word, .play-sheet, .portrait .frame) {
+  border: 1px solid #56606c; border-radius: 4px; box-shadow: inset 0 1px 0 #ffffff1a, 0 2px 6px #00000066; rotate: none;
+}
+.look-real :is(.mode, .switch, .tab, .big) { background: linear-gradient(#343c46, #242a31); color: #e4e0d4; }
+.look-real :is(.mode[aria-pressed='true'], .switch[aria-pressed='true'], .tab[aria-current='true'], .big.main, .big.ready, .bonk-button) { background: linear-gradient(#ecc877, #a87f35); color: #1d1608; border-color: #f0d99a; }
+.look-real :is(.offer.ready, .buy[aria-disabled='false'], .move.ready, .perk.ready, .topic.ready, .friend.star, .tag, .best-deal, .good-time, .card-action:not([aria-disabled='true']), .start[aria-checked='true']) { background: linear-gradient(#e6c06c, #b28a40); border-color: #f0d99a; }
+.look-real :is(.offer.ready, .buy[aria-disabled='false'], .tag, .perk.ready, .topic.ready, .best-deal, .good-time) { --blue: #2f240c; --red: #7a1a10; --green: #1f4a1c; --gray: #2b2410; color: #1d1608; }
+.look-real .buy[aria-disabled='false'] .buy-gain, .look-real .offer.ready .offer-price { color: #1d1608; }
+.look-real .offer-badge { background: #1b1f25; color: #e3c27a; border: 1px solid #a98a4c; border-radius: 3px; }
+.look-real .bar { border: 1px solid #0c0e11; border-radius: 3px; background: #0f1215; box-shadow: 0 1px 0 #ffffff1f; }
+.look-real .bar-fill, .look-real .chart-bar { background: linear-gradient(#efd08a, #9a7430); border-radius: 0; }
+.look-real .bar.red .bar-fill { background: linear-gradient(#d8604c, #8a2418); }
+.look-real .news-tag { background: #a8803a; color: #15110a; border-radius: 3px; }
+
+/* ---------------------------------------------------------------- the same in all three */
+
+:is(.look-blocks, .look-poly, .look-real) :is(body, button, input, textarea) { font-family: var(--font); font-size: 16px; }
+.look-blocks :is(body, button, input, textarea) { font-size: 19px; }
+.look-blocks :is(.about, .buy-gain, .weapon-share, .perk-does, .topic-does, .topic-price, .chart-value, .portrait, .news-tag) { font-size: 17px; }
+:is(.look-blocks, .look-poly, .look-real) :is(h2, h3, b, .big, .tab, .weapon-name, .target-name, .big-number, .mid-number, .buy-cost, .perk-name, .duel) { font-weight: var(--bold); }
+:is(.look-blocks, .look-poly, .look-real) .page { background: var(--page); }
+:is(.look-blocks, .look-poly, .look-real) .page.fight-big .field { background: var(--page); }
+.page.fight-big .field:has(.stage-3d) { background: none; }
+:is(.look-blocks, .look-poly, .look-real) :is(.tape, .perk::before) { display: none; }
+:is(.look-blocks, .look-poly, .look-real) .army .shop-head { background: none; }
+:is(.look-blocks, .look-poly, .look-real) .army .shop-head::before { content: ''; position: absolute; z-index: -1; inset: -4px -6px 2px; background: var(--paper); border-radius: var(--wonky); opacity: 0.94; }
+:is(.look-blocks, .look-poly, .look-real) .corkboard { background: var(--off); border-color: var(--faint); border-radius: var(--wonky); }
+:is(.look-blocks, .look-poly, .look-real) .goal span { background: none; }
+/* Numbers lie on glass, because there is a whole sky behind them. */
+:is(.look-blocks, .look-poly, .look-real) :is(.top-loot, .top-might, .target, .page.fight-big .big-loot) { background: var(--sheet); border-radius: var(--wonky); padding: 5px 12px 6px; }
+:is(.look-blocks, .look-poly, .look-real) .big-number { font-size: 36px; }
+:is(.look-blocks, .look-poly, .look-real) .mid-number { font-size: 24px; }
+:is(.look-blocks, .look-poly, .look-real) .topbar { column-gap: 8px; }
+:is(.look-blocks, .look-poly, .look-real) .target { text-shadow: none; }
+:is(.look-blocks, .look-poly, .look-real) :is(.target-name, .target-status, .siege-estimate, .duel) { text-shadow: none; }
+:is(.look-blocks, .look-poly, .look-real) .strip .tool { background: var(--sheet); border-radius: var(--wonky); padding-inline: 8px; }
+:is(.look-blocks, .look-poly, .look-real) .page.fight-big .field { padding: 10px 22px 16px; }
+:is(.look-blocks, .look-poly, .look-real) .buy-cost { font-size: 17px; }
+/* Words that stand on the sky get a card of their own. */
+:is(.look-blocks, .look-poly, .look-real) .siege-estimate { padding: 4px 10px 5px; background: var(--sheet); border-radius: var(--wonky); }
+:is(.look-blocks, .look-poly, .look-real) .perk { padding-inline: 1px; }
+:is(.look-blocks, .look-poly, .look-real) .perk-name { font-size: 14px; }
+.look-blocks .perk-name { font-size: 16px; }
+/* At night the pages are dark, so these get white words. */
+.dark:is(.look-blocks, .look-poly, .look-real) .unrest { color: #fff; border-color: var(--red); background: linear-gradient(90deg, #b8323c var(--share, 0%), var(--sheet) var(--share, 0%)); }
+/* The map: real land and water instead of paper and scribbles. */
+:is(.look-blocks, .look-poly, .look-real) .map-world { background: var(--sea); border-radius: var(--wonky); overflow: hidden; }
+:is(.look-blocks, .look-poly, .look-real) .land-shape { fill: var(--land); stroke: #0000005c; }
+:is(.look-blocks, .look-poly, .look-real) .coast { fill: var(--coast); }
+:is(.look-blocks, .look-poly, .look-real) .land.taken .land-shape { fill: var(--mine); stroke: #ffffffb0; }
+:is(.look-blocks, .look-poly, .look-real) .land.target .land-shape { fill: #e2574a; stroke: #fff; }
+:is(.look-blocks, .look-poly, .look-real) .land.taken .land-scribble { display: none; }
+:is(.look-blocks, .look-poly, .look-real) .land .land-detail { stroke: #00000047; }
+:is(.look-blocks, .look-poly, .look-real) .land:not(.lost) { filter: drop-shadow(0 7px 0 #00000038); }
+:is(.look-blocks, .look-poly, .look-real) :is(.land-flag, .arrow) { stroke: #2a2230; }
+.look-blocks .world { shape-rendering: crispEdges; }
+/* The words of the retirement film lie on a whole sky. */
+:is(.look-blocks, .look-poly, .look-real) .scene:not(.reveal) .scene-text { left: 50%; right: auto; translate: -50%; width: max-content; max-width: 90%; padding: 6px 22px; background: var(--sheet); border-radius: var(--wonky); text-shadow: none; }

@@ -1,4 +1,5 @@
 /** Loot and might, big at the top, plus whatever buff is running. */
+import { toPicture } from './sprites.ts';
 import { RULES } from '../data/rules.ts';
 import { bonkValue, lootPerSec, medalMult, medalsToSpend, might } from '../engine/formulas.ts';
 import { openLevels } from '../engine/travel.ts';
@@ -6,7 +7,6 @@ import { levelOf } from '../engine/state.ts';
 import { formatTime } from '../engine/num.ts';
 import { icon } from './art/icons.ts';
 import { lookOf } from './art/looks.ts';
-import { toSvg } from './art/pen.ts';
 import { withCard } from './cards.ts';
 import { button, el, setHidden, setHtml, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
@@ -80,15 +80,15 @@ export function createTopbar(ui: Ui): Part {
       setText(mightNumber, number(state, might(state)));
       setText(rate, `+${number(state, lootPerSec(state))} loot/s`);
       setHidden(medals, progress.prestiges === 0);
-      setHtml(medals, `${toSvg(icon(lookOf(state.levelId).medal))}<span>${number(state, medalsToSpend(state))}</span>`);
+      setHtml(medals, `${toPicture(icon(lookOf(state.levelId).medal))}<span>${number(state, medalsToSpend(state))}</span>`);
       const other = otherLevels(ui).pop();
       setHidden(elsewhere, !other);
       if (other) {
-        setHtml(elsewhere, toSvg(icon(lookOf(other.id).icon)));
+        setHtml(elsewhere, toPicture(icon(lookOf(other.id).icon)));
         elsewhere.setAttribute('aria-label', `Visit ${other.name}`);
       }
       setHidden(mute, !unlocked.shop);
-      setHtml(mute, toSvg(icon(settings.sound ? 'soundOn' : 'soundOff')));
+      setHtml(mute, toPicture(icon(settings.sound ? 'soundOn' : 'soundOff')));
       mute.setAttribute('aria-label', settings.sound ? 'Turn sound off' : 'Turn sound on');
     },
   };

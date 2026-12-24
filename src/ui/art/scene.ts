@@ -56,7 +56,7 @@ export function guyArt(looks: Looks, pose: GuyPose, inSpace = false): Doodle {
   if (!art) {
     const { pose: body, rock } = POSES[pose];
     art = doodle((p) => {
-      stickman(p, body, {
+      stickman(p, { ...body, hero: true }, {
         hat: () => {
           p.at(HEAD.x + (body.lean ?? 3), HEAD.y, () => { HAIR[looks.hair](p); HATS[looks.hat](p); });
           if (inSpace) fishbowl(p, body.lean ?? 3);

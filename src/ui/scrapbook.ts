@@ -7,7 +7,6 @@ import { formatPercent, formatTime } from '../engine/num.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { bitArt } from './art/bits.ts';
 import { weaponArt } from './art/looks.ts';
-import { toSvg } from './art/pen.ts';
 import { toPicture } from './sprites.ts';
 import { stampArt } from './art/scene.ts';
 import { closeDialog, openDialog } from './dialog.ts';
@@ -16,7 +15,7 @@ import { createPlaySheet } from './minigame.ts';
 import type { Part, Ui } from './ui.ts';
 import { number } from './words.ts';
 
-const starsHtml = (stars: number): string => [1, 2, 3].map((n) => toSvg(stampArt(n <= stars))).join('');
+const starsHtml = (stars: number): string => [1, 2, 3].map((n) => toPicture(stampArt(n <= stars))).join('');
 
 /** The picture on the front of a postcard. */
 function frontArt(card: PostcardDef, levelId: string): string {
@@ -36,7 +35,7 @@ function openPostcard(ui: Ui, i: number): void {
   const again = button('big main', () => begin(), 'Play again');
   const result = el('div', 'play-result', stars, words, again);
   const still = (): boolean => document.documentElement.classList.contains('still');
-  const sheet = createPlaySheet(card, ui.game.rng, ui.sound, still, (won) => {
+  const sheet = createPlaySheet(state.levelId, card, ui.game.rng, ui.sound, still, (won) => {
     const before = state.progress.postcards[i];
     const loot = scorePostcard(state, i, won);
     ui.sound.play(won === 3 ? 'fanfare' : won > 0 ? 'claim' : 'lose');

@@ -1,6 +1,7 @@
 /** Shows the tutorial: a note taped to the battlefield, and a hand-drawn marker around the thing it talks about. */
+import { toPicture } from './sprites.ts';
 import { LESSONS, lessonsWaiting, nextLesson, type Lesson, type LessonContext } from './lessons.ts';
-import { doodle, toSvg } from './art/pen.ts';
+import { doodle } from './art/pen.ts';
 import { RULES } from '../data/rules.ts';
 import type { Hint } from './hint.ts';
 import { button, el, setClass, setHidden, setText } from './dom.ts';
@@ -49,7 +50,7 @@ export function createCoach(ui: Ui, layer: HTMLElement): Coach {
   note.setAttribute('role', 'status');
 
   const arrow = el('span', 'spot-arrow');
-  arrow.innerHTML = toSvg(doodle((p) => p.curve([4, 30, 20, 38, 42, 30, 62, 32], { width: 5 }).line([48, 18, 64, 32, 48, 45], { width: 5 }), 'red'));
+  arrow.innerHTML = toPicture(doodle((p) => p.curve([4, 30, 20, 38, 42, 30, 62, 32], { width: 5 }).line([48, 18, 64, 32, 48, 45], { width: 5 }), 'red'));
   const spot = el('div', 'spot', arrow);
   spot.setAttribute('aria-hidden', 'true');
   spot.hidden = true;

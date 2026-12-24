@@ -18,7 +18,8 @@ import { finaleArt, lookOf, projectileArt, weaponArt } from './art/looks.ts';
 import { figureCounts, formation, ROW_STEP, type Formation, type Slot } from './formation.ts';
 import { drawDiorama } from './diorama.ts';
 import { sceneryArt } from './art/scenery.ts';
-import { FADE_LEVELS, lookNow, Sprites } from './sprites.ts';
+import { FADE_LEVELS, fontNow, lookNow, Sprites } from './sprites.ts';
+import { can3D, Stage, type Pose } from './three/stage.ts';
 
 const TAU = Math.PI * 2;
 const GROUND = 0.88;
@@ -38,6 +39,11 @@ const TEXT_ROOM = 70;
 const VIEW_WIDE = 400;
 const VIEW_TALL = 130;
 const VIEW_MS = 900;
+/** In 3D: how far behind the fight that view stands, in heights of the stage, and how far apart two rows are. */
+/** How high the lowest flyers are, in people. */
+const AIR_BASE = 1.4;
+const VIEW_BACK = 0.95;
+const ROW_BACK = 0.85;
 /** The line about rock, paper, scissors under it. */
 const HAND_ROOM = 28;
 /** How big whoever looks over a wall is next to it. */
@@ -119,6 +125,8 @@ export class Battlefield {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly hooks: BattlefieldHooks;
   private readonly sprites = new Sprites();
+  /** The real 3D scene behind this canvas, in the looks that have one. */
+  private stage: Stage | null = null;
   private state!: GameState;
   private width = 0;
   private height = 0;
@@ -130,6 +138,8 @@ export class Battlefield {
   private lastBonk = -1e9;
   /** 1 for a single bonk, near 0 in a fast row of them. Keeps hammering from looking like a glitch. */
   private punch = 1;
+  private pack = { ground: 1, air: 1 };
+  private shaken = 0;
   private swing = false;
   private lastWord = -1e9;
   private looks: Looks = { hair: 0, hat: 0 };
@@ -192,6 +202,63 @@ export class Battlefield {
   /** Forget every finished picture, because the colors changed. */
   repaint(): void {
     this.sprites.clear();
+    this.setStage();
+    this.stage?.forget();
+  }
+
+  /** Puts the 3D scene behind this canvas, or takes it away. */
+  private setStage(): void {
+    const look = lookNow();
+    const field = this.canvas.closest('.field');
+    if (look === 'notebook' || !can3D() || !field) {
+      this.stage?.canvas.remove();
+      return;
+    }
+    this.stage ??= new Stage();
+    this.stage.setLook(look);
+    if (!this.stage.canvas.isConnected) field.prepend(this.stage.canvas);
+    this.setFrame();
+  }
+
+  /** The land goes on behind the numbers above and the buttons below, up to the edge of the shop. */
+  private setFrame(): void {
+    const { stage, canvas } = this;
+    const page = canvas.closest('.page');
+    const field = canvas.closest('.field');
+    if (!stage?.canvas.isConnected || !page || !field || this.width === 0) return;
+    const [here, all, near] = [canvas, page, field].map((e) => e.getBoundingClientRect());
+    const tabs = page.querySelector('.tabs')?.getBoundingClientRect();
+    const beside = tabs !== undefined && tabs.width > 0 && tabs.left >= near.right - 1;
+    const big = page.classList.contains('fight-big');
+    const offset = field.getBoundingClientRect();
+    const right = big ? window.innerWidth : beside ? (near.right + tabs.left) / 2 : all.right;
+    const bottom = big ? window.innerHeight : near.bottom + 3;
+    const [left, top] = big ? [0, 0] : [all.left, all.top];
+    stage.setFrame({ width: this.width, height: this.height, ground: this.height * GROUND, left: here.left - left, top: here.top - top, right: right - here.right, bottom: bottom - here.bottom });
+    Object.assign(stage.canvas.style, { left: `${left - offset.left}px`, top: `${top - offset.top}px` });
+  }
+
+  /** Everything you see right now, as one picture. */
+  photo(): HTMLCanvasElement {
+    const scene = this.scene();
+    const picture = document.createElement('canvas');
+    picture.width = this.canvas.width;
+    picture.height = this.canvas.height;
+    scene?.copyTo(picture);
+    picture.getContext('2d')!.drawImage(this.canvas, 0, 0);
+    return picture;
+  }
+
+  /** The scene, when it is the one to draw on. */
+  private scene(): Stage | null {
+    return this.stage?.canvas.isConnected && this.stage.alive ? this.stage : null;
+  }
+
+  /** Somebody or something in the fight: a model on the stage, or a picture on the paper. */
+  private put(art: Doodle, x: number, y: number, scale: number, frame: number, { fade, lift = 0, ...pose }: Pose & { fade?: number; lift?: number } = {}): void {
+    const scene = this.scene();
+    if (scene) scene.put(art, x, y, scale, pose);
+    else this.sprites.draw(this.ctx, art, x, y - lift, scale, frame, { fade, ...pose });
   }
 
   private resize(): void {
@@ -202,6 +269,7 @@ export class Battlefield {
     this.canvas.height = Math.round(this.height * ratio);
     this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     this.sprites.clear();
+    this.setFrame();
     this.unit = 0;
     this.guyX = 0;
     if (this.state && this.width > 0) this.draw(this.state, performance.now());
@@ -437,16 +505,19 @@ export class Battlefield {
     ctx.clearRect(0, 0, this.width, this.height);
     ctx.save();
     const sinceBonk = now - this.lastBonk;
+    this.shaken = 0;
     if (this.motion.shake && !this.motion.still && sinceBonk < 110) {
-      const push = 2.5 * this.punch * (1 - sinceBonk / 110);
+      const push = this.shaken = 2.5 * this.punch * (1 - sinceBonk / 110);
       ctx.translate(push, -push * 0.6);
     }
     this.sprites.floor = this.height * GROUND - 3;
     const outside = Boolean(state.progress.unlocked.shop);
     const look = lookNow();
-    if (look !== 'notebook' && outside) drawDiorama(this.ctx, this.width, this.height, GROUND, state.levelId, Boolean(lookOf(state.levelId).space), look);
-    if (lookOf(state.levelId).space) this.drawStars();
-    if (look === 'notebook' || !outside) this.drawGround(frame);
+    const scene = this.scene();
+    scene?.begin();
+    if (!scene && look !== 'notebook' && outside) drawDiorama(this.ctx, this.width, this.height, GROUND, state.levelId, Boolean(lookOf(state.levelId).space), look);
+    if (!scene && lookOf(state.levelId).space) this.drawStars();
+    if (!scene && (look === 'notebook' || !outside)) this.drawGround(frame);
     const started = Boolean(state.progress.unlocked.shop);
     if (started) this.drawView();
     if (started) this.drawEnemies(frame);
@@ -458,6 +529,11 @@ export class Battlefield {
     this.drawDrop(frame);
     this.drawEffects(frame, dt);
     ctx.restore();
+    if (scene) {
+      scene.canvas.style.transform = this.shaken ? `translate(${this.shaken}px, ${-this.shaken * 0.6}px)` : '';
+      scene.setPlace(state.levelId, this.view.id, state.settings.dark);
+      if (scene.render(now, this.motion.still)) this.setFrame();
+    }
   }
 
   /** Work out who stands where, and ease the camera back as the army grows. */
@@ -486,11 +562,14 @@ export class Battlefield {
     }
 
     const { ground, air, depth } = this.army;
+    const airTall = air.reduce((most, slot) => Math.max(most, slot.y), 0);
+    const airWide = air.reduce((most, slot) => Math.max(most, slot.x), 0) + 0.7;
     const started = Boolean(progress.unlocked.shop);
     const guyTarget = this.width * (started ? 0.44 : 0.5);
     const rows = ground.reduce((most, slot) => Math.max(most, slot.row), 0);
     const tall = ground.some((slot) => slot.weapon === counts.length - 1) ? 1.75 : 1.2;
-    const needed = (air.length > 0 ? 3.1 : tall) + rows * ROW_STEP;
+    // In 3D the rows go back instead of up, so there is room for bigger people.
+    const needed = (air.length > 0 ? AIR_BASE + airTall + 0.85 : tall) + rows * ROW_STEP * (this.scene() ? 0.35 : 1);
     const biggest = Math.min(this.height * 0.4, this.width * (started ? 0.2 : 0.6));
     const target = clamp(
       Math.min(biggest, roomWide / (depth + 0.7), (air.length > 0 ? this.height * GROUND * 0.96 : roomTall) / needed),
@@ -498,6 +577,9 @@ export class Battlefield {
     );
     const ease = this.unit === 0 || this.motion.still ? 1 : 1 - Math.exp(-dt * 2.2);
     this.unit += (target - this.unit) * ease;
+    // A big army stands closer together before anybody has to leave the picture.
+    const room = guyTarget - this.unit * 1.1;
+    this.pack = { ground: Math.min(1, room / (Math.max(depth, 0.1) * this.unit)), air: Math.min(1, room / (airWide * this.unit)) };
     this.guyX += (guyTarget - this.guyX) * (this.guyX === 0 || this.motion.still ? 1 : 1 - Math.exp(-dt * 3));
   }
 
@@ -511,6 +593,15 @@ export class Battlefield {
     const { id, before, since } = this.view;
     const come = clamp((this.now - since) / VIEW_MS, 0, 1);
     const scale = Math.min(this.width / VIEW_WIDE, (this.height * GROUND * 0.56) / VIEW_TALL);
+    if (this.scene()) {
+      // It comes up out of the ground while the one before it goes down.
+      const back = this.height * VIEW_BACK;
+      for (const [which, share] of [[before, 1 - come], [id, come]] as const) {
+        const art = which && share > 0 ? sceneryArt(state.levelId, which) : null;
+        if (art) this.put(art, this.width * 0.58, this.height * GROUND + (1 - easeOut(share)) * this.height * 0.75, scale * 1.35, 0, { depth: back });
+      }
+      return;
+    }
     const strength = lookNow() === 'notebook' ? 0.75 : 0.85;
     for (const [which, share] of [[before, 1 - come], [id, come]] as const) {
       const art = which && share > 0 ? sceneryArt(state.levelId, which) : null;
@@ -566,7 +657,7 @@ export class Battlefield {
     // The whale has to fit too.
     const scale = Math.min(0.52, 62 / (right - left)) * (unit / 100);
     const hop = this.motion.still ? 0 : Math.abs(Math.sin(this.now / 260)) * unit * 0.05;
-    this.sprites.draw(this.ctx, art, this.guyX - unit * 0.46, this.height * GROUND + 9 - hop, scale, frame);
+    this.put(art, this.guyX - unit * 0.46, this.height * GROUND + (this.scene() ? 0 : 9) - hop, scale, frame, { depth: -unit * 0.35 });
   }
 
   /** Chalk dust, always in the same places. */
@@ -607,7 +698,7 @@ export class Battlefield {
     for (const { i, x, y, scale, share, turn } of this.saucers()) {
       const since = i === this.saucerHit.i ? this.now - this.saucerHit.at : 1e9;
       const jolt = since < 160 && !this.motion.still ? Math.sin((since / 160) * Math.PI) : 0;
-      this.sprites.draw(ctx, saucerArt(), x + jolt * 10, y - jolt * 5, scale, frame, { turn: turn + jolt * 0.3, flip: true });
+      this.put(saucerArt(), x + jolt * 10, y - jolt * 5, scale, frame, { turn: turn + jolt * 0.3, flip: true });
       if (share >= 1) continue;
       const wide = 64 * scale;
       const top = y + 24 * scale;
@@ -629,19 +720,22 @@ export class Battlefield {
     const bounce = this.motion.still ? 0 : frenzy ? 0.12 : 0.035;
     const speed = frenzy ? 2.6 : 1;
     const drawSlot = (slot: Slot, baseY: number): void => {
-      const x = front - slot.x * this.unit;
+      const x = front - slot.x * this.unit * (weapons[slot.weapon].flies ? this.pack.air : this.pack.ground);
       if (x < -this.unit * 1.2) return;
       const art = slot.weapon === last && run.upgrades[last] === levelOf(this.state).numbers.upgradeAt.length ? finaleArt(levelId) : weaponArt(levelId, slot.weapon, 'troop');
       const wave = Math.abs(Math.sin((this.now / 1000) * speed * 2.6 + slot.phase * TAU));
       const sinceHop = (this.now - (this.hops[slot.weapon] ?? -1e9)) / 260;
       const hop = sinceHop < 1 && !this.motion.still ? Math.sin(sinceHop * Math.PI) * 0.22 : 0;
       const scale = (this.unit / 100) * (weapons[slot.weapon].size ?? 1) * (1 - slot.row * 0.035);
-      this.sprites.draw(this.ctx, art, x, baseY - slot.y * this.unit - (wave * bounce + hop) * this.unit, scale, (frame + Math.floor(slot.phase * 3)) % WOBBLE_FRAMES, {
-        fade: Math.min(4, slot.row), stretch: 1 + hop * 0.35,
+      const up = (wave * bounce + hop) * this.unit;
+      const flies = weapons[slot.weapon].flies ?? false;
+      this.put(art, x, baseY - up - (flies ? slot.y * this.unit : 0), scale, (frame + Math.floor(slot.phase * 3)) % WOBBLE_FRAMES, {
+        fade: Math.min(4, slot.row), stretch: 1 + hop * 0.35, lift: flies ? 0 : slot.y * this.unit, depth: slot.row * this.unit * ROW_BACK,
+        stride: this.motion.still ? 0 : Math.sin((this.now / 1000) * speed * 5.2 + slot.phase * TAU) * (frenzy ? 1 : 0.55),
       });
     };
     const rows = ground.length > 0 ? ground[0].row : 0;
-    for (const slot of air) drawSlot(slot, groundY - this.unit * (1.65 + rows * ROW_STEP));
+    for (const slot of air) drawSlot(slot, groundY - this.unit * (AIR_BASE + rows * ROW_STEP * (this.scene() ? 0.35 : 1)));
     for (const slot of ground) drawSlot(slot, groundY);
   }
 
@@ -670,7 +764,7 @@ export class Battlefield {
     }
     this.drawFriend(unit, frame);
     const breathe = this.motion.still ? 0 : Math.sin(this.now / 420) * 0.012;
-    this.sprites.draw(this.ctx, guyArt(this.looks, pose, lookOf(this.state.levelId).space), x, this.height * GROUND, unit / 100, frame, {
+    this.put(guyArt(this.looks, pose, lookOf(this.state.levelId).space), x, this.height * GROUND, unit / 100, frame, {
       stretch: pose === 'idle' ? 1 + breathe : stretch,
     });
   }
@@ -745,8 +839,8 @@ export class Battlefield {
       const hop = this.motion.still ? 0 : Math.abs(Math.sin(this.now / 260 + i * 1.3)) * unit * 0.16;
       const x = this.width * (0.66 + i * 0.1);
       const y = this.height * GROUND - hop;
-      this.sprites.draw(this.ctx, art, x, y, unit / 105, (frame + i) % WOBBLE_FRAMES, { flip: true });
-      this.sprites.draw(this.ctx, flagArt(), x + unit * 0.24, y - unit * 0.55, unit / 118, frame, { turn: this.motion.still ? 0 : Math.sin(this.now / 170 + i) * 0.25 });
+      this.put(art, x, y, unit / 105, (frame + i) % WOBBLE_FRAMES, { flip: true });
+      this.put(flagArt(), x + unit * 0.24, y - unit * 0.55, unit / 118, frame, { turn: this.motion.still ? 0 : Math.sin(this.now / 170 + i) * 0.25 });
     });
   }
 
@@ -768,7 +862,9 @@ export class Battlefield {
     squad.members.forEach((member, i) => {
       const order = squad.members.length - 1 - i;
       let x = this.width * (0.71 + 0.24 * member.x) + walkIn * this.width * 0.4;
-      let y = groundY - member.row * unit * 0.24;
+      const lift = this.scene() ? 0 : member.row * unit * 0.24;
+      const depth = member.row * unit * ROW_BACK;
+      let y = groundY - lift;
       let turn = 0;
       const running = gone > 0.55;
       if (gone < 0) {
@@ -782,10 +878,11 @@ export class Battlefield {
       }
       if (x > this.width + unit) return;
       const scale = (unit / 100) * (1 - member.row * 0.06);
-      this.sprites.draw(this.ctx, squad.art, x, y, scale, (frame + i) % WOBBLE_FRAMES, { fade: member.row, flip: !running, turn });
-      if (squad.territory.id === REBELS && gone < 0) this.drawSign(x, y - unit * 1.05, unit, squad.territory.position + i, member.phase);
-      if (gone >= 0) this.sprites.draw(this.ctx, flagArt(), x + unit * 0.22, y - unit * 0.55, scale * 0.85, frame, { turn: this.motion.still ? 0 : Math.sin(this.now / 90 + i) * 0.22 });
-      if (order < dizzy || gone >= 0) this.drawDizzy(x, y - unit * 1.12, unit, member.phase);
+      this.put(squad.art, x, y, scale, (frame + i) % WOBBLE_FRAMES, { fade: member.row, flip: !running, turn, depth, stride: this.motion.still ? 0 : Math.sin(this.now / (running ? 70 : 260) + member.phase * 9) * (running ? 1 : 0.3) });
+      const [overX, overY] = this.scene()?.project(x, y - unit * 1.12, depth) ?? [x, y - unit * 1.12];
+      if (squad.territory.id === REBELS && gone < 0) this.drawSign(overX, overY, unit, squad.territory.position + i, member.phase);
+      if (gone >= 0) this.put(flagArt(), x + unit * 0.22, y - unit * 0.55, scale * 0.85, frame, { depth, turn: this.motion.still ? 0 : Math.sin(this.now / 90 + i) * 0.22 });
+      if (order < dizzy || gone >= 0) this.drawDizzy(overX, overY, unit, member.phase);
     });
   }
 
@@ -798,7 +895,7 @@ export class Battlefield {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate((this.motion.still ? 0 : Math.sin(this.now / 240 + phase * TAU)) * 0.09);
-    ctx.font = `${Math.round(size)}px 'Patrick Hand', cursive`;
+    ctx.font = fontNow(size);
     const width = ctx.measureText(text).width + size;
     ctx.fillStyle = '#ffe94d';
     ctx.strokeStyle = '#4a4a4f';
@@ -836,12 +933,12 @@ export class Battlefield {
     // The ruler peeks over the top. For the last one that is Emperor Gregory himself.
     const ruler = this.ruler(territory);
     const peek = this.motion.still ? 0 : Math.sin(this.now / 700) * 5;
-    this.sprites.draw(ctx, ruler.art, x + jolt, wallY - ruler.feet * scale + peek * scale, scale * RULER_SIZE, frame, { flip: true });
+    this.put(ruler.art, x + jolt, wallY - ruler.feet * scale + peek * scale, scale * RULER_SIZE, frame, { flip: true });
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, this.width, groundY + 2);
     ctx.clip();
-    this.sprites.draw(ctx, wallArt(territory.id), x + jolt, wallY, scale, frame);
+    this.put(wallArt(territory.id), x + jolt, wallY, scale, frame);
     ctx.restore();
     this.drawCracks(x + jolt, scale, share, territory.position);
     this.drawGags(territory.id, x + jolt, scale, share, frame);
@@ -850,7 +947,7 @@ export class Battlefield {
       // Siege Camp: stickmen with spoons.
       for (let i = 0; i < 2; i++) {
         const chip = this.motion.still ? 0 : Math.max(0, Math.sin(this.now / 170 + i * 2.4)) * 0.14;
-        this.sprites.draw(ctx, spoonGuyArt(), left - (16 + i * 40) * scale, groundY + i * 3, scale * 0.52, (frame + i) % WOBBLE_FRAMES, { turn: chip });
+        this.put(spoonGuyArt(), left - (16 + i * 40) * scale, groundY + (this.scene() ? 0 : i * 3), scale * 0.52, (frame + i) % WOBBLE_FRAMES, { turn: chip, depth: -i * 20 * scale });
       }
       return;
     }
@@ -911,7 +1008,7 @@ export class Battlefield {
     const count = Math.floor(share * GAG_SPOTS.length);
     for (let i = 0; i < count; i++) {
       const [across, up] = GAG_SPOTS[i];
-      this.sprites.draw(this.ctx, gagArt(id), x + across * WALL_WIDTH * scale, this.height * GROUND - up * WALL_HEIGHT * scale, scale * 0.95, (frame + i) % WOBBLE_FRAMES, { flip: across > 0, turn: across * 0.5 });
+      this.put(gagArt(id), x + across * WALL_WIDTH * scale, this.height * GROUND - up * WALL_HEIGHT * scale, scale * 0.95, (frame + i) % WOBBLE_FRAMES, { flip: across > 0, turn: across * 0.5, depth: -30 * scale });
     }
   }
 
@@ -921,8 +1018,8 @@ export class Battlefield {
     const unit = Math.max(this.unit, this.height * 0.2);
     for (let i = 0; i < 4; i++) {
       const x = -unit + t * (this.width + unit * 5) - i * unit * 0.95;
-      const y = this.height * GROUND - Math.abs(Math.sin(t * 24 + i)) * unit * 0.13 + (i % 2) * 5;
-      this.sprites.draw(this.ctx, weaponArt('earth', ELEPHANT, 'troop'), x, y, unit / 100, (frame + i) % WOBBLE_FRAMES);
+      const y = this.height * GROUND - Math.abs(Math.sin(t * 24 + i)) * unit * 0.13 + (this.scene() ? 0 : (i % 2) * 5);
+      this.put(weaponArt('earth', ELEPHANT, 'troop'), x, y, unit / 100, (frame + i) % WOBBLE_FRAMES, { depth: -(i % 2) * unit * 0.4 });
     }
   }
 
@@ -955,7 +1052,7 @@ export class Battlefield {
       }
       const x = shot.x + (shot.toX - shot.x) * t;
       const y = shot.y + (shot.toY - shot.y) * t - (shot.straight ? 0 : Math.sin(t * Math.PI) * this.height * 0.2);
-      this.sprites.draw(this.ctx, shot.art, x, y, shot.size, frame, { turn: shot.straight ? Math.atan2(shot.toY - shot.y, shot.toX - shot.x) : t * 5 });
+      this.put(shot.art, x, y, shot.size, frame, { turn: shot.straight ? Math.atan2(shot.toY - shot.y, shot.toX - shot.x) : t * 5 });
       return true;
     });
   }
@@ -969,11 +1066,17 @@ export class Battlefield {
     ctx.fillStyle = COLORS.yellow;
     ctx.beginPath();
     ctx.arc(place.x, place.y, place.radius * 0.95, 0, TAU);
-    ctx.fill();
+    if (this.scene()) {
+      // The model is behind this canvas, so only a ring.
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = COLORS.yellow;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    } else ctx.fill();
     ctx.globalAlpha = 1;
     const sway = this.motion.still ? 0 : Math.sin(this.now / 480) * 0.12;
-    if (drop!.goose) this.sprites.draw(ctx, gooseArt(), place.x, place.y + 42 * place.scale, place.scale, frame, { flip: place.flip, turn: sway * 0.5 });
-    else this.sprites.draw(ctx, crateArt(), place.x, place.y + 42 * place.scale, place.scale, frame, { turn: sway });
+    if (drop!.goose) this.put(gooseArt(), place.x, place.y + 42 * place.scale, place.scale, frame, { flip: place.flip, turn: sway * 0.5 });
+    else this.put(crateArt(), place.x, place.y + 42 * place.scale, place.scale, frame, { turn: sway });
   }
 
   private drawEffects(frame: number, dt: number): void {
@@ -1010,7 +1113,7 @@ export class Battlefield {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(turn);
-    ctx.font = `${Math.round(size)}px 'Patrick Hand', cursive`;
+    ctx.font = fontNow(size);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';

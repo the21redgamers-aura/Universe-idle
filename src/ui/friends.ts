@@ -4,7 +4,6 @@ import { ideasFound, ideasLeft, nextTopic } from '../engine/formulas.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { friendArt } from './art/defenders.ts';
 import { icon } from './art/icons.ts';
-import { toSvg } from './art/pen.ts';
 import { toPicture } from './sprites.ts';
 import { withCard } from './cards.ts';
 import { button, el, setClass, setHidden, setOff, setText } from './dom.ts';
@@ -17,7 +16,7 @@ export function createFriends(ui: Ui): Part {
   // ---- the Lab
   const purse = el('span', 'ideas');
   const bulb = el('span', 'ideas-art');
-  bulb.innerHTML = toSvg(icon('idea'));
+  bulb.innerHTML = toPicture(icon('idea'));
   const wipe = button('mode', () => {
     if (forgetAll(ui.game.state)) ui.sound.play('paper');
     ui.refresh();

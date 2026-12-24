@@ -1,5 +1,6 @@
 /** Puts the page together: the loop, input, tabs and messages. */
 import './ui/style.css';
+import './ui/looks.css';
 import { DARES } from './data/dares.ts';
 import { RULES } from './data/rules.ts';
 import { bonk, claimDrop, hitChance, hitSaucer, ruleNotebook, endChallenge, startChallenge, wantsToRetire } from './engine/actions.ts';
@@ -8,10 +9,10 @@ import type { Ending } from './data/types.ts';
 import { LEVELS } from './data/levels/index.ts';
 import { conquestOrder, isGoodTimeToRetire, levelIsDone, medalsToSpend, ownBonks, ruleOf } from './engine/formulas.ts';
 import { formatPercent, formatTime, guyName } from './engine/num.ts';
-import { generationOf, levelOf, wholeFamily, type GameState } from './engine/state.ts';
+import { generationOf, levelOf, LOOKS, wholeFamily, type GameState } from './engine/state.ts';
 import { newLevelWaiting } from './engine/travel.ts';
 import { Game, type Notice } from './game.ts';
-import { toSvg, usePaper, usePen, wobbleFrame, type Paper } from './ui/art/pen.ts';
+import { paperNow, usePaper, usePen, useTheme, wobbleFrame, type Paper } from './ui/art/pen.ts';
 import { Battlefield } from './ui/battlefield.ts';
 import { hideCard, mountCards, refreshCard } from './ui/cards.ts';
 import { createCoach } from './ui/coach.ts';
@@ -21,6 +22,7 @@ import { openChoices, playCredits, playFinale, type Decisions } from './ui/endin
 import { createField } from './ui/field.ts';
 import { createLegends, openRetireDialog } from './ui/legends.ts';
 import { Limiter } from './ui/limiter.ts';
+import { sunsetOf } from './data/lands.ts';
 import { lookOf } from './ui/art/looks.ts';
 import { guyArt, looksOf } from './ui/art/scene.ts';
 import { playFarewell, sceneOpen } from './ui/retirement.ts';
@@ -37,7 +39,7 @@ import { playReveal, playZoomOut } from './ui/telescope.ts';
 import { openTravelDialog } from './ui/travel.ts';
 import { createTopbar } from './ui/topbar.ts';
 import type { TabId, Ui } from './ui/ui.ts';
-import { lookNow, useLook } from './ui/sprites.ts';
+import { lookNow, useLook, toPicture } from './ui/sprites.ts';
 import { capitalized, medals as medalText, number, parseOffer, places, siegeLostLine, times } from './ui/words.ts';
 
 const REFRESH_MS = 100;
@@ -159,24 +161,20 @@ function applySettings(): void {
   sound.set(settings.sound, settings.volume);
   battlefield.motion = { still, shake: settings.screenShake, words: settings.bonkWords };
   setClass(document.documentElement, 'still', still);
-  const next: Paper = lookOf(game.state.levelId).paper ?? (settings.dark ? 'dark' : 'light');
+  const own: Paper = lookOf(game.state.levelId).paper ?? (settings.dark ? 'dark' : 'light');
   const before = lookNow();
   useLook(settings.look);
-  const restyled = lookNow() !== before;
-  if (restyled) {
-    // The map has no models, and the switch you just pressed has to stay under your finger.
-    const fresh = { ...levelParts(), map: parts.map, more: parts.more };
-    for (const key of Object.keys(fresh) as (keyof typeof fresh)[]) {
-      if (fresh[key] !== parts[key]) parts[key].root.replaceWith(fresh[key].root);
-    }
-    parts = fresh;
-  }
+  const look = lookNow();
+  const restyled = look !== before;
+  useTheme(look);
+  const next = paperNow(own);
+  for (const each of LOOKS) setClass(document.documentElement, `look-${each}`, look === each);
   if (next !== paper || game.state.pen !== pen || restyled) usePaperFor(next);
 }
 function usePaperFor(next: Paper): void {
   paper = next;
-  setClass(document.documentElement, 'dark', next === 'dark');
-  setClass(document.documentElement, 'space', !['dark', 'light', 'multiverse'].includes(next));
+  setClass(document.documentElement, 'dark', ['dark', 'blocksDark', 'polyDark', 'real'].includes(next));
+  setClass(document.documentElement, 'space', ['space', 'galaxy', 'universe'].includes(next));
   for (const own of ['galaxy', 'universe', 'multiverse']) setClass(document.documentElement, own, next === own);
   pen = game.state.pen;
   const ink = usePen(pen, next);
@@ -303,12 +301,12 @@ function openVictory(): void {
   const people = [...wholeFamily(state).slice(-7), { generation: generationOf(state), seed: progress.guySeed }];
   const crowd = el('div', 'victory-family', ...people.map(({ generation, seed }) => {
     const guy = el('span');
-    guy.innerHTML = toSvg(guyArt(looksOf(generation, seed), 'lift', space));
+    guy.innerHTML = toPicture(guyArt(looksOf(generation, seed), 'lift', space));
     guy.title = guyName(generation);
     return guy;
   }));
   const guests = el('div', 'victory-guests');
-  guests.innerHTML = toSvg(boss());
+  guests.innerHTML = toPicture(boss());
   openDialog(`${capitalized(name)} is yours!`, [
     crowd,
     el('p', '', `All ${places(state, conquestOrder(state).length)}. ${ending.start}`),
@@ -548,6 +546,7 @@ function retire(start: string): void {
     still: battlefield.motion.still,
     parent, kid: looksOf(generation + 1, game.state.progress.guySeed),
     inSpace: lookOf(game.state.levelId).space,
+    land: sunsetOf(game.state.levelId),
     goodbye: levelOf(game.state).goodbye.replace('{guy}', guyName(generation)).replace('{medals}', medalText(game.state, medals)),
     hello: `${guyName(generation + 1)} picks up a rock.`,
   }, refresh);
@@ -573,10 +572,7 @@ function lookUp(): void {
 function goUp(): void {
   const to = newLevelWaiting(game.state);
   if (!to) return;
-  const fight = el('canvas');
-  fight.width = canvas.width;
-  fight.height = canvas.height;
-  fight.getContext('2d')!.drawImage(canvas, 0, 0);
+  const fight = battlefield.photo();
   const from = paper;
   game.travel(to);
   zoomOut(fight, from);
@@ -633,6 +629,8 @@ window.addEventListener('keydown', (event) => {
     battlefield.bonk();
   } else if (event.key.toLowerCase() === 'c' && game.state.run.drop) {
     claim();
+  } else if (/^[1-9]$/.test(event.key)) {
+    field.pressMove(Number(event.key) - 1);
   } else if (event.key.toUpperCase() === battlefield.weakKey()) {
     battlefield.bonk(true);
   }
@@ -662,7 +660,8 @@ function loop(now: number): void {
       battlefield.bonk();
     }
     battlefield.helpingHand(ownBonks(game.state), now);
-    battlefield.draw(game.state, now);
+    // A film covers the whole page. Nobody sees the fight, so it costs nothing.
+    if (!sceneOpen()) battlefield.draw(game.state, now);
   }
   const frame = wobbleFrame(now, battlefield.motion.still);
   if (frame !== wobble) {

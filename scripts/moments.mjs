@@ -56,7 +56,7 @@ export const MOMENTS = {
   early: { state: () => moment(EARLY) },
   middle: { state: () => moment(MIDDLE) },
   capital: { state: () => moment({ ...MIDDLE, conquered: 7 }) },
-  siege: { state: () => moment({ ...MIDDLE, conquered: 11 }), after: async (page) => { await page.locator('.siege-button').click(); await page.locator('canvas').click({ position: { x: 100, y: 120 } }); } },
+  siege: { state: () => moment({ ...MIDDLE, conquered: 11 }), after: async (page) => { await page.locator('.siege-button').click(); await page.locator('.battlefield').click({ position: { x: 100, y: 120 } }); } },
   late: { state: () => moment(LATE) },
   goose: { state: () => moment({ ...LATE, drop: 'goose' }) },
   crate: { state: () => moment({ ...MIDDLE, drop: 'crate' }) },

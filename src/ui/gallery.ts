@@ -1,11 +1,12 @@
 /** Every drawing at real size, so bad ones stand out. Open /gallery.html in dev (add ?dark or ?space). It is not part of the build. */
+import { toPicture } from './sprites.ts';
 import './style.css';
 import { LEVELS } from '../data/levels/index.ts';
 import { ALL_BITS, bitArt } from './art/bits.ts';
 import { defenderArt, gregoryArt } from './art/defenders.ts';
 import { ALL_ICONS, icon } from './art/icons.ts';
 import { captainArt, finaleArt, projectileArt, weaponArt } from './art/looks.ts';
-import { toSvg, type Doodle } from './art/pen.ts';
+import { type Doodle } from './art/pen.ts';
 import { RELIC_IDS, relicArt } from './art/relics.ts';
 import { saucerArt, visitorArt, wavingArt } from './art/space.ts';
 import { gagArt, wallArt } from './art/walls.ts';
@@ -18,7 +19,7 @@ if (paper) document.documentElement.classList.add(...paper.split('+'));
 function section(title: string, cards: [string, Doodle, string][]): void {
   const box = document.createElement('section');
   box.innerHTML = `<h2>${title}</h2><div class="gallery-row">${cards
-    .map(([name, art, size]) => `<figure class="${size}">${toSvg(art)}<figcaption>${name}</figcaption></figure>`)
+    .map(([name, art, size]) => `<figure class="${size}">${toPicture(art)}<figcaption>${name}</figcaption></figure>`)
     .join('')}</div>`;
   root.append(box);
 }

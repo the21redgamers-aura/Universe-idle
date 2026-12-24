@@ -3,7 +3,8 @@ import { guyArt, rockArt, type GuyPose, type Looks } from './art/scene.ts';
 import { spaceRockArt } from './art/space.ts';
 import { COLORS, wobbleFrame, WOBBLE_FRAMES } from './art/pen.ts';
 import { button, el, setText } from './dom.ts';
-import { Sprites } from './sprites.ts';
+import { landNow, lookNow, Sprites } from './sprites.ts';
+import type { LandDef } from '../data/lands.ts';
 
 /** When things happen, in parts of the whole scene. */
 const LEAVES = 0.52;
@@ -15,6 +16,7 @@ const FADE_MS = 220;
 const NO_SKIP_MS = 350;
 const HORIZON = 0.66;
 const GROUND = 0.8;
+const SUN_X = 0.72;
 
 export interface Farewell {
   seconds: number;
@@ -25,6 +27,8 @@ export interface Farewell {
   hello: string;
   /** Everyone wears a fishbowl. */
   inSpace: boolean;
+  /** Where he walks away, in the 3D looks. */
+  land: LandDef;
 }
 
 let running = false;
@@ -46,6 +50,7 @@ export function playFarewell(app: HTMLElement, scene: Farewell, done: () => void
   app.append(root);
   const sprites = new Sprites();
   const guy = (looks: Looks, pose: GuyPose) => guyArt(looks, pose, scene.inSpace);
+  let land: HTMLCanvasElement | null = null;
   const began = performance.now();
   let ended = false;
 
@@ -78,55 +83,71 @@ export function playFarewell(app: HTMLElement, scene: Farewell, done: () => void
       canvas.height = Math.round(height * dpr);
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = COLORS.paper;
-    ctx.fillRect(0, 0, width, height);
+    if (lookNow() !== 'notebook' && !land && width > 0) land = landNow(scene.land, width, height, { horizon: HORIZON, sun: SUN_X });
+    if (land) ctx.drawImage(land, 0, 0, width, height);
+    else {
+      ctx.fillStyle = COLORS.paper;
+      ctx.fillRect(0, 0, width, height);
+    }
     const frame = wobbleFrame(now, scene.still);
     const horizon = height * HORIZON;
     const ground = height * GROUND;
     const unit = Math.min(height * 0.26, width * 0.4);
-    const sunX = width * 0.72;
+    const sunX = width * SUN_X;
     const radius = Math.min(width * 0.24, height * 0.3);
 
-    // ---- the sun, scribbled in with a highlighter
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, width, horizon);
-    ctx.clip();
-    const sink = mix(0.35, 0.05, t) * radius;
-    ctx.fillStyle = COLORS.yellow;
-    ctx.beginPath();
-    ctx.arc(sunX, horizon - sink, radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = COLORS.red;
-    ctx.lineWidth = 3.5;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-    for (let i = 0; i <= 12; i++) {
-      const angle = Math.PI + (i / 12) * Math.PI;
-      const from = radius * 1.14;
-      const to = radius * (i % 2 ? 1.34 : 1.24) + Math.sin(i * 5 + frame) * 2;
+    if (!land) drawPaper();
+    /** A shadow, so nobody floats. */
+    const shade = (x: number, y: number, wide: number): void => {
+      if (!land) return;
+      ctx.fillStyle = '#00000040';
       ctx.beginPath();
-      ctx.moveTo(sunX + Math.cos(angle) * from, horizon - sink + Math.sin(angle) * from);
-      ctx.lineTo(sunX + Math.cos(angle) * to, horizon - sink + Math.sin(angle) * to);
+      ctx.ellipse(x, y, wide, wide * 0.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    function drawPaper(): void {
+      // ---- the sun, scribbled in with a highlighter
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, width, horizon);
+      ctx.clip();
+      const sink = mix(0.35, 0.05, t) * radius;
+      ctx.fillStyle = COLORS.yellow;
+      ctx.beginPath();
+      ctx.arc(sunX, horizon - sink, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = COLORS.red;
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+      for (let i = 0; i <= 12; i++) {
+        const angle = Math.PI + (i / 12) * Math.PI;
+        const from = radius * 1.14;
+        const to = radius * (i % 2 ? 1.34 : 1.24) + Math.sin(i * 5 + frame) * 2;
+        ctx.beginPath();
+        ctx.moveTo(sunX + Math.cos(angle) * from, horizon - sink + Math.sin(angle) * from);
+        ctx.lineTo(sunX + Math.cos(angle) * to, horizon - sink + Math.sin(angle) * to);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // ---- hills and the road into the sun
+      ctx.strokeStyle = COLORS.gray;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-5, horizon + 3);
+      ctx.quadraticCurveTo(width * 0.3, horizon - 9, width * 0.55, horizon + 1);
+      ctx.quadraticCurveTo(width * 0.8, horizon + 9, width + 5, horizon - 2);
+      ctx.stroke();
+      ctx.strokeStyle = COLORS.faint;
+      ctx.beginPath();
+      ctx.moveTo(width * 0.06, height + 5);
+      ctx.quadraticCurveTo(width * 0.5, height * 0.78, sunX - 7, horizon + 2);
+      ctx.moveTo(width * 0.62, height + 5);
+      ctx.quadraticCurveTo(width * 0.68, height * 0.82, sunX + 7, horizon + 2);
       ctx.stroke();
     }
-    ctx.restore();
-
-    // ---- hills and the road into the sun
-    ctx.strokeStyle = COLORS.gray;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(-5, horizon + 3);
-    ctx.quadraticCurveTo(width * 0.3, horizon - 9, width * 0.55, horizon + 1);
-    ctx.quadraticCurveTo(width * 0.8, horizon + 9, width + 5, horizon - 2);
-    ctx.stroke();
-    ctx.strokeStyle = COLORS.faint;
-    ctx.beginPath();
-    ctx.moveTo(width * 0.06, height + 5);
-    ctx.quadraticCurveTo(width * 0.5, height * 0.78, sunX - 7, horizon + 2);
-    ctx.moveTo(width * 0.62, height + 5);
-    ctx.quadraticCurveTo(width * 0.68, height * 0.82, sunX + 7, horizon + 2);
-    ctx.stroke();
 
     // ---- the old Guy, smaller and smaller
     const rockX = width * 0.33;
@@ -136,6 +157,7 @@ export function playFarewell(app: HTMLElement, scene: Farewell, done: () => void
     if (away < 1 || scene.still) {
       const last = scene.still ? 0.9 : away;
       const size = scene.still ? 0.24 : small;
+      shade(mix(rockX + unit * 0.45, sunX, last), mix(ground, horizon + 4, last), unit * 0.26 * size);
       sprites.draw(ctx, guy(scene.parent, scene.still ? 'walk' : step), mix(rockX + unit * 0.45, sunX, last), mix(ground, horizon + 4, last), (unit / 125) * size, frame);
     }
 
@@ -146,6 +168,7 @@ export function playFarewell(app: HTMLElement, scene: Farewell, done: () => void
     if (t > LEAVES) {
       const x = mix(-unit * 0.4, stop, (t - LEAVES) / (KID_ARRIVES - LEAVES));
       const pose = t < KID_ARRIVES ? step : t < KID_BENDS ? 'idleEmpty' : t < KID_LIFTS ? 'bend' : 'lift';
+      shade(x, ground, unit * 0.19);
       sprites.draw(ctx, guy(scene.kid, pose), x, ground, kidScale, (frame + 1) % WOBBLE_FRAMES);
     }
     setText(text, scene.still ? `${scene.goodbye} ${scene.hello}` : t < KID_BENDS ? scene.goodbye : scene.hello);

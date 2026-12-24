@@ -10,13 +10,13 @@ import { gooseArt, guyArt, rockArt, theRock, type Looks } from './art/scene.ts';
 import { icon } from './art/icons.ts';
 import { captainArt } from './art/looks.ts';
 import { crumple, pencil, plane } from './art/multiverse.ts';
-import { COLORS, doodle, toSvg, wobbleFrame, type Pen } from './art/pen.ts';
+import { COLORS, doodle, wobbleFrame, type Pen } from './art/pen.ts';
 import { openDialog } from './dialog.ts';
 import { button, el, setOff } from './dom.ts';
 import { openBackupDialog } from './more.ts';
 import { setSceneOpen } from './retirement.ts';
 import type { Sound } from './sound.ts';
-import { Sprites } from './sprites.ts';
+import { Sprites, toPicture } from './sprites.ts';
 import { openScene } from './telescope.ts';
 import type { Ui } from './ui.ts';
 import { times } from './words.ts';
@@ -226,7 +226,7 @@ export function openChoices(ui: Ui, decide: Decisions): void {
   const cards = ENDINGS.map((id) => {
     const { icon: art, name, text } = CHOICES[id];
     const picture = el('span', 'start-art');
-    picture.innerHTML = toSvg(icon(art as Parameters<typeof icon>[0]));
+    picture.innerHTML = toPicture(icon(art as Parameters<typeof icon>[0]));
     const busy = id === 'rule' && ruling;
     const card = button('start', () => { if (!busy) pick[id](); }, picture, el('b', '', name), el('span', '', text), el('span', 'about', busy ? 'You are doing it right now.' : state.endings.includes(id) ? 'You did this once.' : ''));
     card.id = `ending-${id}`;
@@ -295,9 +295,9 @@ export function playCredits(app: HTMLElement, still: boolean, sound: Sound, done
   };
   const list = el('ul', 'credit-list');
   for (const { id, name, weapons } of Object.values(LEVELS)) {
-    list.append(el('li', 'credit-title', name), ...weapons.map((weapon, i) => row(toSvg(captainArt(id, i)), weapon.captain, DAY_OFF[id][i])));
+    list.append(el('li', 'credit-title', name), ...weapons.map((weapon, i) => row(toPicture(captainArt(id, i)), weapon.captain, DAY_OFF[id][i])));
   }
-  list.append(el('li', 'credit-title', 'And of course'), row(toSvg(gooseArt()), 'The goose.', CREDITS.geese), el('li', 'credit-title', CREDITS.end), el('li', 'credit-title', CREDITS.drawnBy));
+  list.append(el('li', 'credit-title', 'And of course'), row(toPicture(gooseArt()), 'The goose.', CREDITS.geese), el('li', 'credit-title', CREDITS.end), el('li', 'credit-title', CREDITS.drawnBy));
   const roll = el('div', 'credit-roll', el('h2', '', CREDITS.start), el('p', '', 'Everybody gets the day off.'), list);
   roll.tabIndex = 0;
   const finish = (): void => {

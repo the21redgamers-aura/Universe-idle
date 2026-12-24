@@ -27,6 +27,8 @@ export function moveDoes(state: GameState, move: MoveDef, power = 1): string {
 export interface Moves extends Part {
   /** The needle, for the middle of the battlefield. */
   needle: HTMLElement;
+  /** The number keys. */
+  press(index: number): void;
   /** Stop the needle, if it is swinging. True if it was. */
   stop(): boolean;
 }
@@ -92,7 +94,7 @@ export function createMoves(ui: Ui): Moves {
       art.innerHTML = toPicture(weaponArt(level, move.weapon, 'item'));
       const time = el('span', 'move-time');
       const shade = el('span', 'move-shade');
-      const element = button('move', () => start(i), shade, art, time);
+      const element = button('move', () => start(i), shade, art, el('span', 'move-name', move.name), el('kbd', 'move-key', String(i + 1)), time);
       element.id = `move-${move.id}`;
       element.setAttribute('aria-label', move.name);
       withCard(element, () => {
@@ -103,7 +105,7 @@ export function createMoves(ui: Ui): Moves {
           lines: [
             `<i>${move.text}</i>`, moveDoes(now, move),
             left > 0 ? `Ready again in ${formatTime(left)}.` : `Ready! Then it rests for ${formatTime(move.cooldown)}.`,
-            'Press it, then press again when the needle is on the green.',
+            `Press it, then press again when the needle is on the green. Key ${i + 1} works too.`,
           ],
         };
       }, false);
@@ -114,6 +116,7 @@ export function createMoves(ui: Ui): Moves {
 
   return {
     root, needle, stop,
+    press: (index) => buttons[index] && !buttons[index].element.hidden ? start(index) : undefined,
     update() {
       const { state } = ui.game;
       if (state.levelId !== level || lookNow() !== models) build();

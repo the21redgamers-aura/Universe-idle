@@ -1,4 +1,5 @@
 @import '@fontsource/patrick-hand/latin-400.css';
+/* looks.css has the page of the 3D looks. main.ts loads it after this one. */
 
 :root {
   --paper: #fdfdfb;
@@ -207,14 +208,16 @@ b { font-weight: 400; color: var(--blue); }
 .field { grid-area: field; position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; min-width: 0; }
 .stage { position: relative; min-height: 0; min-width: 0; }
 .battlefield { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+/* The 3D looks: the land lies behind the whole left side. */
+.stage-3d { position: absolute; z-index: -1; pointer-events: none; }
+.page { isolation: isolate; }
 /* The Bonk button stays under Guy for the whole game. */
-.strip { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; min-height: 50px; }
+.strip { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0 10px; min-height: 50px; }
 .stances { display: flex; gap: 4px; }
 .stances .mode { display: flex; align-items: center; gap: 4px; padding: 2px 8px; }
 .roads.empty { visibility: hidden; }
 .roads .mode[aria-disabled='true'] { opacity: 0.45; }
 .stances svg { flex: none; width: 26px; height: 26px; }
-.strip:has(.stances:not([hidden])) { grid-template-columns: auto auto minmax(0, 1fr); gap: 6px; }
 .stances .mode[aria-pressed='true'] { background: var(--yellow); color: #333; border-color: var(--gray); }
 .landing { padding: 3px 10px; background: var(--sheet); border: 2px solid var(--red); border-radius: var(--wonky); color: var(--red); line-height: 1.15; font-variant-numeric: tabular-nums; }
 .goal { justify-self: start; padding: 3px 10px; background: var(--note); border: 2px solid var(--gray); border-radius: var(--wonky); color: var(--note-ink); font-size: 18px; cursor: pointer; pointer-events: auto; }
@@ -228,6 +231,12 @@ b { font-weight: 400; color: var(--blue); }
 :is(.telescope-button, .pencil-button) { display: flex; align-items: center; gap: 8px; padding: 4px 16px 4px 8px; font-size: 22px; pointer-events: auto; }
 :is(.telescope-button, .pencil-button) svg { width: 44px; height: 46px; }
 .strip .bonk-button { grid-column: 2; }
+.strip > * { align-self: end; }
+/* Choices sit above the Bonk button, so it never moves aside for them. */
+.strip-start { grid-column: 1; grid-row: 1 / 3; }
+.strip > :is(.bonk-button, .strip-end) { grid-row: 2; }
+.choices { grid-column: 2 / 4; grid-row: 1; display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 4px; }
+.choices:not(:has(> :not([hidden]))) { display: none; }
 .strip-start { display: grid; gap: 4px; justify-items: start; min-width: 0; }
 .moves { display: flex; flex-wrap: wrap; gap: 5px; }
 .move { position: relative; width: 44px; height: 44px; padding: 4px; overflow: hidden; background: var(--sheet); border: 2px solid var(--gray); border-radius: var(--wonky); cursor: pointer; }
@@ -238,6 +247,14 @@ b { font-weight: 400; color: var(--blue); }
 .move:not(.ready) .move-art { opacity: 0.45; }
 .move-shade { position: absolute; inset: 0; background: var(--faint); opacity: 0.45; transform-origin: bottom; }
 .move-time { position: absolute; inset: auto 0 1px; font-size: 14px; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; color: var(--ink, var(--gray)); }
+/* The key that presses it, and with more room its name. */
+.move-key { position: absolute; z-index: 1; top: 0; left: 3px; font-size: 14px; line-height: 1; color: var(--gray); }
+.move.ready .move-key { color: #333; }
+.move-name { display: none; }
+.page.fight-big .move { display: grid; grid-template-columns: 38px auto; align-items: center; gap: 6px; width: auto; height: 50px; padding: 4px 12px 4px 12px; }
+.page.fight-big .move-art { height: 38px; }
+.page.fight-big .move-name { position: relative; display: block; font-size: 17px; white-space: nowrap; }
+.page.fight-big .move-time { inset: auto 0 1px; }
 .needle { position: absolute; left: 50%; bottom: 16%; translate: -50%; z-index: 6; display: grid; gap: 5px; width: min(360px, 86%); padding: 8px 14px 10px; text-align: center; color: var(--blue); background: var(--sheet); border: 3px solid var(--blue); border-radius: var(--wonky); cursor: pointer; }
 .needle[hidden] { display: none; }
 .needle b { font-size: 21px; line-height: 1; }
@@ -259,7 +276,6 @@ b { font-weight: 400; color: var(--blue); }
 .big-loot { display: none; }
 .page.fight-big .big-loot { display: block; position: absolute; top: 2px; left: 50%; translate: -50%; font-size: 30px; color: var(--blue); font-variant-numeric: tabular-nums; pointer-events: none; }
 .bonk-button { min-width: 130px; min-height: 44px; padding: 2px 16px; font-size: 24px; }
-.strip:has(.stances:not([hidden])) .bonk-button { min-width: 108px; }
 .page:not(.has-shop) .field { margin: 0 auto; width: 100%; grid-template-rows: minmax(0, 78%) auto; }
 
 .target { position: absolute; top: 2px; right: 0; width: 46%; max-width: 270px; text-align: right; pointer-events: none; }
@@ -333,6 +349,8 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 
 .offers-box { margin-bottom: 10px; }
 .offers-head { display: flex; justify-content: space-between; align-items: center; min-height: 34px; }
+.offers-all { min-height: 30px; padding: 0 14px; margin: 0 auto 0 12px; }
+.offers-all.asleep { visibility: hidden; }
 .offers-more { min-height: 34px; padding: 2px 8px; background: none; border: 0; color: var(--blue); text-decoration: underline; cursor: pointer; }
 .offers { display: flex; flex-wrap: wrap; gap: 7px; height: 91px; padding: 3px; margin: -3px; overflow: hidden; }
 .offers.open { height: auto; min-height: 91px; }
@@ -357,6 +375,7 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .weapon-info { min-width: 0; }
 .weapon-name { font-size: 20px; line-height: 1.05; color: var(--blue); }
 .owned, .weapon-share { font-variant-numeric: tabular-nums; }
+.owned { white-space: nowrap; }
 .weapon-share { font-size: 15px; }
 .buy { grid-column: 3; grid-row: 1; min-height: 62px; padding: 4px 6px; background: var(--off); border: 2px solid var(--faint); border-radius: var(--wonky2); cursor: pointer; font-variant-numeric: tabular-nums; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .buy span { display: block; line-height: 1.12; white-space: nowrap; }
@@ -777,10 +796,9 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
   .army .controls .mode { padding-inline: 7px; font-size: 17px; min-width: 44px; }
 }
 
-/* On a phone the three ways to fight get a line of their own. */
+/* A phone has no number keys. */
 @media (max-width: 859px) {
-  .strip:has(.stances:not([hidden])) { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
-  .stances { grid-column: 1 / -1; justify-content: center; }
+  .move-key { display: none; }
   .stances .mode { min-height: 44px; }
 }
 /* Six tabs on a narrow phone. */

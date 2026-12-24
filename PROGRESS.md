@@ -137,6 +137,7 @@ In this order. Tick off here when it was used in a real browser.
 - [x] Ceres is a big jump: measured, and it is simply the place where the first retirement comes (8 minutes, like on every level), so the plan's numbers stay
 - [x] The space map is a bit empty: stars, two constellations, a comet, a lost sock and a sun with sunglasses
 - [x] Only after all that: a setting for another graphics style (3D)
+- [x] Four graphics styles that change everything, also in fullscreen, with Blocky and Low-poly further apart
 
 ## Decisions
 - **Captains cooperate (change from the plan).** The plan says each captain buys its weapon whenever one costs 25% or
@@ -160,13 +161,20 @@ In this order. Tick off here when it was used in a real browser.
 - **Protests.** The plan's numbers, with two words changed: the button says "Bonk it out", because "Crush it" next to the
   name of a real country is not this game's kind of joke, and the signs only ask for snacks, naps and chairs. A protest never
   comes in a challenge, and it ends at once when you leave. In practice there is at most one per run.
-- **Low-poly look.** No 3D library: `src/ui/art/solid.ts` builds a faceted model from the same points as each doodle
-  (blobs become balls, shapes become blocks, lines become sticks, thin lines are paint), with one lamp and a visible back.
-  So every new drawing gets a model for free. `src/ui/diorama.ts` draws hills and floor. Models have their own colors, the same on
-  every level, because paper-colored heads were black on dark paper. The map and the small icons stay doodles.
-  Models do not wobble. Measured 60 frames a second in both looks.
-- **Three looks: Notebook, Low-poly, Blocks** (`settings.look`, in Settings under Graphics). `src/ui/art/blocks.ts` samples the flat drawing
-  in a grid and turns every filled square into a cube; lines get extra votes, so faces stay readable.
+- **Four looks: Notebook, Blocky, Low-poly, Realistic** (`settings.look`, in Settings under Graphics; the user sent a picture of the four).
+  The last three are real 3D with the `three` library (new dependency; the file grew from 0.7 to about 1.6 MB). Everything
+  changes: fight, pictures, fonts, colors, buttons, map, minigames, retirement and the films.
+  - `src/data/lands.ts` says what grows where (nine lands, per level and per place). `src/ui/three/land.ts` builds it.
+  - `src/ui/three/models.ts` builds a model from the same points as each doodle, so every new drawing gets one for free.
+    People come from `people.ts`: cube heads, round heads or real measures. Guy is always the one in gold.
+  - `src/ui/three/stage.ts` is the fight, `studio.ts` takes photos of single things (shop, dialogs) and of whole landscapes (films, minigames).
+  - Colors live twice, in `looks.css` for the page and in `pen.ts` for pictures. `tests/looks.test.ts` fails if they differ.
+  - A slow computer gets fewer pixels, then no shadows, less grass, and at last fewer pictures a second.
+  - Without WebGL the older painted looks (`solid.ts`, `blocks.ts`) step in, and Settings says so.
+  - Not measured: the speed on a real graphics card. This was built on a machine without one.
+- **From the last two test players:** choices (roads, stances, hands) sit above the Bonk button, so it never moves; Moves have number
+  keys, and names in fullscreen; "Buy all" for yellow upgrades; a small game hides its field until it starts; a star pays
+  20 seconds of income instead of 5, because a 60-second game for 15 seconds of loot was not worth opening.
 - **Dares** (`src/data/dares.ts`, `src/engine/dares.ts`): for the slow stretch before a first retirement. From the third place of a run, about every 80 seconds without one, somebody dares Guy to do one small thing. Failing is free. The winner picks loot (45 s), 5% of the place, or fresh Moves. Holding the button gives 5 bonks a second, so the 45 bonks need real clicking. The simulated players do not take dares, so the pacing numbers are for someone who ignores them.
 - **A view behind every fight** (`src/ui/art/scenery.ts`): one per territory, all 73, in every look. It holds still and is faded, so the fight stays in front. A new territory needs one: `tests/scenery.test.ts` fails without it.
 - Whoever looks over a wall stands on the wall's real height, and the wall shrinks until the head fits under the text (`ruler` in battlefield.ts).

@@ -9,10 +9,12 @@ import { bitArt } from './art/bits.ts';
 import { COLORS, WOBBLE_FRAMES, wobbleFrame } from './art/pen.ts';
 import { button, el, setText } from './dom.ts';
 import type { Sound } from './sound.ts';
-import { Sprites } from './sprites.ts';
+import { fontNow, landNow, Sprites } from './sprites.ts';
+import { landOf } from '../data/lands.ts';
 
 const { width: W, height: H, ground: GROUND } = PLAY;
-const FONT = "'Patrick Hand', 'Comic Sans MS', cursive";
+/** How much of a landscape shows through behind a game. The game itself has to stay easy to see. */
+const LAND_SHOWS = 0.5;
 const NOTE_SECONDS = 0.9;
 
 class Stage {
@@ -21,6 +23,8 @@ class Stage {
   readonly sprites = new Sprites();
   frame = 0;
   time = 0;
+  /** Where the postcard comes from, in the 3D looks. */
+  land: HTMLCanvasElement | null = null;
 
   constructor() {
     const pixels = Math.min(2, devicePixelRatio || 1);
@@ -67,7 +71,7 @@ class Stage {
   }
   text(words: string, x: number, y: number, size: number, color: string): void {
     const { ctx } = this;
-    ctx.font = `${size}px ${FONT}`;
+    ctx.font = fontNow(size);
     ctx.textAlign = 'center';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = COLORS.paper;
@@ -198,6 +202,22 @@ function drawSteer(s: Stage, play: SteerPlay): void {
 
 /** A few faint lines, so the sheet looks like a place. */
 function drawBackdrop(s: Stage, play: Play): void {
+  if (s.land) {
+    // Rides roll past it. Every second copy is mirrored, so there is no seam.
+    const rolled = play instanceof SteerPlay ? (play.far * 0.2) % (2 * W) : 0;
+    for (const [x, way] of [[-rolled, 1], [2 * W - rolled, -1], [2 * W - rolled, 1]]) {
+      s.ctx.save();
+      s.ctx.translate(x, 0);
+      s.ctx.scale(way, 1);
+      s.ctx.drawImage(s.land, 0, 0, W, H);
+      s.ctx.restore();
+    }
+    s.ctx.globalAlpha = 1 - LAND_SHOWS;
+    s.ctx.fillStyle = COLORS.paper;
+    s.ctx.fillRect(0, 0, W, H);
+    s.ctx.globalAlpha = 1;
+    return;
+  }
   if (play instanceof MemoryPlay || play instanceof OddPlay || play instanceof WhackPlay) return;
   const drift = play instanceof SteerPlay ? play.far * 0.2 : 0;
   const faint = COLORS.faint;
@@ -247,9 +267,10 @@ export interface PlaySheet {
 /** "spaceRock" is "Space rock" on its button. */
 const ammoName = (name: string): string => (name === 'moonBall' ? 'Moon' : name[0].toUpperCase() + name.slice(1).replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`));
 
-export function createPlaySheet(card: PostcardDef, rng: Rng, sound: Sound, still: () => boolean, over: (stars: number) => void): PlaySheet {
+export function createPlaySheet(levelId: string, card: PostcardDef, rng: Rng, sound: Sound, still: () => boolean, over: (stars: number) => void): PlaySheet {
   const stage = new Stage();
   const { canvas, ctx } = stage;
+  stage.land = landNow(landOf(levelId, card.place), W, H);
   const status = el('div', 'play-status');
   let play = newPlay(card, rng);
   let phase: Phase = 'ready';
@@ -308,7 +329,9 @@ export function createPlaySheet(card: PostcardDef, rng: Rng, sound: Sound, still
       if (note.text) notes.push({ ...note, age: 0 });
     }
     ctx.clearRect(0, 0, W, H);
-    drawPlay(stage, play);
+    // No peeking before the clock runs.
+    if (phase === 'ready' && (play instanceof OddPlay || play instanceof MemoryPlay)) drawBackdrop(stage, play);
+    else drawPlay(stage, play);
     notes = notes.filter((note) => (note.age += dt) < NOTE_SECONDS);
     for (const note of notes) {
       ctx.globalAlpha = Math.min(1, (NOTE_SECONDS - note.age) * 3);
@@ -324,7 +347,7 @@ export function createPlaySheet(card: PostcardDef, rng: Rng, sound: Sound, still
     }
     if (phase === 'ready') {
       stage.box(W / 2 - 130, H / 2 - 34, 260, 68, COLORS.yellow, COLORS.blue, 3);
-      ctx.font = `30px ${FONT}`;
+      ctx.font = fontNow(30);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#333';
       ctx.fillText('Press to start', W / 2, H / 2 + 10);

@@ -1,5 +1,5 @@
 /** The Army tab: buy amounts, the upgrade row, and one card per weapon. */
-import { buyOffer, buyWeaponMode } from '../engine/actions.ts';
+import { buyAllOffers, buyOffer, buyWeaponMode } from '../engine/actions.ts';
 import { RULES } from '../data/rules.ts';
 import {
   buyCount, captainMult, globalMult, mightGain, bestDeal, might, nextMilestone, offers, ruleOf, perkTotals, weaponCost, weaponMight, weaponUnlocked,
@@ -281,6 +281,7 @@ class OfferRow {
   private readonly row = el('div', 'offers');
   private readonly heading = el('span', 'offers-title');
   private readonly more: HTMLButtonElement;
+  private readonly all: HTMLButtonElement;
   private readonly chips = new Map<string, { element: HTMLButtonElement; price: HTMLElement; offer: Offer }>();
   private order: string[] = [];
   private pointing = false;
@@ -297,7 +298,15 @@ class OfferRow {
       this.open = !this.open;
       ui.refresh();
     });
-    this.root = el('div', 'offers-box', el('div', 'offers-head', this.heading, this.more), this.row);
+    this.all = button('mode ready offers-all', () => {
+      if (buyAllOffers(ui.game.state, ui.game.emit) > 0) ui.refresh();
+    }, 'Buy all');
+    withCard(this.all, () => {
+      const { state } = ui.game;
+      const payable = offers(state).filter((offer) => offer.cost <= state.run.loot).length;
+      return { title: 'Buy all', lines: [`Buys every upgrade and captain you can pay for, the cheapest first. Right now ${payable === 1 ? 'one is' : `${payable} are`} yellow.`] };
+    }, false);
+    this.root = el('div', 'offers-box', el('div', 'offers-head', this.heading, this.all, this.more), this.row);
     this.row.addEventListener('pointerenter', (event) => {
       if (event.pointerType === 'mouse') this.pointing = true;
     });
@@ -414,6 +423,8 @@ class OfferRow {
       }
     });
     setText(this.heading, current.length > 0 ? `Upgrades (${current.length})` : 'Upgrades: none right now. Recruit more!');
+    // It keeps its space while there is little to buy, so nothing jumps.
+    setClass(this.all, 'asleep', current.filter((offer) => offer.cost <= state.run.loot).length < 2);
     // Only offer to unfold the row when something is hidden.
     const hidden = this.row.scrollHeight > this.row.clientHeight + 8;
     setClass(this.row, 'open', this.open);
