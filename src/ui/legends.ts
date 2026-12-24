@@ -11,7 +11,7 @@ import { withCard } from './cards.ts';
 import { openDialog } from './dialog.ts';
 import { button, el, setClass, setHidden, setOff, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
-import { count, number } from './words.ts';
+import { count, number, perkShort } from './words.ts';
 
 /** "2.3x", or "4%" when the step is too small to see as a multiplier. */
 function stronger(state: GameState, ratio: number): string {
@@ -62,7 +62,7 @@ export function createLegends(ui: Ui): Part {
     if (hasIcon(perk.id)) picture.innerHTML = toSvg(icon(perk.id));
     const element = button('perk', () => {
       if (!byFinger) buy();
-    }, picture, el('span', 'perk-name', perk.name), state);
+    }, picture, el('span', 'perk-name', perk.name), el('span', 'perk-does', perkShort(ui.game.state, perk)), state);
     element.addEventListener('pointerdown', (event) => (byFinger = event.pointerType !== 'mouse'));
     element.addEventListener('keydown', () => (byFinger = false));
     element.id = `perk-${perk.id}`;
@@ -146,7 +146,7 @@ export function createLegends(ui: Ui): Part {
         ? `Retire now for ${count(state, medals, 'medal')}. Everything gets ${stronger(state, medalMult(state, progress.medalsEarned + medals) / medalMult(state))} stronger, for good.`
         : `You would get ${count(state, medals, 'medal')}. ${guyName(progress.prestiges + 1)} can retire at ${RULES.prestige.minMedals}.`);
       setText(retireHint, progress.prestiges > 0
-        ? `This run: ${run.conquered} taken. Family record: ${progress.recordTerritories}.`
+        ? `This run: ${run.conquered} taken. Family record: ${progress.recordTerritories}.${ready && run.conquered <= progress.recordTerritories ? ' It pays to beat the record first.' : ''}`
         : 'Medals grow with all the loot you earn in one run.');
       setHidden(perksBox, progress.prestiges === 0);
       setHidden(wallBox, progress.prestiges === 0);

@@ -272,9 +272,10 @@ export class Battlefield {
     return { x, left: x - (WALL_WIDTH / 2) * scale, scale };
   }
 
+  /** The glowing spot: on a wall during a siege, or where the enemy just dropped their guard. */
   private weakSpot(): { x: number; y: number; radius: number; key: string } | null {
     const siege = this.state?.run.siege;
-    if (!siege) return null;
+    if (!siege) return this.chanceSpot();
     const step = Math.floor((siege.total - siege.left) / RULES.bonk.weakSpotSeconds);
     const spread = (salt: number): number => Math.abs(Math.sin((step + 1) * 12.9898 + salt + this.state.run.conquered) * 43758.5453) % 1;
     const { x, scale } = this.wallPlace();
@@ -284,6 +285,20 @@ export class Battlefield {
       radius: Math.max(26, this.height * 0.075),
       key: WEAK_KEYS[Math.floor(spread(3) * WEAK_KEYS.length)],
     };
+  }
+
+  private chanceSpot(): { x: number; y: number; radius: number; key: string } | null {
+    const { run, stats } = this.state ?? {};
+    if (!run || run.chanceLeft <= 0) return null;
+    const spread = (salt: number): number => Math.abs(Math.sin((stats!.chancesHit + 1) * 12.9898 + salt + run.conquered) * 43758.5453) % 1;
+    const radius = Math.max(24, this.height * 0.07);
+    const key = WEAK_KEYS[Math.floor(spread(3) * WEAK_KEYS.length)];
+    const ground = this.height * GROUND;
+    if (atCapital(this.state)) {
+      const { x, scale } = this.wallPlace();
+      return { x: x + (spread(1) - 0.5) * WALL_WIDTH * 0.6 * scale, y: ground - (0.2 + spread(2) * 0.5) * WALL_HEIGHT * scale, radius, key };
+    }
+    return { x: this.width * (0.72 + 0.2 * spread(1)), y: ground - this.enemyUnit() * (0.45 + 0.35 * spread(2)), radius, key };
   }
 
   private dropPlace(): { x: number; y: number; radius: number; scale: number; flip: boolean } | null {
@@ -423,7 +438,7 @@ export class Battlefield {
       const hop = sinceHop < 1 && !this.motion.still ? Math.sin(sinceHop * Math.PI) * 0.22 : 0;
       const scale = (this.unit / 100) * (WEAPON_ART[slot.weapon].size ?? 1) * (1 - slot.row * 0.035);
       this.sprites.draw(this.ctx, art, x, baseY - slot.y * this.unit - (wave * bounce + hop) * this.unit, scale, (frame + Math.floor(slot.phase * 3)) % WOBBLE_FRAMES, {
-        fade: Math.ceil(slot.row / 2), stretch: 1 + hop * 0.35,
+        fade: Math.min(4, slot.row), stretch: 1 + hop * 0.35,
       });
     };
     const rows = ground.length > 0 ? ground[0].row : 0;
@@ -472,9 +487,24 @@ export class Battlefield {
     if (!target) this.squad = null;
     this.leaving = this.leaving.filter((squad) => this.now - squad.leftAt < 2300);
     for (const squad of this.leaving) this.drawSquad(squad, frame);
-    if (!this.squad) return;
+    if (!this.squad) return this.drawParty(frame);
     if (this.squad.territory.capital) this.drawWall(this.squad.territory, frame);
     else this.drawSquad(this.squad, frame);
+    if (!this.state.run.siege) this.drawSpot(frame);
+  }
+
+  /** Everything is taken: the losers wave flags and join the party. */
+  private drawParty(frame: number): void {
+    const order = conquestOrder(this.state);
+    const unit = this.enemyUnit();
+    const guests = [...[2, 5, 6].map((i) => defenderArt(order[i].id)), gregoryArt()];
+    guests.forEach((art, i) => {
+      const hop = this.motion.still ? 0 : Math.abs(Math.sin(this.now / 260 + i * 1.3)) * unit * 0.16;
+      const x = this.width * (0.66 + i * 0.1);
+      const y = this.height * GROUND - hop;
+      this.sprites.draw(this.ctx, art, x, y, unit / 105, (frame + i) % WOBBLE_FRAMES, { flip: true });
+      this.sprites.draw(this.ctx, flagArt(), x + unit * 0.24, y - unit * 0.55, unit / 118, frame, { turn: this.motion.still ? 0 : Math.sin(this.now / 170 + i) * 0.25 });
+    });
   }
 
   private drawSquad(squad: Squad, frame: number): void {
@@ -547,7 +577,13 @@ export class Battlefield {
       }
       return;
     }
-    const weak = this.weakSpot()!;
+    this.drawSpot(frame);
+  }
+
+  private drawSpot(frame: number): void {
+    const { ctx } = this;
+    const weak = this.weakSpot();
+    if (!weak) return;
     const pulse = this.motion.still ? 1 : 1 + Math.sin(this.now / 190) * 0.07;
     ctx.save();
     ctx.translate(weak.x, weak.y);

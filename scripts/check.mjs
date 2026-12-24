@@ -1,6 +1,7 @@
 /** Uses the built game like a careful player would, and fails loudly when something is off: node scripts/check.mjs [part of a name] */
 import { resolve } from 'node:path';
 import { openChrome, servePreview, URL_BUILT, watchErrors } from './browser.mjs';
+import { EARTH } from '../src/data/levels/earth.ts';
 import { codeFor, moment, startWith } from './moments.mjs';
 
 const EARLY = { weapons: [12, 4], conquered: 1, loot: 2000 };
@@ -147,6 +148,32 @@ const CHECKS = {
     await page.evaluate(() => clearInterval(window.keys));
     const { stats } = await hideThen(page);
     is(stats.siegesWon === 1, 'the win was not counted');
+  }],
+  'open spots during a long wait': [WIDE, () => { const s = moment({ weapons: [60, 52, 45, 38, 12], conquered: 6, captains: 2, loot: 10 }); s.run.chanceIn = 1; return s; }, async (page) => {
+    await wait(1800);
+    for (const key of 'fjdkslag') await page.keyboard.press(key);
+    await wait(200);
+    const state = await hideThen(page);
+    is(state.stats.chancesHit === 1, `hit ${state.stats.chancesHit} open spots instead of 1`);
+    const share = state.run.territoryDamage / EARTH.numbers.territoryHealth[6];
+    is(share > 0.04 && share < 0.06, `the hit and 2 seconds of army took ${share} instead of a bit over 4%`);
+  }],
+  'the end of Earth waits for its button': [WIDE, () => { const s = moment({ ...LATE, conquered: 25 }); s.progress.notesDone.world = false; return s; }, async (page) => {
+    const dialog = page.locator('.dialog');
+    await dialog.waitFor();
+    for (const key of ['Space', 'Enter', 'Escape']) await page.keyboard.press(key);
+    await wait(2300);
+    await page.keyboard.press('Escape');
+    is(/is yours!/.test(await dialog.innerText()), 'the ending was closed by accident');
+    await page.getByRole('button', { name: 'I own the world' }).click();
+    is(await dialog.count() === 0, 'the button does not close it');
+    // Weapons that do nothing anymore can be folded away.
+    const cards = () => page.locator('.weapon:visible').count();
+    const all = await cards();
+    await page.getByRole('button', { name: /^Hide \d+ old weapons/ }).click();
+    is(await cards() < all, 'old weapons are still there');
+    await page.getByRole('button', { name: /^Show \d+ old weapons/ }).click();
+    is(await cards() === all, 'old weapons did not come back');
   }],
   'supply drops by mouse and by key': [WIDE, { ...MIDDLE, drop: 'goose' }, async (page) => {
     for (let i = 0; i < 3; i++) { await page.keyboard.press('c'); await wait(80); }

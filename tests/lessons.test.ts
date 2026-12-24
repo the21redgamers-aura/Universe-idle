@@ -15,6 +15,7 @@ function everything(): GameState {
   state.stats.bonks = 5;
   state.stats.siegesLost = 1;
   state.stats.siegesWon = 1;
+  state.stats.chancesHit = 1;
   state.progress.firstCapitalDone = true;
   state.run.frenzy = 10;
   state.achievements = ['geologist'];

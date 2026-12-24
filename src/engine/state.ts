@@ -62,6 +62,9 @@ export interface RunState {
   trampleTimer: number;
   /** Seconds until the Big Red Button works again. */
   nukeCooldown: number;
+  /** Seconds until the enemy drops their guard, and seconds left to hit that spot (0 means no spot). */
+  chanceIn: number;
+  chanceLeft: number;
 }
 
 export interface Ancestor {
@@ -109,6 +112,7 @@ export interface Stats {
   dropsCaught: number;
   geeseCaught: number;
   headlinesSkipped: number;
+  chancesHit: number;
 }
 
 export interface Settings {
@@ -123,6 +127,8 @@ export interface Settings {
   autoSiege: boolean;
   captainsOn: boolean;
   quartermasterOn: boolean;
+  /** Hide weapons that hardly matter anymore. */
+  foldSmall: boolean;
   backupReminderDone: boolean;
 }
 
@@ -170,6 +176,8 @@ export function newRun(level: LevelDef, start: string): RunState {
     drop: null,
     trampleTimer: 0,
     nukeCooldown: 0,
+    chanceIn: RULES.chance.everySeconds,
+    chanceLeft: 0,
   };
 }
 
@@ -186,6 +194,7 @@ export function newSettings(): Settings {
     autoSiege: true,
     captainsOn: true,
     quartermasterOn: true,
+    foldSmall: false,
     backupReminderDone: false,
   };
 }
@@ -228,6 +237,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       dropsCaught: 0,
       geeseCaught: 0,
       headlinesSkipped: 0,
+      chancesHit: 0,
     },
     settings: newSettings(),
     achievements: [],

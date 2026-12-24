@@ -64,7 +64,8 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   const bonkButton = button('bonk-button big', startBonk, 'Bonk.');
   bonkButton.id = 'bonk';
 
-  const root = el('section', 'field', battlefield.canvas, target, corner, buffs, bonkButton);
+  const strip = el('div', 'strip', bonkButton, buffs);
+  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, target, corner), strip);
   root.setAttribute('aria-label', 'Battlefield');
 
   const waiting: { text: string; kind: string }[] = [];
@@ -101,7 +102,6 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       const { unlocked } = progress;
       const current = currentTarget(state);
       setHidden(target, !unlocked.shop || !current);
-      setHidden(bonkButton, Boolean(unlocked.rates));
       setClass(root, 'in-siege', run.siege !== null);
       if (current) {
         const capital = current.capital;

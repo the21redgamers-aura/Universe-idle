@@ -122,6 +122,19 @@ Phase 4 and the two test players (both new to the game, one on a laptop size, on
 - The medal counter shows what you can still spend. The card has the total.
 - Sideways phones get the battlefield on the left and the shop on the right.
 
+Phase 4, second round for the same two test players:
+- **Open spots** (new): while a territory needs over 20 more seconds, a glowing spot shows up every 18 seconds for 6
+  seconds. A hit takes 4% off a territory or 3% off a wall. They wanted something to do in long waits. It never happens
+  while away, so playing beats waiting.
+- **Weak spot in a siege**: plan section 6 says 5x bonk damage. That hardly mattered at later walls, because bonks fall
+  far behind the army. A hit now also adds 0.15 seconds of army damage, so good aim (5 hits a second) adds up to 75%.
+  The unit test for this rule was changed to the new rule, on purpose.
+- The Bonk button stays in one place under Guy for the whole game, and a click on empty paper bonks too.
+- At most 45 figures in at most 5 rows instead of 150 in 9: bigger people, and new weapons stay visible.
+- The last territory opens a proper ending that only its own button closes, and the losers join the party on the field.
+- Weapons under 0.1% of might can be folded away. Buy amounts and upgrades stay in view while the shop scrolls.
+- Perk cards say what they do. The player only plays on a computer, so new design work looks at computer sizes first.
+
 ## How it is checked in a browser
 Set `CHROME_PATH`, run `npm run build`, then:
 - `node scripts/check.mjs` uses the built game: keyboard, touch, holding, sieges, drops, saves, codes, erase, two tabs,
@@ -138,4 +151,4 @@ Set `CHROME_PATH`, run `npm run build`, then:
 - Sounds were checked for errors but nobody has listened to them yet.
 
 ## Next step
-The 6 challenges, then rebellions (section 18), if wanted. Phase 5 is space.
+First the test players have to be happy with Earth (asked for by the user). Then Phase 5: the Solar System.

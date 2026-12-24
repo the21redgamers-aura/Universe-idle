@@ -1,6 +1,6 @@
 /** Fake players from section 21. They play the real engine, so this is how we know the game is not boring. */
 import {
-  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, nuke, prestige, startSiege,
+  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, nuke, prestige, startSiege,
 } from '../src/engine/actions.ts';
 import type { EventSink } from '../src/engine/events.ts';
 import {
@@ -19,6 +19,8 @@ export interface Player {
   laterBonks: number;
   siegeBonks: number;
   catchesDrops: number;
+  /** Share of the open spots this player hits. */
+  hitsChances: number;
   /**
    * Seconds between looks at the shop. 0 means always looking. Each look allows `buysPerLook` purchases, spent as
    * the loot comes in. Once they are used up, only captains and the Quartermaster buy until the next look.
@@ -32,15 +34,15 @@ export interface Player {
 export const PLAYERS: Record<'active' | 'casual' | 'checkIn', Player> = {
   active: {
     name: 'Active', openingBonks: 5, openingSeconds: 300, laterBonks: 1, siegeBonks: 6,
-    catchesDrops: 0.8, looksEvery: 0, buysPerLook: Infinity, handful: 1,
+    catchesDrops: 0.8, hitsChances: 0.6, looksEvery: 0, buysPerLook: Infinity, handful: 1,
   },
   casual: {
     name: 'Casual', openingBonks: 3, openingSeconds: 180, laterBonks: 0, siegeBonks: 4,
-    catchesDrops: 0.35, looksEvery: 45, buysPerLook: 15, handful: 1,
+    catchesDrops: 0.35, hitsChances: 0.25, looksEvery: 45, buysPerLook: 15, handful: 1,
   },
   checkIn: {
     name: 'Check-in', openingBonks: 2, openingSeconds: 120, laterBonks: 0, siegeBonks: 0,
-    catchesDrops: 0.05, looksEvery: 1800, buysPerLook: 60, handful: 5,
+    catchesDrops: 0.05, hitsChances: 0, looksEvery: 1800, buysPerLook: 60, handful: 5,
   },
 };
 
@@ -129,6 +131,7 @@ export function play(player: Player, seed: number, start = 'rome'): SimResult {
   let purchasesLeft = 0;
   let bonkDebt = 0;
   let willCatch: boolean | null = null;
+  let willHit: boolean | null = null;
   let firstOwned: (number | null)[] = [];
 
   const emit: EventSink = (event) => {
@@ -192,6 +195,10 @@ export function play(player: Player, seed: number, start = 'rome'): SimResult {
       // Two seconds to notice it. A goose takes a few more clicks.
       if (willCatch && run.drop.age >= 2) claimDrop(state, rng, emit);
     } else willCatch = null;
+    if (run.chanceLeft > 0) {
+      willHit ??= luck.next() < player.hitsChances;
+      if (willHit) hitChance(state, emit);
+    } else willHit = null;
 
     tick(state, STEP, rng, { emit });
     now += STEP;

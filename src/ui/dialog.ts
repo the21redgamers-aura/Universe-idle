@@ -10,6 +10,9 @@ interface Choice {
 
 /** A dialog that opens by itself ignores clicks for this long. */
 const SURPRISE_MS = 900;
+/** The biggest moments wait longer, and only their button closes them. */
+const BIG_MS = 2000;
+let onlyButtons = false;
 
 const layer = el('div', 'dialog-layer');
 layer.hidden = true;
@@ -21,7 +24,7 @@ export function mountDialogs(root: HTMLElement): void {
   window.addEventListener('keydown', (event) => {
     if (layer.hidden) return;
     if (event.key === 'Escape') {
-      closeDialog();
+      if (!onlyButtons) closeDialog();
     } else if (event.key === 'Tab') {
       const stops = [...layer.querySelectorAll<HTMLElement>('button, input, textarea, [tabindex="0"]')];
       const first = stops[0];
@@ -51,11 +54,12 @@ export function closeDialog(): void {
   after?.();
 }
 
-export function openDialog(title: string, content: (Node | string)[], choices: Choice[], options: { closed?: () => void; surprise?: boolean } = {}): void {
+export function openDialog(title: string, content: (Node | string)[], choices: Choice[], options: { closed?: () => void; surprise?: boolean; big?: boolean } = {}): void {
   closeDialog();
   restoreFocus = document.activeElement;
   onClose = options.closed;
-  const ready = performance.now() + (options.surprise ? SURPRISE_MS : 0);
+  onlyButtons = options.big ?? false;
+  const ready = performance.now() + (options.big ? BIG_MS : options.surprise ? SURPRISE_MS : 0);
   const heading = el('h2', '', title);
   heading.id = 'dialog-title';
   const buttons = choices.map((choice) =>
@@ -63,13 +67,13 @@ export function openDialog(title: string, content: (Node | string)[], choices: C
       if (performance.now() < ready) return;
       if (choice.run?.() !== false) closeDialog();
     }, choice.label));
-  const box = el('div', 'dialog', heading, ...content, el('div', 'dialog-buttons', ...buttons));
+  const box = el('div', `dialog${options.big ? ' big-moment' : ''}`, heading, ...content, el('div', 'dialog-buttons', ...buttons));
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');
   box.setAttribute('aria-labelledby', 'dialog-title');
   layer.replaceChildren(box);
   layer.hidden = false;
-  if (options.surprise) {
+  if (options.surprise || options.big) {
     // The player may be hammering Space or the mouse, so no button gets the focus and clicks wait a moment.
     box.tabIndex = -1;
     box.focus({ preventScroll: true });

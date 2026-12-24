@@ -2,7 +2,7 @@ import { RULES } from '../data/rules.ts';
 import { autoBuy, claimDrop, dealDamage, dropWait, gainLoot, spawnDrop, startSiege } from './actions.ts';
 import { checkAchievements, doFeat } from './achievements.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
-import { armySiegeShare, atCapital, canPrestige, conquestMult, currentTarget, levelIsDone, might, offers, special } from './formulas.ts';
+import { armySiegeShare, atCapital, canPrestige, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, special } from './formulas.ts';
 import { pow } from './num.ts';
 import type { Rng } from './rng.ts';
 import { levelOf, type GameState, type UnlockId } from './state.ts';
@@ -40,7 +40,10 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
   fight(state, dt, income, options.offline ?? false, emit);
 
   autoBuy(state, emit);
-  if (!options.offline) tickDrops(state, dt, rng, emit);
+  if (!options.offline) {
+    tickDrops(state, dt, rng, emit);
+    tickChance(state, dt);
+  }
   checkUnlocks(state, emit);
   // Once a second is plenty.
   if (Math.floor(run.time) !== Math.floor(run.time - dt)) checkAchievements(state, emit);
@@ -110,6 +113,18 @@ function tickDrops(state: GameState, dt: number, rng: Rng, emit: EventSink): voi
   }
   run.dropIn -= dt;
   if (run.dropIn <= 1e-9) spawnDrop(state, rng, emit);
+}
+
+/** Only for someone who is watching, so playing always beats being away. */
+function tickChance(state: GameState, dt: number): void {
+  const { run } = state;
+  if (run.chanceLeft > 0) {
+    run.chanceLeft = chanceHelps(state) ? Math.max(0, run.chanceLeft - dt) : 0;
+    if (run.chanceLeft === 0) run.chanceIn = RULES.chance.everySeconds;
+    return;
+  }
+  run.chanceIn = Math.max(0, run.chanceIn - dt);
+  if (run.chanceIn === 0 && chanceHelps(state)) run.chanceLeft = RULES.chance.staySeconds;
 }
 
 function checkUnlocks(state: GameState, emit: EventSink): void {

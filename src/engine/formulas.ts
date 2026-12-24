@@ -334,6 +334,19 @@ export function armySiegeShare(state: GameState): number {
   return state.run.wall > 0 ? armySiegeDamage(state) / state.run.wall : 1;
 }
 
+/** Damage of one hit on the weak spot in a siege. `fever` makes only the bonk part bigger, not the army's part. */
+export function weakSpotDamage(state: GameState, fever = 1): number {
+  const { weakSpotMult, weakSpotArmySeconds } = RULES.bonk;
+  return (bonkValue(state) * weakSpotMult * fever + lootPerSec(state) * weakSpotArmySeconds) * conquestMult(state);
+}
+
+/** True while there is a wait that a player on the page can shorten by hitting an open spot. */
+export function chanceHelps(state: GameState): boolean {
+  const { run, progress } = state;
+  if (!progress.unlocked.map || run.siege || levelIsDone(state)) return false;
+  return atCapital(state) ? progress.firstCapitalDone : secondsToCapture(state) > RULES.chance.minSecondsLeft;
+}
+
 /** Seconds until the current normal territory falls at today's strength. */
 export function secondsToCapture(state: GameState): number {
   const target = currentTarget(state);

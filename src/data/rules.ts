@@ -10,12 +10,17 @@ export const RULES = {
     holdPerSecond: 5,
     weakSpotMult: 5,
     weakSpotSeconds: 3,
+    /** A hit on it also makes the whole army strike: worth this many seconds of army damage. */
+    weakSpotArmySeconds: 0.15,
   },
 
   autoBuy: {
     /** Captains and the Quartermaster only spend up to this share of the loot. */
     maxShareOfLoot: 0.25,
   },
+
+  /** Weapons under this share of might can be folded away, once there are this many of them. */
+  smallWeapons: { share: 0.001, from: 3 },
 
   /** The shop marks the best deal once there are this many weapons to choose from. */
   bestDealFrom: 3,
@@ -28,6 +33,17 @@ export const RULES = {
   siege: {
     /** The very first capital waits this long for the player before the normal auto-win rule applies. */
     firstGuidedWaitSeconds: 45,
+  },
+
+  /** While something takes long, the enemy drops their guard now and then. Being there to hit that spot saves time. */
+  chance: {
+    everySeconds: 18,
+    staySeconds: 6,
+    /** Share of a territory's full health, and of what is left of a wall. */
+    healthShare: 0.04,
+    wallShare: 0.03,
+    /** Not worth it when the territory falls this soon anyway. */
+    minSecondsLeft: 20,
   },
 
   achievements: {

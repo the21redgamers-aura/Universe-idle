@@ -3,9 +3,9 @@ import { doFeat } from './achievements.ts';
 import { RULES } from '../data/rules.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import {
-  atCapital, bonkValue, buyCount, canPrestige, conquestMult, crateMult, currentTarget, feverMult, fullWall,
+  atCapital, bonkValue, buyCount, canPrestige, chanceHelps, conquestMult, crateMult, currentTarget, feverMult, fullWall,
   levelIsDone, medalsFor, medalsToSpend, might, nukeReady, offers, perkTotals, siegeSeconds, special, unitGains, weaponCost, weaponCostMult,
-  weaponUnlocked, type BuyMode, type Offer,
+  weakSpotDamage, weaponUnlocked, type BuyMode, type Offer,
 } from './formulas.ts';
 import { between, type Rng } from './rng.ts';
 import { levelOf, newRun, type DropPrize, type GameState } from './state.ts';
@@ -80,8 +80,23 @@ export function bonk(state: GameState, weakSpot = false, emit: EventSink = ignor
   state.stats.bonks += 1;
   state.stats.runBonks += 1;
   if (siege) siege.bonks += 1;
-  dealDamage(state, loot * conquestMult(state) * (siege && weakSpot ? RULES.bonk.weakSpotMult : 1), emit);
+  dealDamage(state, siege && weakSpot ? weakSpotDamage(state, feverMult(state)) : loot * conquestMult(state), emit);
   return loot;
+}
+
+/** Hit the spot where the enemy dropped their guard. */
+export function hitChance(state: GameState, emit: EventSink = ignoreEvents): boolean {
+  const { run, stats } = state;
+  if (run.chanceLeft <= 0) return false;
+  run.chanceLeft = 0;
+  run.chanceIn = RULES.chance.everySeconds;
+  if (!chanceHelps(state)) return false;
+  stats.chancesHit += 1;
+  const capital = atCapital(state);
+  emit({ type: 'chanceHit', share: capital ? RULES.chance.wallShare : RULES.chance.healthShare, capital });
+  if (capital) run.wall *= 1 - RULES.chance.wallShare;
+  else dealDamage(state, currentTarget(state)!.health * RULES.chance.healthShare, emit);
+  return true;
 }
 
 export function startSiege(state: GameState, emit: EventSink = ignoreEvents, auto = false): boolean {

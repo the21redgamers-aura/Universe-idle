@@ -1,12 +1,12 @@
 /** Puts the page together: the loop, input, tabs and messages. */
 import './ui/style.css';
 import { RULES } from './data/rules.ts';
-import { bonk, claimDrop } from './engine/actions.ts';
+import { bonk, claimDrop, hitChance } from './engine/actions.ts';
 import { conquestOrder, medalsToSpend } from './engine/formulas.ts';
 import { formatPercent, formatTime, guyName } from './engine/num.ts';
 import { levelOf, type GameState } from './engine/state.ts';
 import { Game, type Notice } from './game.ts';
-import { useDarkColors, wobbleFrame } from './ui/art/pen.ts';
+import { toSvg, useDarkColors, wobbleFrame } from './ui/art/pen.ts';
 import { Battlefield } from './ui/battlefield.ts';
 import { hideCard, mountCards, refreshCard } from './ui/cards.ts';
 import { createCoach } from './ui/coach.ts';
@@ -15,7 +15,8 @@ import { button, el, setClass, setHidden } from './ui/dom.ts';
 import { createField } from './ui/field.ts';
 import { createLegends, openRetireDialog } from './ui/legends.ts';
 import { Limiter } from './ui/limiter.ts';
-import { looksOf } from './ui/art/scene.ts';
+import { gregoryArt } from './ui/art/defenders.ts';
+import { guyArt, looksOf } from './ui/art/scene.ts';
 import { playFarewell, sceneOpen } from './ui/retirement.ts';
 import { createTicker } from './ui/ticker.ts';
 import { createMap } from './ui/map.ts';
@@ -44,7 +45,8 @@ let shownState: GameState | null = null;
 const battlefield = new Battlefield(el('canvas', 'battlefield'), {
   bonk(weakSpot) {
     if (!limiter.allow(performance.now())) return null;
-    sound.play(weakSpot && game.state.run.siege ? 'weak' : 'bonk');
+    sound.play(weakSpot ? 'weak' : 'bonk');
+    if (weakSpot) hitChance(game.state, game.emit);
     return bonk(game.state, weakSpot, game.emit);
   },
   claimDrop: () => claim(),
@@ -99,6 +101,13 @@ const page = el('div', 'page', banner, topbar.root, field.root, tabs, reminder, 
 app.append(page);
 mountCards(app);
 mountDialogs(app);
+
+// A click on empty paper is a bonk too, so nobody clicks into nothing when the page changes.
+page.addEventListener('pointerdown', (event) => {
+  const target = event.target as Element;
+  if (event.button !== 0 || tab !== 'army' || target === battlefield.canvas) return;
+  if (!target.closest('button, input, textarea, .weapon, .offers-box, .note, .map-world, .banner, .reminder, [tabindex]')) battlefield.bonk();
+});
 
 const canvas = battlefield.canvas;
 canvas.tabIndex = 0;
@@ -205,16 +214,28 @@ function refresh(): void {
 
 function openVictory(): void {
   const { state } = game;
+  const { progress, stats, run } = state;
   sound.play('fanfare');
-  openDialog(`${levelOf(state).name} is yours`, [
-    el('p', '', `All ${conquestOrder(state).length} territories. One guy, one rock, and a very long list of helpers.`),
-    el('ul', 'facts',
-      el('li', '', `Play time: ${formatTime(state.stats.playTime)}.`),
-      el('li', '', `This run: ${formatTime(state.run.time)}.`),
-      el('li', '', `Bonks: ${number(state, state.stats.bonks)}.`),
-      el('li', '', `Guys who helped: ${state.progress.prestiges + 1}.`)),
-    el('p', '', 'You can keep playing: finish the corkboard, fill the Collection, or retire and take it all again, faster.'),
-  ], [{ label: 'I own the world', main: true }], { surprise: true });
+  const people = [...progress.family.slice(-7), { generation: progress.prestiges + 1, seed: progress.guySeed }];
+  const crowd = el('div', 'victory-family', ...people.map(({ generation, seed }) => {
+    const guy = el('span');
+    guy.innerHTML = toSvg(guyArt(looksOf(generation, seed), 'lift'));
+    guy.title = guyName(generation);
+    return guy;
+  }));
+  const guests = el('div', 'victory-guests');
+  guests.innerHTML = toSvg(gregoryArt());
+  openDialog(`${levelOf(state).name} is yours!`, [
+    crowd,
+    el('p', '', `All ${conquestOrder(state).length} territories. It started with one guy and one rock.`),
+    el('div', 'victory-row', guests, el('ul', 'facts',
+      el('li', '', `Play time: ${formatTime(stats.playTime)}.`),
+      el('li', '', `This last run: ${formatTime(run.time)}.`),
+      el('li', '', `Bonks: ${number(state, stats.bonks)}.`),
+      el('li', '', `Walls broken: ${number(state, stats.siegesWon)}. Geese caught: ${number(state, stats.geeseCaught)}.`),
+      el('li', '', `Guys who helped: ${progress.prestiges + 1}.`))),
+    el('p', '', 'Emperor Gregory would like his fish back. You can keep playing: finish the corkboard, hunt achievements, or retire and see how fast the next Guy can do it.'),
+  ], [{ label: 'I own the world', main: true }], { big: true });
 }
 
 // ---------------------------------------------------------------- things that happen
@@ -273,6 +294,8 @@ game.onEvent((event) => {
       break;
     case 'achieved':
       newAchievements.push(event.id);
+      break;
+    case 'chanceHit':
       break;
     case 'dropMissed':
     case 'trampled':

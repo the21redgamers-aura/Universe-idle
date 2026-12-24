@@ -120,8 +120,14 @@ export const LESSONS: Lesson[] = [
   {
     id: 'weakSpot', title: 'The glowing spot',
     ready: (s) => s.run.siege !== null, used: (s) => s.progress.firstCapitalDone, urgent: true, stays: true,
-    note: (_, c) => `Hit the glowing circle on the wall! It does ${RULES.bonk.weakSpotMult}x damage${c.keyboard ? ', and its letter works too' : ''}.`,
-    more: (_, c) => `During a siege a glowing circle moves around the wall every ${RULES.bonk.weakSpotSeconds} seconds. Hitting it does ${RULES.bonk.weakSpotMult}x bonk damage.${c.keyboard ? ' Pressing the letter on it counts as a hit.' : ''}`,
+    note: (_, c) => `Hit the glowing circle on the wall! It does ${RULES.bonk.weakSpotMult}x damage and the whole army joins in${c.keyboard ? ', and its letter works too' : ''}.`,
+    more: (_, c) => `During a siege a glowing circle moves around the wall every ${RULES.bonk.weakSpotSeconds} seconds. Hitting it does ${RULES.bonk.weakSpotMult}x bonk damage, plus ${RULES.bonk.weakSpotArmySeconds} seconds of your whole army. Good aim can win a siege your army would lose.${c.keyboard ? ' Pressing the letter on it counts as a hit.' : ''}`,
+  },
+  {
+    id: 'chance', title: 'Open spots',
+    ready: (s) => s.run.chanceLeft > 0 || s.stats.chancesHit > 0, used: (s) => s.stats.chancesHit > 0, urgent: true, stays: true,
+    note: (_, c) => `They dropped their guard! Hit the glowing spot${c.keyboard ? ', or press its letter,' : ''} for a huge hit.`,
+    more: () => `When something takes a while, a glowing spot shows up every ${RULES.chance.everySeconds} seconds or so. A hit takes ${formatPercent(RULES.chance.healthShare)} off a territory at once, or ${formatPercent(RULES.chance.wallShare)} off a wall. It only happens while you are here.`,
   },
   {
     id: 'siegeCamp', title: 'Lost a siege?',

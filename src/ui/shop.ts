@@ -70,12 +70,18 @@ export function createShop(ui: Ui): Part {
     return element;
   };
   const captainsSwitch = switchButton('Captains', 'captainsOn', [
-    `Turns all captains on or off at once. While they are off, nobody shops for you. The ${stronger} strength they give stays.`,
+    `Turns all captains on or off at once. They buy the best deal among their own weapons, and only when it costs ${limit} of your loot or less. Saving up for something big? Give them a break. The ${stronger} strength they give stays.`,
   ]);
   const quartermasterSwitch = switchButton('Quartermaster', 'quartermasterOn', [
     `Buys upgrades, team-ups and captains for you when they cost ${limit} or less of your loot.`,
   ]);
-  const switches = el('div', 'switches', captainsSwitch, quartermasterSwitch);
+  const foldSwitch = button('mode', () => {
+    const { settings } = ui.game.state;
+    settings.foldSmall = !settings.foldSmall;
+    ui.refresh();
+  });
+  withCard(foldSwitch, () => ({ title: 'Old weapons', lines: [`These make under ${formatPercent(RULES.smallWeapons.share)} of your might each. Hiding them only tidies the page: they keep fighting, and captains keep buying them.`] }), false);
+  const switches = el('div', 'switches', captainsSwitch, quartermasterSwitch, foldSwitch);
 
   const offerRow = new OfferRow(ui);
   const list = el('div', 'weapons');
@@ -86,7 +92,7 @@ export function createShop(ui: Ui): Part {
   const shadows = Array.from({ length: SILHOUETTES }, () => new Silhouette(ui));
   mystery.append(...shadows.map((s) => s.root));
 
-  const root = el('section', 'panel army', el('div', 'controls', modes, switches), offerRow.root, list, mystery);
+  const root = el('section', 'panel army', el('div', 'shop-head', el('div', 'controls', modes, switches), offerRow.root), list, mystery);
   root.setAttribute('aria-label', 'Army');
 
   return {
@@ -112,13 +118,18 @@ export function createShop(ui: Ui): Part {
       const quartermaster = perkTotals(state).quartermaster;
       setHidden(captainsSwitch, !hired);
       setHidden(quartermasterSwitch, !quartermaster);
-      appear(switches, hired || quartermaster);
+      appear(switches, hired || quartermaster || !foldSwitch.hidden);
       setSwitch(captainsSwitch, 'Captains', settings.captainsOn);
       setSwitch(quartermasterSwitch, 'Quartermaster', settings.quartermasterOn);
 
       offerRow.update(settled);
       const total = might(state);
       const best = progress.unlocked.rates ? bestDeal(state) : -1;
+      const isSmall = weapons.map((_, i) => run.owned[i] > 0 && weaponMight(state, i) * globalMult(state) < total * RULES.smallWeapons.share);
+      const small = isSmall.filter(Boolean).length;
+      const foldable = small >= RULES.smallWeapons.from;
+      setHidden(foldSwitch, !foldable);
+      setText(foldSwitch, settings.foldSmall ? `Show ${small} old weapons` : `Hide ${small} old weapons`);
       let shown = 0;
       for (let i = 0; i < weapons.length; i++) {
         const visible = weaponUnlocked(state, i);
@@ -130,7 +141,7 @@ export function createShop(ui: Ui): Part {
           }
           cards[i]!.update(total, buyCount(state, i, mode), i === best);
         }
-        if (cards[i]) setHidden(cards[i]!.root, !visible);
+        if (cards[i]) setHidden(cards[i]!.root, !visible || (settings.foldSmall && foldable && isSmall[i]));
       }
       shadows.forEach((shadow, n) => shadow.show(progress.unlocked.rates && shown + n < weapons.length ? shown + n : -1));
     },

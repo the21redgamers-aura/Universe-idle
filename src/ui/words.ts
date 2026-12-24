@@ -1,10 +1,10 @@
 /** Turns game state into sentences with real numbers. No DOM, so it can be tested in Node. */
-import type { AchievementDef } from '../data/types.ts';
+import type { AchievementDef, PerkDef } from '../data/types.ts';
 import { hasAchievement, isSpoiler } from '../engine/achievements.ts';
 import { RULES } from '../data/rules.ts';
 import {
-  armySiegeShare, atCapital, bestDeal, bonkValue, canPrestige, conquestMult, globalMult, isGoodTimeToRetire, levelIsDone, lootPerSec, medalMult, medalsFor, might, mightGain, nextMilestone, runWithOffer, secondsToCapture,
-  siegeSeconds, weaponCost, weaponMight, weaponUnlocked, type Offer, type OfferKind,
+  armySiegeShare, atCapital, bestDeal, bonkValue, canPrestige,  globalMult, isGoodTimeToRetire, levelIsDone, lootPerSec, medalMult, medalsFor, might, mightGain, nextMilestone, runWithOffer, secondsToCapture,
+  siegeSeconds, weakSpotDamage, weaponCost, weaponMight, weaponUnlocked, type Offer, type OfferKind,
 } from '../engine/formulas.ts';
 import { format, formatPercent, formatTime, type Rounding } from '../engine/num.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
@@ -37,6 +37,21 @@ export function achievementLines(state: GameState, def: AchievementDef): { name:
 
 /** "1 medal", "12 medals". */
 export const count = (state: GameState, value: number, one: string, many = `${one}s`): string => `${number(state, value)} ${value === 1 ? one : many}`;
+
+/** What a perk does, in three words, to read on its card. */
+export function perkShort(state: GameState, { effect }: PerkDef): string {
+  const { weapons } = levelOf(state);
+  if (effect.lootMult) return `${effect.lootMult}x loot`;
+  if (effect.weaponCostMult) return `weapons cost ${formatPercent(1 - effect.weaponCostMult)} less`;
+  if (effect.startOwned) return `start with ${effect.startOwned[0]} ${weapons[0].plural}, and more`;
+  if (effect.startTerritories) return `start with ${effect.startTerritories} territories`;
+  if (effect.extraSiegeSeconds) return `sieges +${effect.extraSiegeSeconds}s`;
+  if (effect.loyalCaptains) return 'keep your captains';
+  if (effect.quartermaster) return 'buys upgrades for you';
+  if (effect.dropRateMult) return `drops ${formatPercent(effect.dropRateMult - 1)} more often`;
+  if (effect.extraDropSeconds) return `drops stay +${effect.extraDropSeconds}s`;
+  return `works ${effect.offlineHours}h while you're away`;
+}
 
 /** Offer ids are also what the Collection page remembers. */
 export function parseOffer(id: string): OfferId {
@@ -160,8 +175,7 @@ export function siegeEstimate(state: GameState): string {
       : 'Your army can do this alone. Go on, start it.';
   }
   const start = percentDown(share) === '0%' ? 'Your army alone barely scratches it.' : `Your army can do ${percentDown(share)} alone.`;
-  const perHit = bonkValue(state) * conquestMult(state) * RULES.bonk.weakSpotMult;
-  const needed = ((1 - share) * run.wall) / perHit / siegeSeconds(state);
+  const needed = ((1 - share) * run.wall) / weakSpotDamage(state) / siegeSeconds(state);
   if (needed <= 2) return `${start} Hit the glowing spot and you can win this!`;
   if (needed <= 5) return `${start} You'd need to bonk hard: about ${Math.ceil(needed)} hits a second on the glowing spot.`;
   const wait = secondsToWall(state);

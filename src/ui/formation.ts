@@ -1,10 +1,10 @@
 /** Where everyone in the army stands. Pure math, so it can be tested. Distances are in person heights. */
 
-export const MAX_FIGURES = 150;
+export const MAX_FIGURES = 45;
 const ONE_EACH_UP_TO = 20;
 /** How far each row is drawn above the one in front of it. */
-export const ROW_STEP = 0.3;
-const MAX_ROWS = 9;
+export const ROW_STEP = 0.34;
+const MAX_ROWS = 5;
 
 export interface Slot {
   weapon: number;
