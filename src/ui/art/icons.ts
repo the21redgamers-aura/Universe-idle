@@ -38,7 +38,24 @@ const ROAD_ICONS = {
   gym: (p: Pen) => { p.line([-22, 0, 22, 0], { width: 5 }); for (const x of [-26, 18]) p.rect(x, -18, 8, 36, { fill: 'main' }); for (const x of [-33, 27]) p.rect(x, -11, 6, 22, { fill: 'main' }); },
 };
 
+/** What Guy brings home from the capitals, by id. */
+const SOUVENIR_ICONS = {
+  magnet: (p: Pen) => { p.shape([-24, -22, -10, -22, -10, 4, 0, 13, 10, 4, 10, -22, 24, -22, 24, 6, 0, 28, -24, 6], { fill: 'red' }).shape([-24, -22, -10, -22, -10, -11, -24, -11], { fill: 'faint' }).shape([10, -22, 24, -22, 24, -11, 10, -11], { fill: 'faint' }); },
+  boots: (p: Pen) => { for (const x of [-15, 14]) p.shape([x - 9, -26, x + 5, -26, x + 6, 6, x + 15, 13, x + 15, 24, x - 9, 24], { fill: 'yellow' }).line([x - 9, 17, x + 15, 17], { width: 2 }).line([x - 2, -14, x + 5, -14], { width: 2, ink: 'red' }).line([x - 2, -5, x + 5, -5], { width: 2, ink: 'red' }); },
+  snowGlobe: (p: Pen) => { p.circle(0, -7, 23, { fill: 'main' }).shape([-9, 9, 0, -16, 9, 9], { fill: 'green' }).shape([-22, 14, 22, 14, 27, 28, -27, 28], { fill: 'red' }); for (const [x, y] of [[-13, -11], [12, -14], [15, -1], [-16, 2], [2, -23]]) p.dot(x, y, 2.4, 'paper'); },
+  whistle: (p: Pen) => { p.circle(-9, 7, 17, { fill: 'yellow' }).shape([-9, -10, 30, -10, 30, 2, 7, 2], { fill: 'yellow' }).circle(-9, 7, 6, { fill: 'paper' }).line([20, -18, 25, -26], { width: 2.4, ink: 'red' }).line([10, -18, 8, -27], { width: 2.4, ink: 'red' }); },
+  lunchbox: (p: Pen) => { p.rect(-29, -11, 58, 36, { fill: 'red' }).line([-11, -12, -11, -22, 11, -22, 11, -12], { width: 3.4 }).line([-29, 4, 29, 4], { width: 2.4 }).rect(-5, 0, 10, 9, { fill: 'yellow' }); },
+  binoculars: (p: Pen) => { for (const x of [-14, 14]) p.shape([x - 7, -22, x + 7, -22, x + 12, 14, x - 12, 14], { fill: 'main' }).circle(x, 15, 12, { fill: 'faint' }); p.rect(-4, -13, 8, 14, { fill: 'main' }); },
+  postcardStamp: (p: Pen) => { p.rect(-22, -27, 44, 54, { fill: 'yellow' }).rect(-14, -19, 28, 30, { fill: 'paper' }).shape([-11, 7, -2, -10, 4, 0, 7, -5, 12, 7], { fill: 'green' }).line([-13, 19, 13, 19], { width: 2.4 }); for (const y of [-18, -6, 6, 18]) p.dot(-22, y, 3, 'paper').dot(22, y, 3, 'paper'); },
+  keychain: (p: Pen) => { p.circle(-13, -13, 14, { fill: 'yellow' }).circle(-13, -13, 5, { fill: 'paper' }).shape([-6, -1, -1, -6, 27, 21, 22, 27], { fill: 'yellow' }).line([15, 20, 9, 26], { width: 4 }).line([22, 26, 17, 31], { width: 4 }); },
+  tShirt: (p: Pen) => { p.shape([-12, -24, -31, -12, -22, 3, -16, -1, -16, 27, 16, 27, 16, -1, 22, 3, 31, -12, 12, -24, 0, -16], { fill: 'main' }).circle(0, 6, 7, { fill: 'yellow' }); },
+  foamFinger: (p: Pen) => { p.shape([-5, -31, 6, -31, 7, -4, 18, -5, 21, 7, 13, 28, -13, 28, -18, 4, -6, -2], { fill: 'red' }).line([1, 6, 1, 20], { ink: 'paper', width: 4 }).line([-3, 10, 1, 6], { ink: 'paper', width: 3 }); },
+  umbrella: (p: Pen) => { p.shape([-31, 2, -22, -16, 0, -26, 22, -16, 31, 2], { fill: 'red' }).shape([-10, 2, 0, -26, 10, 2], { fill: 'yellow' }).line([0, 2, 0, 28], { width: 3 }).line([0, 28, 8, 26], { width: 3 }); },
+  guidebook: (p: Pen) => { p.rect(-21, -27, 42, 54, { fill: 'green' }).line([-13, -26, -13, 26], { width: 2.4 }).circle(5, -6, 10, { fill: 'yellow' }).line([-3, 14, 14, 14], { width: 2.4 }); },
+};
+
 const ICONS = {
+  ...SOUVENIR_ICONS,
   ...CHALLENGE_ICONS,
   ...ROAD_ICONS,
   medal,

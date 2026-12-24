@@ -3,6 +3,8 @@
  * Only text and conditions live here. `coach.ts` puts them on the page, and "How to play" lists the ones you have met.
  */
 import { DARE_RULES } from '../data/dares.ts';
+import { SOUVENIR_CHOICES } from '../data/souvenirs.ts';
+import { souvenirsDue } from '../engine/souvenirs.ts';
 import { RAID } from '../data/raids.ts';
 import { raidPossible } from '../engine/raids.ts';
 import { RULES } from '../data/rules.ts';
@@ -189,6 +191,12 @@ export const LESSONS: Lesson[] = [
     ready: (s) => s.stats.raids > 0 || (raidPossible(s) && s.run.raidIn === 0), used: (s) => s.stats.raids > 0, point: ['.raid-button'],
     note: (_, c) => `This one takes a while. Raid the pantry! ${c.keyboard ? 'Click' : 'Tap'} the snacks out of the air, but not the boots.`,
     more: (_, c) => `Kick the pantry open and catch what flies out for ${RAID.seconds} seconds${c.keyboard ? ': click a snack, or press Space for the lowest one' : ''}. Every snack is loot and a hit on the place, both worth ${RAID.pointSeconds} seconds of your army, and a coin counts ${RAID.goldPoints}x. ${RAID.streaks[0]} catches in a row make everything count 2x, ${RAID.streaks[1]} make it 3x. A boot or a miss starts your row again. The pantry needs ${RAID.restSeconds} seconds to fill up.`,
+  },
+  {
+    id: 'souvenirs', title: 'Souvenirs',
+    ready: (s) => s.run.souvenirs.length > 0 || souvenirsDue(s) > 0, used: (s) => s.run.souvenirs.length > 0, point: ['.souvenir-button'],
+    note: () => 'This capital has a gift shop. Pick one of three things to keep, and it helps you until Guy retires.',
+    more: () => `Every capital you take lets you pick one of ${SOUVENIR_CHOICES} souvenirs. They all work at the same time, so pick things that fit together: bonk things for a busy hand, or loot and army things when you like to watch. Guy leaves them behind when he retires, and the next shelf looks different.`,
   },
   {
     id: 'autoSiege', title: 'Sieges that start alone',

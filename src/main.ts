@@ -37,6 +37,7 @@ import { createScrapbook } from './ui/scrapbook.ts';
 import { createShop } from './ui/shop.ts';
 import { Sound } from './ui/sound.ts';
 import { playReveal, playZoomOut } from './ui/telescope.ts';
+import { openSouvenirDialog } from './ui/souvenirs.ts';
 import { openTravelDialog } from './ui/travel.ts';
 import { createTopbar } from './ui/topbar.ts';
 import type { TabId, Ui } from './ui/ui.ts';
@@ -110,6 +111,7 @@ const ui: Ui = {
     refresh();
   },
   fightIsBig: () => page.classList.contains('fight-big'),
+  openSouvenirs: () => openSouvenirDialog(ui),
   openTravel: () => openTravelDialog(ui, travel, () => zoomOut(null)),
   lookUp,
   decide: () => openChoices(ui, decisions),

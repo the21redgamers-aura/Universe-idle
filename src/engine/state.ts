@@ -109,6 +109,8 @@ export interface RunState {
   dareFrom: number;
   /** Which dare comes next. */
   dareNext: number;
+  /** Souvenirs from the capitals of this run, oldest first. */
+  souvenirs: string[];
   /** Seconds until the pantry can be raided again, and seconds left of the raid that is going on. */
   raidIn: number;
   raidLeft: number;
@@ -321,6 +323,7 @@ export function newRun(level: LevelDef, start: string): RunState {
     dareLeft: 0,
     dareFrom: 0,
     dareNext: 0,
+    souvenirs: [],
     raidIn: 0,
     raidLeft: 0,
     roads: [],

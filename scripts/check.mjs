@@ -855,6 +855,35 @@ const CHECKS = {
     const after = await bonk();
     is(before.x === after.x && before.y === after.y, 'the Bonk button moved');
   }],
+  'a raid: catch snacks for loot, then the pantry rests': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.run.owned = s.run.owned.map((count) => Math.ceil(count / 9));
+    return s;
+  }, async (page) => {
+    await page.locator('.raid-button').click();
+    await page.evaluate(() => document.activeElement?.blur());
+    for (let i = 0; i < 40 && !/[1-9]\d* points/.test(await page.locator('.raid-board').innerText()); i++) {
+      await page.keyboard.press(' ');
+      await wait(200);
+    }
+    is(/[1-9]\d* points/.test(await page.locator('.raid-board').innerText()), 'Space caught nothing');
+    await page.getByText(/Raid over: \d+ snack/).waitFor({ timeout: 20000 });
+    is((await page.locator('.raid-button').getAttribute('aria-disabled')) === 'true', 'the pantry did not rest');
+  }],
+  'a souvenir after a capital, and it is still there after a reload': [WIDE, () => {
+    const s = MOMENTS.late.state();
+    s.settings.tutorial = false;
+    return s;
+  }, async (page) => {
+    await page.locator('.souvenir-button').click();
+    await wait(1000);
+    is((await page.locator('.souvenir').count()) === 3, 'there are not three souvenirs');
+    await page.locator('.souvenir').first().click();
+    await page.locator('.bag-thing').first().waitFor();
+    await page.reload();
+    await wait(800);
+    is((await page.locator('.bag-thing').count()) === 1, 'the souvenir is gone');
+  }],
   'Buy all buys every yellow upgrade': [WIDE, () => MOMENTS.spaceLate.state(), async (page) => {
     const ready = page.locator('.offer.ready:not(.gone)');
     is((await ready.count()) > 2, 'too little to buy for this check');

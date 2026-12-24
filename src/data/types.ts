@@ -136,6 +136,15 @@ export interface RoadDef {
   moves?: number;
 }
 
+/** What a souvenir can make bigger: loot, damage to the place, bonks, snacks, or how fast things come back. */
+export type SouvenirEffect = 'loot' | 'fight' | 'bonk' | 'raid' | 'drops' | 'chance' | 'moves' | 'refill';
+export interface SouvenirDef extends Partial<Record<SouvenirEffect, number>> {
+  id: string;
+  name: string;
+  text: string;
+  joke: string;
+}
+
 /** A level where a conquered place can get fed up with you. Only while playing, one at a time, and it always ends. */
 export interface RebellionDef {
   /** Capitals in one run before the first one ever. */

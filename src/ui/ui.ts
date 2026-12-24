@@ -21,6 +21,8 @@ export interface Ui {
   openTravel(): void;
   /** Look through the Telescope: the zoom out from this page to the next level. */
   lookUp(): void;
+  /** One of three things from the capital you just took. */
+  openSouvenirs(): void;
   /** The last level is done: rule it, free it, or turn the page. */
   decide(): void;
 }

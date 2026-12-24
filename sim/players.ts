@@ -10,6 +10,9 @@ import {
   armySiegeDamage, atCapital, bestRelics, bonkValue, canPrestige, conquestMult, enemyHand, isGoodTimeToRetire, levelIsDone,
   lootPerSec, might, moveReady, nextMilestone, offers, ruleOf, runWithOffer, siegeSeconds, trainingToBuy, unitGains, weaponCost, weaponCostMult, weaponUnlocked,
 } from '../src/engine/formulas.ts';
+import { raidCatch, startRaid } from '../src/engine/raids.ts';
+import { souvenirShelf, takeSouvenir } from '../src/engine/souvenirs.ts';
+import { RAID } from '../src/data/raids.ts';
 import { beaterOf } from '../src/engine/guards.ts';
 import { rngFor } from '../src/engine/rng.ts';
 import { levelOf, newGame, type GameState } from '../src/engine/state.ts';
@@ -38,6 +41,8 @@ export interface Player {
   buysPerLook: number;
   /** How many of one weapon a single purchase can be: one click, or one short hold on the button. */
   handful: number;
+  /** Points in every raid, one after the other. Left out: never raids, and never takes a souvenir. */
+  raidPoints?: number;
 }
 
 export const PLAYERS: Record<'active' | 'casual' | 'checkIn', Player> = {
@@ -54,6 +59,9 @@ export const PLAYERS: Record<'active' | 'casual' | 'checkIn', Player> = {
     catchesDrops: 0.05, hitsChances: 0, usesMoves: 0, postcardStars: 0, looksEvery: 1800, buysPerLook: 60, handful: 5,
   },
 };
+
+/** The active player who also raids every pantry and takes a souvenir from every capital. */
+export const KEEN: Player = { ...PLAYERS.active, name: 'Keen', raidPoints: 32 };
 
 export interface RunReport {
   minutes: number;
@@ -226,6 +234,13 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
     while (bonkDebt >= 1) {
       bonk(state, false, emit);
       bonkDebt -= 1;
+    }
+
+    if (player.raidPoints) {
+      startRaid(state);
+      if (run.raidLeft > 0 && now % 1 < STEP) raidCatch(state, player.raidPoints / RAID.seconds, emit);
+      const [gift] = souvenirShelf(state);
+      if (gift) takeSouvenir(state, gift.id);
     }
 
     if (run.drop) {

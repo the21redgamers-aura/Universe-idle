@@ -2,10 +2,12 @@
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright-core';
 
-export const URL_BUILT = 'http://localhost:4173/';
+/** Set PORT to run two checks of two builds side by side. */
+const PORT = process.env.PORT ?? '4173';
+export const URL_BUILT = `http://localhost:${PORT}/`;
 
 export async function servePreview() {
-  const child = spawn('npx', ['vite', 'preview', '--port', '4173', '--strictPort'], { stdio: 'ignore', detached: true });
+  const child = spawn('npx', ['vite', 'preview', '--port', PORT, '--strictPort'], { stdio: 'ignore', detached: true });
   for (let i = 0; i < 100; i++) {
     try {
       if ((await fetch(URL_BUILT)).ok) return () => {

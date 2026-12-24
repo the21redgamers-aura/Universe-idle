@@ -2,6 +2,8 @@
 import { toPicture } from './sprites.ts';
 import { DARE_PRIZES, DARES } from '../data/dares.ts';
 import { acceptDare, dareCount, dropDare, prizeGift, prizeHelps, takePrize } from '../engine/dares.ts';
+import { SOUVENIRS } from '../data/souvenirs.ts';
+import { souvenirsDue } from '../engine/souvenirs.ts';
 import { RAID } from '../data/raids.ts';
 import { Raid, raidGift, raidPossible, snacksOf, startRaid } from '../engine/raids.ts';
 import { RULES } from '../data/rules.ts';
@@ -100,8 +102,11 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       ],
     };
   }, false);
+  const souvenirButton = button('mode souvenir-button ready', () => ui.openSouvenirs(), 'Pick a souvenir!');
+  const bag = el('div', 'bag');
+  let bagKey = '';
   const raidBoard = el('div', 'raid-board');
-  const target = el('div', 'target', name, bar.root, status, duel, el('div', 'target-buttons', raidButton, redButton));
+  const target = el('div', 'target', name, bar.root, status, duel, el('div', 'target-buttons', souvenirButton, raidButton, redButton));
 
   // ---- notes and messages, top left
   const messages = el('div', 'messages');
@@ -268,7 +273,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   roadBox.setAttribute('aria-label', 'Which road to take');
 
   const strip = el('div', 'strip', el('div', 'choices', stanceBox, roadBox, handBox), el('div', 'strip-start', moves.root), bonkButton, el('div', 'strip-end', tools));
-  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, buffs, protest, dare, raidBoard, moves.needle), strip);
+  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, bag, buffs, protest, dare, raidBoard, moves.needle), strip);
   root.setAttribute('aria-label', 'Battlefield');
 
   const waiting: { text: string; kind: string }[] = [];
@@ -370,8 +375,23 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
         setOff(crushButton, !canCrush(state));
         setOff(bribeButton, run.loot < bribeCost(state));
       }
+      // Saucers fly right where these buttons are.
+      const skyIsFull = run.landingLeft > 0 || run.scoutLeft > 0;
+      setHidden(souvenirButton, skyIsFull || souvenirsDue(state) === 0 || battlefield.raid !== null || run.siege !== null);
+      if (bagKey !== run.souvenirs.join()) {
+        bagKey = run.souvenirs.join();
+        bag.replaceChildren(...run.souvenirs.flatMap((id) => {
+          const def = SOUVENIRS.find((one) => one.id === id);
+          if (!def) return [];
+          const thing = el('span', 'bag-thing');
+          thing.innerHTML = toPicture(icon(def.id as IconName));
+          thing.setAttribute('aria-label', `${def.name}. ${def.text}`);
+          withCard(thing, () => ({ title: def.name, lines: [def.text, `<i>${def.joke}</i>`, 'Yours until Guy retires.'] }));
+          return [thing];
+        }));
+      }
       const going = battlefield.raid;
-      setHidden(raidButton, !unlocked.map || !raidPossible(state));
+      setHidden(raidButton, skyIsFull || !unlocked.map || !raidPossible(state));
       setClass(raidButton, 'ready', run.raidIn === 0);
       setOff(raidButton, run.raidIn > 0);
       setText(raidButton, going ? 'Catch!' : run.raidIn > 0 ? `Raid in ${formatTime(run.raidIn)}` : 'Raid!');

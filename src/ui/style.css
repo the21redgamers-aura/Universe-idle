@@ -281,8 +281,12 @@ b { font-weight: 400; color: var(--blue); }
 .target { position: absolute; top: 2px; right: 0; width: 46%; max-width: 270px; text-align: right; pointer-events: none; }
 .target button { pointer-events: auto; }
 .target-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 6px; }
-.raid-button { min-height: 36px; padding: 0 14px; font-variant-numeric: tabular-nums; }
-.raid-button.ready { background: var(--yellow); color: #333; border-color: var(--gray); }
+.raid-button, .souvenir-button { min-height: 36px; padding: 0 14px; font-variant-numeric: tabular-nums; }
+.raid-button.ready, .souvenir-button.ready { background: var(--yellow); color: #333; border-color: var(--gray); }
+.bag { position: absolute; left: 0; bottom: 2px; display: flex; gap: 2px; }
+.bag-thing { width: 30px; height: 30px; padding: 2px; background: var(--paper); border: 1.5px solid var(--gray); border-radius: 8px; }
+.bag-thing svg, .bag-thing img { width: 100%; height: 100%; display: block; }
+.stage:has(.dare:not([hidden])) .bag, .stage:has(.protest:not([hidden])) .bag { bottom: 42px; }
 .raid-board { position: absolute; left: 50%; bottom: 0; translate: -50%; z-index: 5; padding: 2px 16px; font-size: 22px; white-space: nowrap; color: var(--note-ink); background: var(--note); border: 2px solid var(--gray); border-radius: var(--wonky); font-variant-numeric: tabular-nums; pointer-events: none; }
 .target-name { color: var(--red); font-size: 19px; line-height: 1.1; }
 .target .bar { margin: 3px 0 2px auto; }
