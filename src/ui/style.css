@@ -226,8 +226,8 @@ b { font-weight: 400; color: var(--blue); }
 .goal { justify-self: start; padding: 3px 10px; background: var(--note); border: 2px solid var(--gray); border-radius: var(--wonky); color: var(--note-ink); font-size: 18px; cursor: pointer; pointer-events: auto; }
 .friend.busy { opacity: 0.55; cursor: help; }
 .auto-retire { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
-.protest { position: absolute; left: 0; right: 0; bottom: -4px; margin: auto; width: fit-content; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; padding: 2px 8px; background: var(--note); color: var(--note-ink); border: 2px solid var(--gray); border-radius: var(--wonky); line-height: 1.15; }
-.dare { position: absolute; left: 0; bottom: -4px; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 2px 8px; background: var(--note); color: var(--note-ink); border: 2px solid var(--gray); border-radius: var(--wonky); line-height: 1.15; }
+.protest { position: absolute; left: 0; right: 0; bottom: 3px; margin: auto; width: fit-content; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; padding: 2px 8px; background: var(--note); color: var(--note-ink); border: 2px solid var(--gray); border-radius: var(--wonky); line-height: 1.15; }
+.dare { position: absolute; left: 0; bottom: 3px; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 2px 8px; background: var(--note); color: var(--note-ink); border: 2px solid var(--gray); border-radius: var(--wonky); line-height: 1.15; }
 .dare .mode, .protest .mode { min-height: 28px; padding: 0 10px; }
 .unrest { padding: 2px 10px; border: 2px solid var(--red); border-radius: var(--wonky); color: var(--red); background: linear-gradient(90deg, #d0202a33 var(--share, 0%), var(--sheet) var(--share, 0%)); cursor: help; pointer-events: auto; font-variant-numeric: tabular-nums; }
 .landing.ready { border-color: var(--green); color: var(--green); }
@@ -662,6 +662,10 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .flag-button { width: 48px; height: 44px; min-height: 44px; padding: 5px; }
 .flag-pick { display: block; width: 100%; height: 100%; border-radius: 4px; }
 .flag-button[aria-pressed='true'] { outline: 3px solid var(--blue); outline-offset: 1px; background: var(--sheet); }
+.news-list { list-style: none; display: grid; gap: 10px; }
+.news-list li { display: flex; gap: 14px; align-items: center; line-height: 1.25; }
+.news-art { flex: none; width: 62px; height: 54px; }
+.news-art svg, .news-art img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .hats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
 .hat { display: grid; justify-items: center; gap: 2px; height: auto; padding: 6px; line-height: 1.1; text-align: center; }
 .hat b, .hat small { color: inherit; }

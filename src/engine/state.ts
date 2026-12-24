@@ -1,4 +1,5 @@
 import { PARTS } from '../data/garage.ts';
+import { WHATS_NEW } from '../data/whats-new.ts';
 import { LETTERS } from '../data/letters.ts';
 import { DARE_RULES } from '../data/dares.ts';
 import type { Ending, Hand, LevelDef, Stance } from '../data/types.ts';
@@ -259,6 +260,8 @@ export interface Settings {
   /** Hide weapons that hardly matter anymore. */
   foldSmall: boolean;
   backupReminderDone: boolean;
+  /** How many entries of `data/whats-new.ts` this save knows. Somebody who starts today knows them all. */
+  newsSeen: number;
 }
 
 /** The machine. It stays through retirements, new levels and even a turned page. */
@@ -404,6 +407,7 @@ export function newSettings(): Settings {
     showBestDeal: true,
     foldSmall: false,
     backupReminderDone: false,
+    newsSeen: WHATS_NEW.length,
   };
 }
 

@@ -942,6 +942,19 @@ const CHECKS = {
     is(dialog.y >= 0 && dialog.y + dialog.height <= WIDE.viewport.height, 'the Garage does not fit on the screen');
     is((await hideThen(page)).garage.gadget === 'crank', 'the crank is not saved');
   }],
+  'an older save hears what is new, once': [WIDE, () => {
+    const s = MOMENTS.late.state();
+    s.settings.tutorial = false;
+    s.settings.newsSeen = 0;
+    s.stats.territoriesEver = 30;
+    return s;
+  }, async (page) => {
+    await page.locator('.news-list').waitFor();
+    is(await page.locator('.news-list li').count() === 6, 'there are not six things in the news');
+    await wait(1000);
+    await page.getByRole('button', { name: 'Show me' }).click();
+    is((await hideThen(page)).settings.newsSeen > 5, 'the news will come again');
+  }],
   'hats: earn one, put it on, and it is still there after a reload': [WIDE, () => {
     const s = MOMENTS.middle.state();
     s.stats.siegesWon = 3;

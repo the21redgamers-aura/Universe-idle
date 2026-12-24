@@ -9,6 +9,7 @@ import { checkOrder } from './specialties.ts';
 import { LETTERS, LETTER_TEXTS } from '../data/letters.ts';
 import { DARES } from '../data/dares.ts';
 import { CLOTHS, HATS, SIGNS } from '../data/hats.ts';
+import { WHATS_NEW } from '../data/whats-new.ts';
 import { GARAGE, PARTS, SLOTS } from '../data/garage.ts';
 import { SOUVENIRS } from '../data/souvenirs.ts';
 import { RAID } from '../data/raids.ts';
@@ -176,6 +177,8 @@ function checked(raw: RawSave): GameState {
   if (!RULES.challenges.autoRetireChoices.includes(state.settings.autoRetire)) state.settings.autoRetire = 0;
   state.hats = HATS.map(({ id }) => id).filter((id) => state.hats.includes(id));
   if (!state.hats.includes(state.settings.hat)) state.settings.hat = '';
+  const { newsSeen = 0 } = source.settings;
+  state.settings.newsSeen = Math.min(WHATS_NEW.length, Math.max(0, Math.floor(newsSeen)));
   if (!CLOTHS.some(({ id }) => id === state.settings.cloth)) state.settings.cloth = CLOTHS[0].id;
   if (!SIGNS.some(({ id }) => id === state.settings.sign)) state.settings.sign = SIGNS[0].id;
   const { garage } = state;

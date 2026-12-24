@@ -31,6 +31,7 @@ import { createTicker } from './ui/ticker.ts';
 import { createMap } from './ui/map.ts';
 import { createMore, openBackupDialog, openRestoreDialog } from './ui/more.ts';
 import { openReport } from './ui/report.ts';
+import { openNews } from './ui/whats-new.ts';
 import { createCaptains } from './ui/captains.ts';
 import { createExtra, extraIsReady } from './ui/extra.ts';
 import { createScrapbook } from './ui/scrapbook.ts';
@@ -320,6 +321,8 @@ function refresh(): void {
     } else if (unlocked.world && !notesDone.world) {
       notesDone.world = true;
       openVictory();
+    } else if (openNews(state)) {
+      // One dialog at a time.
     } else if (tab !== 'scrapbook' && wantsToRetire(state)) retire(state.run.start);
   }
 }
