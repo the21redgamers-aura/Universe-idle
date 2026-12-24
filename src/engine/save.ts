@@ -5,6 +5,7 @@
  *  - The last few good saves are kept, plus one from the last prestige, plus one from before anything risky.
  */
 import { CHALLENGES } from '../data/challenges.ts';
+import { checkOrder } from './specialties.ts';
 import { LETTERS, LETTER_TEXTS } from '../data/letters.ts';
 import { DARES } from '../data/dares.ts';
 import { GARAGE, PARTS, SLOTS } from '../data/garage.ts';
@@ -237,6 +238,7 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   progress.relics = relics.map((relic) => relic.place).filter((place) => progress.relics.includes(place));
   progress.carried = [...new Set(progress.carried)].filter((place) => progress.relics.includes(place)).slice(0, pockets({ ...state, levelId }));
   if (run.loot < 0 || run.earned < 0) throw new Error(`${path}.run.loot is negative`);
+  checkOrder({ ...state, levelId } as GameState);
   const stances = ['attack', 'defend', 'loot'];
   const { rebellions } = LEVELS[levelId];
   if (!rebellions || !Number.isInteger(run.rebels) || run.rebels >= run.conquered || numbers.capitals.includes(run.rebels)) run.rebels = -1;

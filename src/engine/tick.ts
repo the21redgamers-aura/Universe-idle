@@ -57,7 +57,7 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
     tickInvaders(state, dt, rng, emit);
     tickRebels(state, dt, rng, emit);
     tickDare(state, dt, emit);
-    tickLetters(state, dt, rng, emit);
+    tickLetters(state, dt, emit);
   } else {
     // Nothing bad happens while you are away: they get bored and go home.
     endRebellion(state, 'ignored');

@@ -5,7 +5,7 @@ import { dealDamage, gainLoot } from './actions.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import { atCapital, conquestOrder, currentTarget, levelIsDone, might, moveUnlocked } from './formulas.ts';
 import { addScrap } from './garage.ts';
-import type { Rng } from './rng.ts';
+import { rngFor, type Rng } from './rng.ts';
 import { levelOf, type GameState } from './state.ts';
 
 export const letterOf = (state: GameState): LetterDef | undefined => LETTER_TEXTS.find(({ id, level }) => id === state.run.letter && level === state.levelId);
@@ -20,12 +20,16 @@ const mailComes = (state: GameState): boolean =>
 /** Not in the middle of a siege or while something is on fire. */
 export const canAnswer = (state: GameState): boolean => letterOf(state) !== undefined && !state.run.siege && state.run.lost < 0 && !levelIsDone(state);
 
+/** The post office has its own luck, so a letter changes nothing else, and loading a save again does not change the letter. */
+const postLuck = (state: GameState): Rng => rngFor({ seed: state.progress.guySeed + (state.progress.letters.length + 1) * 7919 + state.stats.letters * 104729 });
+
 /** Only while playing. */
-export function tickLetters(state: GameState, dt: number, rng: Rng, emit: EventSink = ignoreEvents): void {
+export function tickLetters(state: GameState, dt: number, emit: EventSink = ignoreEvents): void {
   const { run, progress } = state;
   if (run.letter !== '' || !mailComes(state)) return;
   run.letterIn = Math.max(0, run.letterIn - dt);
   if (run.letterIn > 0) return;
+  const rng = postLuck(state);
   const hasMoves = levelOf(state).moves.some((_, i) => moveUnlocked(state, i));
   const possible = LETTER_TEXTS.filter(({ level, answers }) => level === state.levelId && (hasMoves || !answers.some(({ moves }) => moves)));
   let fresh = possible.filter(({ id }) => !progress.letters.includes(id));

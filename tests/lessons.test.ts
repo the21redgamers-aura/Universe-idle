@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/data/levels/index.ts';
 import { LETTER_TEXTS } from '../src/data/letters.ts';
 import { RULES } from '../src/data/rules.ts';
+import { conquestOrder } from '../src/engine/formulas.ts';
 import { travel } from '../src/engine/travel.ts';
 import { LESSONS, knownLessons, nextLesson, type Lesson, type LessonContext } from '../src/ui/lessons.ts';
 import { levelOf, newGame, UNLOCKS, type GameState } from '../src/engine/state.ts';
@@ -33,6 +34,7 @@ function everything(level = 'earth'): GameState {
   state.run.conquered = 3;
   state.progress.postcards[0] = 0;
   state.stats.bonks = 5;
+  state.stats.territoriesEver = 9;
   state.stats.siegesLost = 1;
   state.stats.siegesWon = 1;
   state.stats.chancesHit = 1;
@@ -42,6 +44,7 @@ function everything(level = 'earth'): GameState {
   state.stats.raids = 1;
   state.run.souvenirs = ['boots'];
   state.garage.built = true;
+  state.run.order = conquestOrder(state).map(({ id }) => id);
   state.run.letter = LETTER_TEXTS.find(({ level }) => level === state.levelId)!.id;
   state.achievements = ['geologist'];
   state.progress.prestiges = RULES.prestige.trainingFrom;

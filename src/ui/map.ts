@@ -5,10 +5,15 @@ import { levelOf, type GameState } from '../engine/state.ts';
 import { lookOf, type MapArt } from './art/looks.ts';
 import { doodle, type Pen } from './art/pen.ts';
 import { WORLD_SIZE } from './art/world.ts';
-import { withCard } from './cards.ts';
-import { Bar, el, setClass, setText } from './dom.ts';
+import { hideCard, withCard } from './cards.ts';
+import { Bar, button, el, setClass, setHidden, setText } from './dom.ts';
+import { icon, type IconName } from './art/icons.ts';
+import { lookNow, toPicture } from './sprites.ts';
+import { SPECIALTY_BONUS } from '../data/specialties.ts';
+import type { SouvenirEffect } from '../data/types.ts';
+import { attackNext, choices, specialtyOf } from '../engine/specialties.ts';
 import type { Part, Ui } from './ui.ts';
-import { lostWorld, number, ofAll } from './words.ts';
+import { lostWorld, number, ofAll, specialtyLine } from './words.ts';
 
 /** Without an end, the map starts over after every last page. */
 const pagesNow = (state: GameState): Territory[] => conquestOrder(state).slice(-levelOf(state).numbers.territoryHealth.length);
@@ -34,19 +39,38 @@ function worldSvg({ title, backdrop, orbits, lands, details, flags }: MapArt): s
     ${orbits ? `<path class="orbit" d="${pathOf(orbits)}"/>` : ''}${coasts}${shapes}</svg>`;
 }
 
+const SPECIAL_ICONS: Record<SouvenirEffect, IconName> = { loot: 'magnet', fight: 'boots', bonk: 'snowGlobe', raid: 'lunchbox', drops: 'postcardStamp', chance: 'binoculars', moves: 'whistle', refill: 'keychain' };
+const SPECIAL_WORDS: Record<SouvenirEffect, string> = { loot: 'loot', fight: 'army', bonk: 'bonks', raid: 'raids', drops: 'drops', chance: 'open spots', moves: 'Moves', refill: 'pantry' };
+
 export function createMap(ui: Ui): Part {
   const title = el('div', 'map-title');
   const bar = new Bar('red');
   const status = el('div', 'map-status');
   const world = el('div', 'map-world');
   world.innerHTML = worldSvg(lookOf(ui.game.state.levelId).map);
+  const next = el('div', 'next-places');
+  next.setAttribute('role', 'group');
+  next.setAttribute('aria-label', 'Attack next');
   const diary = el('ol', 'diary');
-  const root = el('section', 'panel map', el('div', 'map-now', title, bar.root, status), world, diary);
+  const attack = (id: string): void => {
+    const { state } = ui.game;
+    if (!attackNext(state, id)) return;
+    ui.sound.play('siege');
+    hideCard();
+    ui.refresh();
+  };
+  const root = el('section', 'panel map', el('div', 'map-now', title, bar.root, status), next, world, diary);
   root.setAttribute('aria-label', 'Map');
 
   const lands = new Map([...world.querySelectorAll<SVGGElement>('.land')].map((node) => [node.id.slice(5), node]));
   const find = (id: string): Territory | undefined => pagesNow(ui.game.state).find((t) => t.id === id);
   for (const [id, node] of lands) {
+    node.addEventListener('click', () => attack(id));
+    node.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      attack(id);
+    });
     withCard(node as unknown as HTMLElement, () => {
       const { state } = ui.game;
       const territory = find(id);
@@ -56,12 +80,14 @@ export function createMap(ui: Ui): Part {
       const title = `${territory.name}${territory.capital ? ' (capital)' : ''}`;
       if (territory.position === state.run.rebels) return { title, lines: ['There is a protest, so its loot bonus is paused until it is over.', gives] };
       if (territory.position === state.run.lost) return { title, lines: [`${levelOf(state).invaders!.name} are sitting on it, so its loot bonus is paused. Your army is taking it back.`, gives] };
-      if (territory.position < state.run.conquered) return { title, lines: [`<i>${territory.captureLine}</i>`, gives] };
-      if (territory.position === state.run.conquered) return { title, lines: ['You are fighting for this one right now.', targetLine(ui), gives] };
+      const special = state.progress.firstCapitalDone ? [specialtyLine(id)].filter(Boolean) : [];
+      if (territory.position < state.run.conquered) return { title, lines: [`<i>${territory.captureLine}</i>`, gives, ...special] };
+      if (territory.position === state.run.conquered) return { title, lines: ['You are fighting for this one right now.', targetLine(ui), gives, ...special] };
+      if (choices(state).some((place) => place.id === id)) return { title, lines: [...special, gives, '<b>Click to attack it next.</b> What you have already done keeps counting, so it costs nothing.'] };
       return {
         title,
         lines: [
-          `Number ${territory.position + 1} on the list. ${territory.wall ? `It hides behind ${territory.wall}.` : `${number(state, territory.health)} health.`}`, gives,
+          `Number ${territory.position + 1} on the list. ${territory.wall ? `It hides behind ${territory.wall}.` : `${number(state, territory.health)} health.`}`, gives, ...special,
         ],
       };
     });
@@ -76,6 +102,24 @@ export function createMap(ui: Ui): Part {
     lands.get(order[(at + step + order.length) % order.length].id)?.focus();
   });
 
+  let nextFor = '';
+  /** The places you can choose from, as buttons. */
+  function drawChoices(box: HTMLElement, open: Territory[], now: string): void {
+    const key = `${open.map((place) => place.id).sort().join()}/${now}/${lookNow()}`;
+    if (key === nextFor) return;
+    nextFor = key;
+    // Always in the same order, so a button never jumps away from the pointer.
+    const usual = levelOf(ui.game.state).continents.flatMap((continent) => continent.territories.map(({ id }) => id));
+    box.replaceChildren(el('span', 'next-label', 'Attack'), ...[...open].sort((a, b) => usual.indexOf(a.id) - usual.indexOf(b.id)).map((place) => {
+      const effect = specialtyOf(place.id);
+      const art = el('span', 'next-art');
+      if (effect) art.innerHTML = toPicture(icon(SPECIAL_ICONS[effect]));
+      const element = button('mode next-place', () => attack(place.id), art, el('span', '', el('b', '', place.name), effect ? el('small', '', `+${formatPercent(SPECIALTY_BONUS[effect])} ${SPECIAL_WORDS[effect]}`) : ''));
+      element.setAttribute('aria-pressed', String(place.id === now));
+      withCard(element, () => ({ title: place.name, lines: [specialtyLine(place.id), place.id === now ? 'Your army is there right now.' : 'Attack this one next. What you have already done keeps counting, so it costs nothing.'] }), false);
+      return element;
+    }));
+  }
   let drawnFor = '';
   return {
     root,
@@ -87,7 +131,12 @@ export function createMap(ui: Ui): Part {
       setText(status, target ? targetLine(ui) : `${total} of ${total} taken.`);
       bar.set(target ? (target.capital ? (state.run.siege?.damage ?? 0) / state.run.wall : state.run.territoryDamage / target.health) : 1);
 
-      const key = `${state.run.start}/${state.run.conquered}/${state.run.lost}/${state.run.rebels}`;
+      const open = choices(state);
+      // Pointless with one left.
+      setHidden(next, open.length < 2);
+      drawChoices(next, open, target?.id ?? '');
+
+      const key = `${state.run.order.join()}/${state.progress.firstCapitalDone}/${state.run.start}/${state.run.conquered}/${state.run.lost}/${state.run.rebels}`;
       if (key === drawnFor) return;
       drawnFor = key;
       const order = conquestOrder(state);
@@ -97,6 +146,7 @@ export function createMap(ui: Ui): Part {
         const now = territory === target;
         setClass(node, 'taken', taken);
         setClass(node, 'target', now);
+        setClass(node, 'open', !now && open.includes(territory));
         setClass(node, 'lost', territory.position === state.run.lost || territory.position === state.run.rebels);
         setClass(node, 'capital', territory.capital);
         node.setAttribute('tabindex', now || (!target && territory === order[0]) ? '0' : '-1');

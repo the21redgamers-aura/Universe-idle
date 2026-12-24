@@ -1,3 +1,4 @@
+import { specialtyMult } from '../src/engine/specialties.ts';
 import { describe, expect, it } from 'vitest';
 import { UNIVERSE } from '../src/data/levels/universe.ts';
 import { carryRelic, prestige, startSiege } from '../src/engine/actions.ts';
@@ -99,7 +100,7 @@ describe('relics', () => {
     wall.run.conquered = 10;
     const bonk = bonkValue(wall);
     wall.progress.carried = ['echoCanyon'];
-    expect(bonkValue(wall) - bonk).toBeCloseTo(0.08 * might(wall), 4);
+    expect(bonkValue(wall) - bonk).toBeCloseTo(0.08 * might(wall) * specialtyMult(wall, 'bonk'), 4);
     wall.progress.carried = ['bigCouch', 'lastTuesday'];
     expect(perkTotals(wall)).toMatchObject({ dropRateMult: 1.5, crateMult: 1.5, moveRestMult: 0.6 });
     expect(captainMult(wall)).toBe(1.25);

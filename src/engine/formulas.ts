@@ -221,15 +221,17 @@ export function conquestOrder(state: GameState): Territory[] {
   // Ruling the notebook means there is always another dozen pages.
   const count = level.numbers.territoryHealth.length;
   const rounds = state.progress.endless ? Math.floor(state.run.conquered / count) + 1 : 1;
-  const key = `${level.id}/${start.id}/${rounds}`;
+  const chosen = state.run.order;
+  const key = `${level.id}/${start.id}/${rounds}${chosen.length > 0 ? `/${chosen.join()}` : ''}`;
   let order = orderCache.get(key);
   if (!order) {
     const { territoryHealth } = level.numbers;
-    const once = start.continentOrder
+    const plain = start.continentOrder
       .flatMap((id) => {
         const continent = level.continents.find((c) => c.id === id)!;
         return continent.territories.map((t) => ({ ...t, continentId: id, continentName: continent.name }));
       });
+    const once = chosen.length === count ? chosen.map((id) => plain.find((t) => t.id === id)!) : plain;
     order = Array.from({ length: rounds * count }, (_, position) => ({
       ...once[position % count],
       ...(position >= count && { name: `Page ${position + 1}`, captureLine: level.endlessLines![position % level.endlessLines!.length] }),
@@ -237,6 +239,8 @@ export function conquestOrder(state: GameState): Territory[] {
       capital: isCapital(level, position),
       health: position < count ? territoryHealth[position] : territoryHealth[count - 1] * pow(RULES.endings.pageStep, position - count + 1),
     }));
+    // Every choice makes a new one, so do not keep them all.
+    if (orderCache.size > 200) orderCache.clear();
     orderCache.set(key, order);
   }
   return order;

@@ -5,7 +5,7 @@ export const EARTH_MOVES: MoveDef[] = [
   { id: 'everybodyThrow', weapon: 0, owned: 25, name: 'Everybody Throw', text: 'The whole army throws at once.', cooldown: 180, effect: { hitSeconds: 4 }, say: 'Everybody threw everything. Somebody threw lunch.' },
   { id: 'freeSandwiches', weapon: 3, owned: 25, name: 'Free Sandwiches', text: 'Guy eats a sandwich and bonks like never before.', cooldown: 360, effect: { feverSeconds: 4 }, say: 'Guy is full of sandwich. Bonk now!' },
   { id: 'peanutRush', weapon: 8, owned: 5, name: 'Peanut Rush', text: 'Somebody opens a bag of peanuts. Everyone runs.', cooldown: 1800, effect: { frenzySeconds: 3 }, say: 'Peanuts! The army is running after the elephants.' },
-  { id: 'orderByCatapult', weapon: 9, owned: 10, name: 'Order by Catapult', text: 'Sends an order and gets a supply drop right back.', cooldown: 1800, effect: { drop: true }, say: 'Order sent. It is already on its way back.' },
+  { id: 'orderByCatapult', weapon: 9, owned: 10, name: 'Order by Catapult', text: 'Sends an order, and a box of loot flies right back.', cooldown: 420, effect: { lootSeconds: 20 }, say: 'Order sent. It came back before anybody had written it down.' },
   { id: 'treasureDive', weapon: 14, owned: 5, name: 'Treasure Dive', text: 'The battleship finds treasure. In Mongolia. Do not ask.', cooldown: 600, effect: { lootSeconds: 10 }, say: 'Treasure! It was under the ship the whole time.' },
   { id: 'robotDance', weapon: 19, owned: 2, name: 'Robot Dance', text: 'Two robots dance. The ground gives up.', cooldown: 480, effect: { hitSeconds: 10 }, say: 'The robots danced. The map needs an update.' },
 ];

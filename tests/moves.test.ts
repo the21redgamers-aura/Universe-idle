@@ -1,3 +1,6 @@
+import { specialtyMult } from '../src/engine/specialties.ts';
+import { travel } from '../src/engine/travel.ts';
+import { levelOf } from '../src/engine/state.ts';
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/data/levels/index.ts';
 import { RULES } from '../src/data/rules.ts';
@@ -29,7 +32,7 @@ describe('Moves', () => {
     const state = strong();
     state.run.conquered = 21;
     const i = index('everybodyThrow');
-    const expected = moves[i].effect.hitSeconds! * 2 * lootPerSec(state);
+    const expected = moves[i].effect.hitSeconds! * 2 * lootPerSec(state) * specialtyMult(state, 'fight');
     expect(useMove(state, i, 2, rng)).toBe(true);
     expect(state.run.territoryDamage).toBeCloseTo(expected);
     expect(useMove(state, i, 2, rng)).toBe(false);
@@ -42,7 +45,7 @@ describe('Moves', () => {
     state.run.siege = { damage: 0, left: 10, total: 30, bonks: 0 };
     expect(moveReady(state, index('everybodyThrow'))).toBe(true);
   });
-  it('find loot, start buffs and call a supply drop', () => {
+  it('find loot and start buffs', () => {
     const state = strong();
     const loot = moves[index('treasureDive')].effect.lootSeconds! * lootPerSec(state);
     useMove(state, index('treasureDive'), 1, rng);
@@ -51,9 +54,17 @@ describe('Moves', () => {
     expect(state.run.frenzy).toBe(moves[index('peanutRush')].effect.frenzySeconds! * 1.5);
     useMove(state, index('freeSandwiches'), 1, rng);
     expect(state.run.fever).toBe(moves[index('freeSandwiches')].effect.feverSeconds);
-    useMove(state, index('orderByCatapult'), 2, rng);
+  });
+  it('call a supply drop, and a good press makes the wait shorter', () => {
+    const state = strong();
+    state.progress.unlocked.world = true;
+    travel(state, 'solar', 0);
+    const { moves: theirs } = levelOf(state);
+    const i = theirs.findIndex((move) => move.effect.drop);
+    state.run.owned = state.run.owned.map(() => 50);
+    useMove(state, i, 2, rng);
     expect(state.run.drop).not.toBeNull();
-    expect(state.run.moves[index('orderByCatapult')]).toBe(moves[index('orderByCatapult')].cooldown / 2);
+    expect(state.run.moves[i]).toBe(theirs[i].cooldown / 2);
   });
   it('are saved, and old saves without them still load', () => {
     const state = strong();

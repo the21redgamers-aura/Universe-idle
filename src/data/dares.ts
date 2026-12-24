@@ -3,7 +3,7 @@ import type { DareDef, DarePrizeDef } from './types.ts';
 /** While a place takes long, somebody dares Guy to do something. Saying no and failing are both free. */
 export const DARE_RULES = {
   /** Dares start once this many places of a run are taken, so the first minutes stay simple. */
-  fromTaken: 3,
+  fromTaken: 5,
   /** Rest between two dares, and how long somebody waits for an answer. */
   everySeconds: 80,
   offerSeconds: 45,

@@ -101,6 +101,8 @@ export interface RunState {
   /** The two roads to the current place (empty: no choice here), and the one taken or ''. */
   roads: string[];
   road: string;
+  /** The order you chose for this run, by id, or empty for the usual one. */
+  order: string[];
   /** The dare on the table ('' for none), and how far it is. A won one waits until a prize is picked. */
   dare: string;
   dareStage: 'offer' | 'on' | 'won';
@@ -348,6 +350,7 @@ export function newRun(level: LevelDef, start: string): RunState {
     rebelsLeft: 0,
     crushLeft: 0,
     crushHits: 0,
+    order: [],
     dare: '',
     dareStage: 'offer',
     dareIn: DARE_RULES.everySeconds,

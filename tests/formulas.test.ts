@@ -1,3 +1,4 @@
+import { specialtyMult } from '../src/engine/specialties.ts';
 import { describe, expect, it } from 'vitest';
 import {
   armySiegeShare, bonkValue, buyCount, conquestOrder, globalMult, isGoodTimeToRetire, lootPerSec, medalsFor, might,
@@ -67,7 +68,7 @@ describe('might', () => {
       s.run.armyUpgrades = 2;
       s.progress.perks.push('familyBusiness', 'famousLastName');
     });
-    expect(globalMult(s)).toBeCloseTo(4 * (1 + 0.08 * 4 + 0.2) * 1.2 ** 2 * 3 * 1.1);
+    expect(globalMult(s)).toBeCloseTo(4 * (1 + 0.08 * 4 + 0.2) * 1.2 ** 2 * 3 * 1.1 * specialtyMult(s, 'loot'));
   });
 
   it('is multiplied by 7 in War Frenzy', () => {
@@ -117,7 +118,7 @@ describe('siege estimate', () => {
       s.run.wall = 2250;
       s.run.owned = s.run.owned.map((_, i) => (i === 1 ? 10 : 0));
     });
-    const base = (might(s) * 30) / 2250;
+    const base = (might(s) * specialtyMult(s, 'fight') * 30) / 2250;
     expect(armySiegeShare(s)).toBeCloseTo(base);
     s.run.frenzy = 10;
     expect(armySiegeShare(s)).toBeCloseTo((base * (30 + 60)) / 30);

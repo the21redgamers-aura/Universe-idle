@@ -923,6 +923,24 @@ const CHECKS = {
     const { garage } = await hideThen(page);
     is(garage.scrap >= 7 && garage.engine === 'kettle' && garage.levels[0] === 2 && garage.strikes > 0, `wrong machine: ${JSON.stringify(garage)}`);
   }],
+  'the map: attack the place you pick': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.run.conquered = 4;
+    s.run.territoryDamage = 0;
+    s.run.owned.fill(0);
+    s.run.owned[0] = 1;
+    s.run.captains.fill(false);
+    s.progress.firstCapitalDone = true;
+    return s;
+  }, async (page) => {
+    is((await page.locator('.next-place').count()) === 3, 'there are not three places to pick from');
+    await page.locator('.next-place', { hasText: 'Madagascar' }).click();
+    is((await page.locator('.target-name').innerText()).includes('Madagascar'), 'the button does not work');
+    await page.locator('#land-kenya .land-hit').click({ force: true });
+    is((await page.locator('.target-name').innerText()).includes('Kenya'), 'the map does not work');
+    const { run } = await hideThen(page);
+    is(run.order[4] === 'kenya', `wrong order: ${run.order}`);
+  }],
   'a letter: read it, answer it, get the loot': [WIDE, () => {
     const s = MOMENTS.late.state();
     Object.assign(s.run, { letter: 'statueNose', letterFrom: 'egypt', drop: null });

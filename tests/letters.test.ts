@@ -3,7 +3,6 @@ import { LETTERS, LETTER_TEXTS } from '../src/data/letters.ts';
 import { LEVELS } from '../src/data/levels/index.ts';
 import { answerLetter, canAnswer, letterLoot, letterPlace, tickLetters } from '../src/engine/letters.ts';
 import { conquestOrder, currentTarget } from '../src/engine/formulas.ts';
-import { rngFor } from '../src/engine/rng.ts';
 import { fromCode, toCode } from '../src/engine/save.ts';
 import { withPlace } from '../src/ui/words.ts';
 import { game, recorder } from './helpers.ts';
@@ -20,8 +19,7 @@ describe('letters', () => {
   it('come one at a time, from a place that is yours, and wait', () => {
     const s = taken();
     const { events, emit } = recorder();
-    const rng = rngFor({ seed: 3 });
-    for (let t = 0; t < 4000; t++) tickLetters(s, 1, rng, emit);
+    for (let t = 0; t < 4000; t++) tickLetters(s, 1, emit);
     expect(events.filter(({ type }) => type === 'letterCame')).toHaveLength(1);
     expect(conquestOrder(s).slice(0, 6).map(({ name }) => name)).toContain(letterPlace(s));
     expect(canAnswer(s)).toBe(true);
@@ -32,21 +30,20 @@ describe('letters', () => {
   it('do not come in a first run that is still full of new things', () => {
     const s = taken(LETTERS.fromTakenFirst - 1);
     s.progress.prestiges = 0;
-    tickLetters(s, 1e4, always);
+    tickLetters(s, 1e4);
     expect(s.run.letter).toBe('');
     s.run.conquered += 1;
-    tickLetters(s, 1e4, always);
+    tickLetters(s, 1e4);
     expect(s.run.letter).not.toBe('');
   });
 
   it('are all different until every one was read', () => {
     const s = taken();
-    const rng = rngFor({ seed: 5 });
     const all = LETTER_TEXTS.filter(({ level }) => level === 'earth').length;
     const seen = new Set<string>();
     let last = '';
     for (let i = 0; i < all * 3; i++) {
-      tickLetters(s, 1e4, rng);
+      tickLetters(s, 1e4);
       expect(s.run.letter).not.toBe(last);
       last = s.run.letter;
       if (i < all) seen.add(last);
@@ -103,7 +100,7 @@ describe('letters', () => {
 
   it('survive a save, and a broken one is thrown away', () => {
     const s = taken();
-    tickLetters(s, 1e4, always);
+    tickLetters(s, 1e4);
     const back = fromCode(toCode(s));
     expect([back.run.letter, back.run.letterFrom, back.progress.letters]).toEqual([s.run.letter, s.run.letterFrom, s.progress.letters]);
     s.run.letter = 'junk mail';

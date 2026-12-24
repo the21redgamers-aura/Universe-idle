@@ -4,6 +4,7 @@
  */
 import { LETTERS } from '../data/letters.ts';
 import { letterOf } from '../engine/letters.ts';
+import { choices } from '../engine/specialties.ts';
 import { GARAGE } from '../data/garage.ts';
 import { garageOpen } from '../engine/garage.ts';
 import { DARE_RULES } from '../data/dares.ts';
@@ -209,6 +210,12 @@ export const LESSONS: Lesson[] = [
     more: () => `Every capital you take lets you pick one of ${SOUVENIR_CHOICES} souvenirs. They all work at the same time, so pick things that fit together: bonk things for a busy hand, or loot and army things when you like to watch. Guy leaves them behind when he retires, and the next shelf looks different.`,
   },
   {
+    id: 'choose', title: 'What to attack next',
+    ready: (s) => choices(s).length > 1 || s.run.order.length > 0, used: (s) => s.run.order.length > 0, point: ['.next-places', '.map'],
+    note: (_, c) => `Now you are the one with the map. ${c.keyboard ? 'Click' : 'Tap'} the place you want to attack next!`,
+    more: () => 'Every place is good at something, and it helps you for as long as you hold it. Between two capitals you choose the order: use the buttons above the map, or pick a place with a dashed line. Changing your mind is free, because what you have already done keeps counting. A capital always comes last.',
+  },
+  {
     id: 'letters', title: 'Letters',
     ready: (s) => letterOf(s) !== undefined, used: (s) => s.stats.letters > 0, point: ['.letter-button'],
     note: () => 'A place you took wrote you a letter. Open it and pick an answer!',
@@ -252,7 +259,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'scrapbook', title: 'The Scrapbook',
-    ready: (s) => s.progress.postcards.some((stars) => stars >= 0), used: (s) => s.stats.postcardsPlayed > 0, point: ['.tab-scrapbook'],
+    ready: (s) => s.stats.territoriesEver >= 4 && s.progress.postcards.some((stars) => stars >= 0), used: (s) => s.stats.postcardsPlayed > 0, point: ['.tab-scrapbook'],
     note: () => 'You got a postcard! Every place sends one, and each has a small game on it.',
     more: () => `Each star you win is worth +${RULES.postcards.starBonus * 100}% loot, forever. Games also pay some loot. Your army keeps fighting while you play, and nothing happens if you never open it.`,
   },

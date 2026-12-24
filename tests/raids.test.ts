@@ -1,3 +1,4 @@
+import { specialtyMult } from '../src/engine/specialties.ts';
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/data/levels/index.ts';
 import { NOT_SNACKS, GOLD_SNACK, RAID, SNACKS } from '../src/data/raids.ts';
@@ -23,7 +24,8 @@ describe('raids', () => {
     const s = slow();
     expect(startRaid(s)).toBe(true);
     expect(startRaid(s)).toBe(false);
-    for (let t = 0; t < RAID.restSeconds - 1; t++) tick(s, 1, rngFor({ seed: 1 }));
+    const rest = RAID.restSeconds / specialtyMult(s, 'refill');
+    for (let t = 0; t < rest - 1; t++) tick(s, 1, rngFor({ seed: 1 }));
     expect(startRaid(s)).toBe(false);
     tick(s, 1.5, rngFor({ seed: 1 }));
     expect(startRaid(s)).toBe(true);
@@ -50,7 +52,7 @@ describe('raids', () => {
     const { wall } = s.run;
     startRaid(s);
     raidCatch(s, 3);
-    expect(s.run.wall).toBeCloseTo(wall * (1 - 3 * RAID.wallShare));
+    expect(s.run.wall).toBeCloseTo(wall * (1 - 3 * RAID.wallShare * specialtyMult(s, 'raid')));
     startSiege(s);
     expect(raidPossible(s)).toBe(false);
   });

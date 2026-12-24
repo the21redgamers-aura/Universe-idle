@@ -1,3 +1,4 @@
+import { specialtyMult } from '../src/engine/specialties.ts';
 import { describe, expect, it } from 'vitest';
 import {
   autoBuy, bonk, buyAllOffers, buyOffer, buyPerk, buyWeapon, capture, claimDrop, crateLoot, gainLoot, hitChance, nuke, prestige, spawnDrop, startSiege,
@@ -49,7 +50,7 @@ describe('tick', () => {
     const income = might(s);
     run(s, 1);
     expect(s.run.earned).toBeCloseTo(income);
-    expect(s.run.territoryDamage).toBeCloseTo(income);
+    expect(s.run.territoryDamage).toBeCloseTo(income * specialtyMult(s, 'fight'));
   });
 
   it('never takes damage back when loot is spent', () => {
@@ -97,7 +98,7 @@ describe('bonking', () => {
     // Fever makes the bonk 20x, not the army's share of the hit.
     const army = lootPerSec(s) * RULES.bonk.weakSpotArmySeconds;
     expect(army).toBeGreaterThan(0);
-    expect(s.run.siege!.damage).toBeCloseTo(loot * 5 + army);
+    expect(s.run.siege!.damage).toBeCloseTo((loot * 5 + army) * specialtyMult(s, 'fight'));
     s.run.fever = 0;
     expect(bonk(s)).toBeCloseTo(loot / 20);
   });
@@ -542,11 +543,11 @@ describe('weapon specials', () => {
   it('Wall Breaker adds 1% wall damage per catapult, up to 50%, and nothing elsewhere', () => {
     const s = withWeapon(9, 19);
     s.run.owned[9] = 20;
-    expect(conquestMult(s)).toBeCloseTo(1.2);
+    expect(conquestMult(s)).toBeCloseTo(1.2 * specialtyMult(s, 'fight'));
     s.run.owned[9] = 80;
-    expect(conquestMult(s)).toBeCloseTo(1.5);
+    expect(conquestMult(s)).toBeCloseTo(1.5 * specialtyMult(s, 'fight'));
     s.run.conquered = 20;
-    expect(conquestMult(s)).toBe(1);
+    expect(conquestMult(s)).toBeCloseTo(specialtyMult(s, 'fight'));
   });
 
   it('Cargo Hold makes crates bigger, up to 50%', () => {

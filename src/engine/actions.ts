@@ -544,9 +544,9 @@ export function meetFriends(state: GameState, emit: EventSink = ignoreEvents): v
   const { friends } = levelOf(state);
   const { run, progress } = state;
   if (!friends) return;
-  for (let position = 0; position < run.conquered; position++) {
-    const { place } = friends[position];
-    if (progress.friends.includes(place)) continue;
+  for (const { id: place } of conquestOrder(state).slice(0, run.conquered)) {
+    const position = friends.findIndex((friend) => friend.place === place);
+    if (position < 0 || progress.friends.includes(place)) continue;
     progress.friends.push(place);
     if (!progress.starFriend) progress.starFriend = place;
     emit({ type: 'friendJoined', friend: position });
@@ -615,9 +615,9 @@ export function findRelics(state: GameState, emit: EventSink = ignoreEvents): vo
   const { relics } = levelOf(state);
   const { run, progress } = state;
   if (!relics) return;
-  for (let position = 0; position < run.conquered; position++) {
-    const { place } = relics[position];
-    if (progress.relics.includes(place)) continue;
+  for (const { id: place } of conquestOrder(state).slice(0, run.conquered)) {
+    const position = relics.findIndex((relic) => relic.place === place);
+    if (position < 0 || progress.relics.includes(place)) continue;
     progress.relics.push(place);
     if (progress.carried.length < pockets(state) && !run.siege) progress.carried = [...progress.carried, place];
     emit({ type: 'relicFound', relic: position });

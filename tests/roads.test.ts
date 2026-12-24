@@ -1,3 +1,4 @@
+import { specialtyMult } from '../src/engine/specialties.ts';
 import { describe, expect, it } from 'vitest';
 import { EARTH } from '../src/data/levels/earth.ts';
 import { ROADS } from '../src/data/roads.ts';
@@ -61,16 +62,16 @@ describe('two roads', () => {
       const s = on(id);
       s.run.dropIn = 100;
       tick(s, 1, rngFor(s));
-      expect(100 - s.run.dropIn!).toBeCloseTo(speed, 9);
+      expect(100 - s.run.dropIn!).toBeCloseTo(speed * specialtyMult(s, 'drops'), 9);
     }
     const gym = on('gym');
     gym.run.moves[0] = 100;
     tick(gym, 1, rngFor(gym));
-    expect(gym.run.moves[0]).toBeCloseTo(98, 9);
+    expect(gym.run.moves[0]).toBeCloseTo(100 - 2 * specialtyMult(gym, 'moves'), 9);
     const scenic = on('scenic');
     scenic.run.chanceIn = 50;
     tick(scenic, 1, rngFor(scenic));
-    expect(scenic.run.chanceIn).toBeCloseTo(47, 9);
+    expect(scenic.run.chanceIn).toBeCloseTo(50 - 3 * specialtyMult(scenic, 'chance'), 9);
   });
 
   it('say their real numbers', () => {

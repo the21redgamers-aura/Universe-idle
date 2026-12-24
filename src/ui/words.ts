@@ -1,4 +1,5 @@
 /** Turns game state into sentences with real numbers. No DOM, so it can be tested in Node. */
+import { SPECIALTIES, SPECIALTY_BONUS } from '../data/specialties.ts';
 import type { AchievementDef, Bonus, Hand, PerkDef, TrainingDef } from '../data/types.ts';
 import { hasAchievement, isSpoiler } from '../engine/achievements.ts';
 import { RULES } from '../data/rules.ts';
@@ -280,6 +281,19 @@ export const times = (mult: number): string => `${Number(mult.toFixed(2))}x`;
 /** "4 of 12", or just "14" once there is no end. */
 export function ofAll(state: GameState, many: number): string {
   return state.progress.endless ? String(many) : `${many} of ${conquestOrder(state).length}`;
+}
+
+/** What a place is good at, in numbers. */
+export function specialtyLine(id: string): string {
+  const special = SPECIALTIES[id];
+  if (!special) return '';
+  const [effect, why] = special;
+  const much = formatPercent(SPECIALTY_BONUS[effect]);
+  const what = {
+    loot: `+${much} loot`, fight: `Your army hits ${much} harder`, bonk: `Bonks are worth ${much} more`, raid: `Raids pay ${much} more`,
+    drops: `Supply drops come ${much} faster`, chance: `Open spots come ${much} more often`, moves: `Moves rest ${much} faster`, refill: `The pantry fills ${much} faster`,
+  }[effect];
+  return `<b>${what}</b> while you hold it. <i>${why}</i>`;
 }
 
 export const inText = (place: string): string => place.replace(/^The /, 'the ');

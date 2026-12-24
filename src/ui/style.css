@@ -509,11 +509,20 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .map-status { min-height: 1.25em; font-variant-numeric: tabular-nums; font-size: 16px; }
 .map-now .bar { margin: 2px 0; }
 .world { display: block; width: 100%; height: auto; }
-.map-world { perspective: 1200px; }
+.map-world { perspective: 1200px; grid-row: 3; }
 .coast { fill: var(--coast); stroke: var(--coast-line); stroke-width: 3; stroke-linejoin: round; }
 .sea, .marks { fill: none; stroke: var(--coast-line); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sea { opacity: 0.6; }
 .land { outline: none; cursor: help; }
+/* Places you may attack next. */
+.next-places { grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 2px 0 4px; }
+.next-label { color: var(--gray); }
+.next-place { display: flex; align-items: center; gap: 4px; min-height: 38px; padding: 1px 8px 1px 4px; text-align: left; line-height: 1.05; }
+.next-place b { display: block; color: inherit; }
+.next-art { width: 28px; height: 26px; }
+.next-art svg, .next-art img { width: 100%; height: 100%; display: block; }
+.land.open { cursor: pointer; }
+.land.open .land-shape { stroke: var(--red); stroke-width: 4; stroke-dasharray: 9 7; }
 .land-hit { fill: transparent; }
 .land-shape { fill: var(--paper); stroke: var(--gray); stroke-width: 3; stroke-linejoin: round; }
 .land.capital .land-shape { stroke-width: 5; }
@@ -707,7 +716,7 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
   .page.has-map { grid-template-rows: auto auto auto auto minmax(0, 1fr) minmax(0, 1fr) auto; }
   .tab-map { display: none; }
   .tab { max-width: 150px; }
-  .page.has-shop .panel.map { grid-area: map; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); padding: 4px 0 8px; overflow: hidden; }
+  .page.has-shop .panel.map { grid-area: map; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); padding: 4px 0 8px; overflow: hidden; }
   .page.has-shop:not(.has-map) .panel.map { visibility: hidden; padding: 0; }
   .page.has-map .map { animation: unfold 1s ease-out; transform-origin: top; }
   .map-world { min-height: 0; }
