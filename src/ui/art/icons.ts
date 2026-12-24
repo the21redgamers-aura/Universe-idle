@@ -1,7 +1,8 @@
 /** Small drawings for buttons, upgrades and perks. */
 import { hats, stickman } from './figures.ts';
 import { doodle, type Doodle, type Pen } from './pen.ts';
-import { weaponArt, WEAPON_ART } from './weapons.ts';
+import { SPACE_ICONS } from './space.ts';
+import { WEAPON_ART } from './weapons.ts';
 
 const medal = (p: Pen): void => {
   p.shape([-14, -40, -4, -40, 4, -12, -4, -8], { fill: 'red' }).shape([14, -40, 4, -40, -4, -12, 4, -8], { fill: 'main' });
@@ -50,6 +51,7 @@ const ICONS = {
   rome: (p: Pen) => { p.shape([-34, -14, 0, -32, 34, -14]).rect(-32, 20, 64, 7); for (const x of [-26, -9, 8, 23]) p.rect(x - 2, -12, 7, 31); },
   mongolia: (p: Pen) => { p.blob([-32, 24, -32, 0, -22, -12, 0, -22, 22, -12, 32, 0, 32, 24, 0, 27]).line([-32, 0, 32, 0], { ink: 'red' }).shape([-8, 25, -8, 5, 8, 5, 8, 25], { fill: 'yellow' }).line([0, -22, 0, -32]).blob([0, -32, 12, -34, 12, -26, 0, -26], { fill: 'main', width: 2 }); },
   egypt: (p: Pen) => { p.shape([-34, 24, -4, -28, 26, 24]).shape([-4, -28, 26, 24, 36, 18, -4, -28], { fill: 'yellow' }).line([-24, 8, 16, 8], { width: 2 }).line([-15, -8, 7, -8], { width: 2 }).circle(26, -22, 7, { fill: 'yellow' }); },
+  ...SPACE_ICONS,
 } satisfies Record<string, (p: Pen) => void>;
 
 export type IconName = keyof typeof ICONS;
@@ -65,23 +67,4 @@ export function hasIcon(name: string): name is IconName {
   return name in ICONS;
 }
 
-/** A team-up shows both weapons, a small one helping a big one. */
-export function teamUpArt(older: number, newer: number): Doodle {
-  const key = `team-${older}-${newer}`;
-  let art = cache.get(key);
-  if (!art) {
-    const fitted = (p: Pen, i: number, x: number, y: number, size: number): void => {
-      const [l, t, r, b] = weaponArt(i, 'item').box;
-      const scale = size / Math.max(r - l, b - t);
-      p.at(x - ((l + r) / 2) * scale, y - ((t + b) / 2) * scale, () => WEAPON_ART[i].item(p), 0, scale);
-    };
-    art = doodle((p) => {
-      fitted(p, newer, 9, 4, 58);
-      fitted(p, older, -22, -20, 32);
-      p.line([-30, 16, -18, 16], { ink: 'green', width: 4 }).line([-24, 10, -24, 22], { ink: 'green', width: 4 });
-    });
-    cache.set(key, art);
-  }
-  return art;
-}
 export const ALL_ICONS = Object.keys(ICONS) as IconName[];

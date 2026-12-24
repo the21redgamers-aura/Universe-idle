@@ -172,8 +172,13 @@ export interface GameState {
   parked: Record<string, Parked>;
 }
 
-export function levelOf(state: GameState): LevelDef {
+export function levelOf(state: Pick<GameState, 'levelId'>): LevelDef {
   return LEVELS[state.levelId];
+}
+
+/** The perk that buys upgrades has another name on every level. */
+export function buyerName(state: Pick<GameState, 'levelId'>): string {
+  return levelOf(state).perks.find((perk) => perk.effect.quartermaster)!.name;
 }
 
 export function newRun(level: LevelDef, start: string): RunState {
@@ -259,7 +264,7 @@ export function wholeFamily(state: GameState): Ancestor[] {
 
 /** Which Guy this is: the first one is 1. */
 export function generationOf(state: GameState): number {
-  return wholeFamily(state).length + 1;
+  return [state, ...Object.values(state.parked)].reduce((sum, level) => sum + level.progress.prestiges, 0) + 1;
 }
 
 export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {

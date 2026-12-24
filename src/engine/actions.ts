@@ -215,13 +215,14 @@ export function autoBuy(state: GameState, emit: EventSink = ignoreEvents): void 
 /**
  * The captains agree on the best deal (might per loot) and wait until it costs no more than their share.
  * If each captain bought on their own, cheap old weapons would keep eating the savings: see PROGRESS.md.
+ * They also know the rest of the shop. When something there is a far better deal, they leave the loot for you.
  */
 function captainsBuy(state: GameState, emit: EventSink): void {
   const { run } = state;
-  const limit = RULES.autoBuy.maxShareOfLoot;
+  const { maxShareOfLoot: limit, worstDeal } = RULES.autoBuy;
   const mult = weaponCostMult(state);
-  const costs = run.owned.map((_, i) =>
-    run.captains[i] && run.captainOn[i] && weaponUnlocked(state, i) ? weaponCost(state, i, 1, mult) : Infinity);
+  const prices = run.owned.map((_, i) => (weaponUnlocked(state, i) ? weaponCost(state, i, 1, mult) : Infinity));
+  const costs = prices.map((price, i) => (run.captains[i] && run.captainOn[i] ? price : Infinity));
   if (Math.min(...costs) > run.loot * limit) return;
 
   const bought = run.owned.map(() => 0);
@@ -232,10 +233,14 @@ function captainsBuy(state: GameState, emit: EventSink): void {
       if (costs[i] / gains[i] < costs[best] / gains[best]) best = i;
     }
     if (costs[best] > run.loot * limit) break;
+    // Worth saving for: a weapon you already use, that costs a real part of the loot, and that you could pay for soon.
+    const deals = prices.map((price, i) =>
+      (run.owned[i] > 0 && price > run.loot * limit && price * limit <= run.loot ? price / gains[i] : Infinity));
+    if (costs[best] / gains[best] > Math.min(...deals) * worstDeal) break;
     run.loot -= costs[best];
     run.owned[best] += 1;
     bought[best] += 1;
-    costs[best] = weaponCost(state, best, 1, mult);
+    costs[best] = prices[best] = weaponCost(state, best, 1, mult);
   }
   bought.forEach((count, i) => {
     if (count > 0) emit({ type: 'bought', weapon: i, count, by: 'captain' });

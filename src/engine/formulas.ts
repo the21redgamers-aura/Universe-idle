@@ -375,7 +375,7 @@ export function weakSpotDamage(state: GameState, fever = 1): number {
 /** True while there is a wait that a player on the page can shorten by hitting an open spot. */
 export function chanceHelps(state: GameState): boolean {
   const { run, progress } = state;
-  if (!progress.unlocked.map || run.siege || levelIsDone(state)) return false;
+  if (!progress.unlocked.map || run.siege || run.lost >= 0 || levelIsDone(state)) return false;
   return atCapital(state) ? progress.firstCapitalDone : secondsToCapture(state) > RULES.chance.minSecondsLeft;
 }
 

@@ -1,5 +1,6 @@
 /** Guy walks into the sunset, and his kid picks up a rock. Six seconds the first time, one second after that. Any press skips it. */
-import { guyArt, rockArt, type Looks } from './art/scene.ts';
+import { guyArt, rockArt, type GuyPose, type Looks } from './art/scene.ts';
+import { spaceRockArt } from './art/space.ts';
 import { COLORS, wobbleFrame, WOBBLE_FRAMES } from './art/pen.ts';
 import { button, el, setText } from './dom.ts';
 import { Sprites } from './sprites.ts';
@@ -22,11 +23,14 @@ export interface Farewell {
   kid: Looks;
   goodbye: string;
   hello: string;
+  /** Everyone wears a fishbowl. */
+  inSpace: boolean;
 }
 
 let running = false;
 /** True while the scene covers the page. */
 export const sceneOpen = (): boolean => running;
+export const setSceneOpen = (open: boolean): void => void (running = open);
 
 const clamp = (value: number): number => Math.min(1, Math.max(0, value));
 const mix = (from: number, to: number, part: number): number => from + (to - from) * clamp(part);
@@ -41,6 +45,7 @@ export function playFarewell(app: HTMLElement, scene: Farewell, done: () => void
   const root = el('div', 'scene', canvas, text, skip);
   app.append(root);
   const sprites = new Sprites();
+  const guy = (looks: Looks, pose: GuyPose) => guyArt(looks, pose, scene.inSpace);
   const began = performance.now();
   let ended = false;
 
@@ -131,17 +136,17 @@ export function playFarewell(app: HTMLElement, scene: Farewell, done: () => void
     if (away < 1 || scene.still) {
       const last = scene.still ? 0.9 : away;
       const size = scene.still ? 0.24 : small;
-      sprites.draw(ctx, guyArt(scene.parent, scene.still ? 'walk' : step), mix(rockX + unit * 0.45, sunX, last), mix(ground, horizon + 4, last), (unit / 125) * size, frame);
+      sprites.draw(ctx, guy(scene.parent, scene.still ? 'walk' : step), mix(rockX + unit * 0.45, sunX, last), mix(ground, horizon + 4, last), (unit / 125) * size, frame);
     }
 
     // ---- the kid, and the rock he left behind
     const kidScale = (unit / 125) * 0.74;
     const stop = rockX - unit * 0.26;
-    if (t < KID_LIFTS) sprites.draw(ctx, rockArt(), rockX, ground - 9 * kidScale, kidScale, frame);
+    if (t < KID_LIFTS) sprites.draw(ctx, scene.inSpace ? spaceRockArt() : rockArt(), rockX, ground - 9 * kidScale, kidScale, frame);
     if (t > LEAVES) {
       const x = mix(-unit * 0.4, stop, (t - LEAVES) / (KID_ARRIVES - LEAVES));
       const pose = t < KID_ARRIVES ? step : t < KID_BENDS ? 'idleEmpty' : t < KID_LIFTS ? 'bend' : 'lift';
-      sprites.draw(ctx, guyArt(scene.kid, pose), x, ground, kidScale, (frame + 1) % WOBBLE_FRAMES);
+      sprites.draw(ctx, guy(scene.kid, pose), x, ground, kidScale, (frame + 1) % WOBBLE_FRAMES);
     }
     setText(text, scene.still ? `${scene.goodbye} ${scene.hello}` : t < KID_BENDS ? scene.goodbye : scene.hello);
     root.style.opacity = scene.still ? '1' : String(Math.min(1, (now - began) / FADE_MS, ((1 - passed) * scene.seconds * 1000) / FADE_MS));

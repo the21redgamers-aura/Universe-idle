@@ -213,4 +213,9 @@ export interface LevelDef {
   news: NewsDef[];
   /** Three short lines for each captain, in weapon order. */
   captainLines: [string, string, string][];
+  /** Fillers for the War Report, when nothing much happened. */
+  quietLines: string[];
+  /** How a retired Guy leaves. {guy} and {medals} get filled in. */
+  goodbye: string;
+  ending: { start: string; text: string; button: string };
 }

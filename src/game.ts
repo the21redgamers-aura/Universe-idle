@@ -7,6 +7,7 @@ import { rngFor, type Rng } from './engine/rng.ts';
 import { fromCode, SaveFolder, toCode, type KeyValueStore, type SaveInfo } from './engine/save.ts';
 import { newGame, type GameState } from './engine/state.ts';
 import { tick } from './engine/tick.ts';
+import { travel } from './engine/travel.ts';
 
 const TAB_KEY = 'one-guy-one-rock/open-tab';
 /** An old tab writes here once its last save is done, so the new tab can pick it up. */
@@ -117,6 +118,16 @@ export class Game {
     const medals = prestige(this.state, start, this.rng);
     this.save();
     return medals;
+  }
+
+  /** Go to another level. The one you leave is saved first, and keeps its time until you come back. */
+  travel(to: string): void {
+    if (this.handedOver) return;
+    this.save();
+    const report = travel(this.state, to, Date.now());
+    if (report && report.secondsAway >= RULES.offline.reportAfterSeconds) this.awayReport = report;
+    this.leftover = 0;
+    this.save();
   }
 
   backupCode(): string {

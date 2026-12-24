@@ -3,7 +3,7 @@ import { RULES } from '../data/rules.ts';
 import { conquestOrder, globalMult, might, moraleMult, weaponMight } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import type { SaveInfo } from '../engine/save.ts';
-import { levelOf, type GameState } from '../engine/state.ts';
+import { generationOf, levelOf, type GameState } from '../engine/state.ts';
 import { toSvg } from './art/pen.ts';
 import { cheererArt, stampArt } from './art/scene.ts';
 import { lessonContext, replayTutorial } from './coach.ts';
@@ -12,7 +12,7 @@ import { button, el, setHidden, setHtml, setText } from './dom.ts';
 import { knownLessons } from './lessons.ts';
 import { offerArt } from './shop.ts';
 import type { Part, Ui } from './ui.ts';
-import { achievementLines, number, offerEffect, offerName, parseOffer } from './words.ts';
+import { achievementLines, capitalized, medals, number, offerEffect, offerName, parseOffer, places } from './words.ts';
 
 type Page = 'help' | 'achievements' | 'collection' | 'stats' | 'settings';
 const PAGES: { id: Page; label: string }[] = [
@@ -121,7 +121,7 @@ function createAchievements(ui: Ui): Part {
       const key = JSON.stringify(lines);
       if (key === shown) return;
       shown = key;
-      const done = state.achievements.length;
+      const done = all.filter((def) => state.achievements.includes(def.id)).length;
       const cheering = Math.round((done / all.length) * RULES.achievements.cheerers);
       army.innerHTML = Array.from({ length: RULES.achievements.cheerers }, (_, i) =>
         toSvg(cheererArt(i < cheering ? (i % 2 ? 'jump' : 'cheer') : 'stand'))).join('');
@@ -154,13 +154,15 @@ function statRows(state: GameState): [string, string][] {
     ['Best might', n(stats.bestMight)],
   ];
   const { unlocked } = progress;
-  if (unlocked.map) rows.push(['Territories ever taken', n(stats.territoriesEver)]);
+  const { medalWord, placeWord, invaders } = levelOf(state);
+  if (unlocked.map) rows.push(['Places ever taken', n(stats.territoriesEver)]);
   if (unlocked.siege) rows.push(['Sieges won', n(stats.siegesWon)], ['Sieges lost', n(stats.siegesLost)]);
   if (unlocked.drops) rows.push(['Supply drops caught', n(stats.dropsCaught)], ['Geese caught', n(stats.geeseCaught)]);
   if (progress.prestiges > 0) {
-    rows.push(['Medals earned', n(progress.medalsEarned)], ['Guys retired', n(progress.prestiges)],
-      ['Most territories in one run', `${Math.max(progress.recordTerritories, run.conquered)} of ${conquestOrder(state).length}`]);
+    rows.push([`${capitalized(medalWord[1])} earned`, n(progress.medalsEarned)], ['Guys retired', n(generationOf(state) - 1)],
+      [`Most ${placeWord[1]} in one run`, `${Math.max(progress.recordTerritories, run.conquered)} of ${conquestOrder(state).length}`]);
   }
+  if (invaders && unlocked.stance) rows.push([`${invaders.name} sent home`, n(stats.landingsBlocked)], [`${capitalized(placeWord[1])} taken back`, n(stats.worldsRetaken)]);
   if (state.progress.fastest > 0) rows.push([`Fastest ${levelOf(state).name}`, formatTime(state.progress.fastest)]);
   return rows;
 }
@@ -300,7 +302,7 @@ export function openBackupDialog(ui: Ui): void {
 
 /** Says what is in a save before it replaces the current one. */
 function askToRestore(ui: Ui, state: GameState): void {
-  const taken = (s: GameState): string => `${s.progress.prestiges} retired, ${s.run.conquered} territories, ${number(s, s.progress.medalsEarned)} medals, saved ${new Date(s === ui.game.state ? Date.now() : s.savedAt).toLocaleString()}`;
+  const taken = (s: GameState): string => `${levelOf(s).name}, ${generationOf(s) - 1} retired, ${places(s, s.run.conquered)}, ${medals(s, s.progress.medalsEarned)}, saved ${new Date(s === ui.game.state ? Date.now() : s.savedAt).toLocaleString()}`;
   const current = ui.game.state;
   openDialog('Swap your game for this one?', [
     el('p', '', `This save: ${taken(state)}.`),
@@ -368,7 +370,7 @@ function openSavesDialog(ui: Ui): void {
   const saves = ui.game.saves();
   const list = el('ul', 'saves', ...saves.map((save) => {
     const about = save.ok
-      ? `${KINDS[save.kind]}: ${save.prestiges} retired, ${save.territories} territories`
+      ? `${KINDS[save.kind]}: ${save.level}, ${save.prestiges} retired, ${save.territories} taken`
       : `${KINDS[save.kind]}: this one is damaged. It was left alone.`;
     const row = el('li', '', el('div', '', el('b', '', new Date(save.savedAt).toLocaleString()), el('div', '', about)));
     if (save.ok) {

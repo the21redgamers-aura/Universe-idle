@@ -3,7 +3,7 @@
 A browser idle game. **The full design is in GAME_PLAN.md. Read the matching section before building each part.**
 Progress, decisions and known problems live in PROGRESS.md. If you lose track, read that and `git log` first.
 
-**Current phase: 4 (depth).** The user allowed Phase 3 and, after it, finishing the game.
+**Current phase: 5 (the Solar System) is built.** The user allowed finishing the game. Galaxy, Universe and Multiverse are next.
 
 ## Commands
 - `npm install` install

@@ -2,11 +2,13 @@
 import './ui/style.css';
 import { RULES } from './data/rules.ts';
 import { bonk, claimDrop, hitChance } from './engine/actions.ts';
-import { conquestOrder, medalsToSpend } from './engine/formulas.ts';
+import { LEVELS } from './data/levels/index.ts';
+import { conquestOrder, isGoodTimeToRetire, medalsToSpend } from './engine/formulas.ts';
 import { formatPercent, formatTime, guyName } from './engine/num.ts';
-import { levelOf, type GameState } from './engine/state.ts';
+import { generationOf, levelOf, wholeFamily, type GameState } from './engine/state.ts';
+import { newLevelWaiting } from './engine/travel.ts';
 import { Game, type Notice } from './game.ts';
-import { toSvg, useDarkColors, wobbleFrame } from './ui/art/pen.ts';
+import { toSvg, usePaper, wobbleFrame, type Paper } from './ui/art/pen.ts';
 import { Battlefield } from './ui/battlefield.ts';
 import { hideCard, mountCards, refreshCard } from './ui/cards.ts';
 import { createCoach } from './ui/coach.ts';
@@ -15,7 +17,7 @@ import { button, el, setClass, setHidden } from './ui/dom.ts';
 import { createField } from './ui/field.ts';
 import { createLegends, openRetireDialog } from './ui/legends.ts';
 import { Limiter } from './ui/limiter.ts';
-import { gregoryArt } from './ui/art/defenders.ts';
+import { lookOf } from './ui/art/looks.ts';
 import { guyArt, looksOf } from './ui/art/scene.ts';
 import { playFarewell, sceneOpen } from './ui/retirement.ts';
 import { createTicker } from './ui/ticker.ts';
@@ -24,12 +26,13 @@ import { createMore, openBackupDialog, openRestoreDialog } from './ui/more.ts';
 import { openReport } from './ui/report.ts';
 import { createShop } from './ui/shop.ts';
 import { Sound } from './ui/sound.ts';
+import { playReveal } from './ui/telescope.ts';
+import { openTravelDialog } from './ui/travel.ts';
 import { createTopbar } from './ui/topbar.ts';
 import type { TabId, Ui } from './ui/ui.ts';
-import { number, siegeLostLine, parseOffer } from './ui/words.ts';
+import { capitalized, medals as medalText, number, parseOffer, places, siegeLostLine } from './ui/words.ts';
 
 const REFRESH_MS = 100;
-/** How long the page is covered while one Guy hands the rock to the next. */
 
 const game = new Game();
 const sound = new Sound();
@@ -41,6 +44,9 @@ const wide = matchMedia('(min-width: 860px)');
 
 let tab: TabId = 'army';
 let shownState: GameState | null = null;
+let askedAt = 0;
+let shownLevel = game.state.levelId;
+let paper: Paper = 'light';
 
 const battlefield = new Battlefield(el('canvas', 'battlefield'), {
   bonk(weakSpot) {
@@ -64,6 +70,8 @@ const ui: Ui = {
   currentTab: () => tab,
   say: (text, kind) => field.say(text, kind),
   confirmRetire: () => openRetireDialog(ui, retire),
+  openTravel: () => openTravelDialog(ui, travel, () => zoomOut(null)),
+  lookUp,
 };
 
 // ---------------------------------------------------------------- the page
@@ -73,10 +81,9 @@ banner.setAttribute('role', 'alert');
 const topbar = createTopbar(ui);
 const coach = createCoach(ui, app);
 const field = createField(ui, battlefield, coach, () => battlefield.bonk());
-const shop = createShop(ui);
-const map = createMap(ui);
-const legends = createLegends(ui);
-const more = createMore(ui, applySettings);
+// These know the weapons, places and perks of one level, so another level gets new ones.
+const levelParts = () => ({ shop: createShop(ui), map: createMap(ui), legends: createLegends(ui), more: createMore(ui, applySettings) });
+let parts = levelParts();
 const ticker = createTicker(ui);
 
 const TABS: { id: TabId; label: string; ready: (state: GameState) => boolean }[] = [
@@ -97,7 +104,7 @@ const reminder = el('div', 'reminder',
     refresh();
   }, 'No'));
 
-const page = el('div', 'page', banner, topbar.root, field.root, tabs, reminder, shop.root, map.root, legends.root, more.root, ticker.root);
+const page = el('div', 'page', banner, topbar.root, field.root, tabs, reminder, parts.shop.root, parts.map.root, parts.legends.root, parts.more.root, ticker.root);
 app.append(page);
 mountCards(app);
 mountDialogs(app);
@@ -122,11 +129,15 @@ function applySettings(): void {
   sound.set(settings.sound, settings.volume);
   battlefield.motion = { still, shake: settings.screenShake, words: settings.bonkWords };
   setClass(document.documentElement, 'still', still);
-  if (document.documentElement.classList.contains('dark') !== settings.dark) {
-    setClass(document.documentElement, 'dark', settings.dark);
-    useDarkColors(settings.dark);
-    battlefield.repaint();
-  }
+  const next: Paper = lookOf(game.state.levelId).space ? 'space' : settings.dark ? 'dark' : 'light';
+  if (next !== paper) usePaperFor(next);
+}
+function usePaperFor(next: Paper): void {
+  paper = next;
+  setClass(document.documentElement, 'dark', next === 'dark');
+  setClass(document.documentElement, 'space', next === 'space');
+  usePaper(next);
+  battlefield.repaint();
 }
 calm.addEventListener('change', applySettings);
 
@@ -169,8 +180,17 @@ function updateNotices(): void {
 
 function refresh(): void {
   const { state } = game;
+  if (state.levelId !== shownLevel) {
+    shownLevel = state.levelId;
+    const old = parts;
+    parts = levelParts();
+    for (const key of Object.keys(old) as (keyof typeof old)[]) old[key].root.replaceWith(parts[key].root);
+    hideCard();
+    tab = 'army';
+    shownState = null;
+  }
   if (state !== shownState) {
-    // Another game was swapped in: restore, erase, or the first draw.
+    // Another game was swapped in: restore, erase, travel, or the first draw.
     shownState = state;
     battlefield.reset();
     field.clearMessages();
@@ -186,13 +206,19 @@ function refresh(): void {
   for (const { id, element, ready } of tabButtons) {
     setHidden(element, !ready(state));
     element.setAttribute('aria-current', String(id === tab));
+    if (id === 'legends') setClass(element, 'good', isGoodTimeToRetire(state));
   }
-  setHidden(reminder, state.progress.prestiges === 0 || state.settings.backupReminderDone);
+  const asking = state.progress.prestiges > 0 && !state.settings.backupReminderDone;
+  setHidden(reminder, !asking);
+  if (asking) {
+    askedAt ||= performance.now();
+    if (performance.now() - askedAt > RULES.save.reminderSeconds * 1000) state.settings.backupReminderDone = true;
+  }
   topbar.update();
-  if (unlocked.shop && tab === 'army') shop.update();
-  if (unlocked.map) map.update();
-  if (tab === 'legends') legends.update();
-  if (tab === 'more') more.update();
+  if (unlocked.shop && tab === 'army') parts.shop.update();
+  if (unlocked.map) parts.map.update();
+  if (tab === 'legends') parts.legends.update();
+  if (tab === 'more') parts.more.update();
   ticker.update();
   // Last, so the marker knows where everything ended up.
   coach.update();
@@ -215,27 +241,30 @@ function refresh(): void {
 function openVictory(): void {
   const { state } = game;
   const { progress, stats, run } = state;
+  const { name, ending } = levelOf(state);
+  const { boss, space } = lookOf(state.levelId);
   sound.play('fanfare');
-  const people = [...progress.family.slice(-7), { generation: progress.prestiges + 1, seed: progress.guySeed }];
+  const people = [...wholeFamily(state).slice(-7), { generation: generationOf(state), seed: progress.guySeed }];
   const crowd = el('div', 'victory-family', ...people.map(({ generation, seed }) => {
     const guy = el('span');
-    guy.innerHTML = toSvg(guyArt(looksOf(generation, seed), 'lift'));
+    guy.innerHTML = toSvg(guyArt(looksOf(generation, seed), 'lift', space));
     guy.title = guyName(generation);
     return guy;
   }));
   const guests = el('div', 'victory-guests');
-  guests.innerHTML = toSvg(gregoryArt());
-  openDialog(`${levelOf(state).name} is yours!`, [
+  guests.innerHTML = toSvg(boss());
+  openDialog(`${capitalized(name)} is yours!`, [
     crowd,
-    el('p', '', `All ${conquestOrder(state).length} territories. It started with one guy and one rock.`),
+    el('p', '', `All ${places(state, conquestOrder(state).length)}. ${ending.start}`),
     el('div', 'victory-row', guests, el('ul', 'facts',
       el('li', '', `Play time: ${formatTime(stats.playTime)}.`),
       el('li', '', `This last run: ${formatTime(run.time)}.`),
       el('li', '', `Bonks: ${number(state, stats.bonks)}.`),
       el('li', '', `Walls broken: ${number(state, stats.siegesWon)}. Geese caught: ${number(state, stats.geeseCaught)}.`),
-      el('li', '', `Guys who helped: ${progress.prestiges + 1}.`))),
-    el('p', '', 'Emperor Gregory would like his fish back. You can keep playing: finish the corkboard, hunt achievements, or retire and see how fast the next Guy can do it.'),
-  ], [{ label: 'I own the world', main: true }], { big: true });
+      el('li', '', `Guys who helped: ${generationOf(state)}.`))),
+    el('p', '', ending.text),
+    el('p', '', 'You can keep playing here too: finish the corkboard, hunt achievements, or retire and see how fast the next Guy can do it.'),
+  ], [{ label: ending.button, main: true }], { big: true });
 }
 
 // ---------------------------------------------------------------- things that happen
@@ -245,7 +274,7 @@ const newAchievements: string[] = [];
 function announceAchievements(): void {
   if (newAchievements.length === 0) return;
   const ids = newAchievements.splice(0);
-  const [{ name }] = levelOf(game.state).achievements.filter((a) => a.id === ids[0]);
+  const { name } = Object.values(LEVELS).flatMap((level) => level.achievements).find((a) => a.id === ids[0])!;
   sound.play('upgrade');
   const morale = formatPercent(RULES.achievements.morale * ids.length);
   ui.say(ids.length === 1 ? `Achievement: ${name}! +${morale} loot, forever.` : `${ids.length} achievements at once! +${morale} loot, forever.`);
@@ -295,6 +324,21 @@ game.onEvent((event) => {
     case 'achieved':
       newAchievements.push(event.id);
       break;
+    case 'landingWarning':
+      sound.play('siege');
+      break;
+    case 'landingBlocked':
+      sound.play('claim');
+      ui.say(`The ${levelOf(state).invaders!.name} found the door shut. They left a gift: +${number(state, event.loot)} loot.`);
+      break;
+    case 'worldLost':
+      sound.play('lose');
+      ui.say(`The ${levelOf(state).invaders!.name} moved in on ${conquestOrder(state)[event.position].name}. They brought luggage. Your army is on it.`, 'bad');
+      break;
+    case 'worldRetaken':
+      sound.play('paper');
+      ui.say(`${conquestOrder(state)[event.position].name} is yours again!`);
+      break;
     case 'chanceHit':
       break;
     case 'dropMissed':
@@ -310,7 +354,7 @@ function claim(): void {
 }
 
 function retire(start: string): void {
-  const generation = game.state.progress.prestiges + 1;
+  const generation = generationOf(game.state);
   const parent = looksOf(generation, game.state.progress.guySeed);
   const medals = game.retire(start);
   if (medals === 0) return;
@@ -319,7 +363,8 @@ function retire(start: string): void {
     seconds: generation === 1 ? RULES.farewell.firstSeconds : RULES.farewell.laterSeconds,
     still: battlefield.motion.still,
     parent, kid: looksOf(generation + 1, game.state.progress.guySeed),
-    goodbye: `${guyName(generation)} walks into the sunset with ${number(game.state, medals)} medals.`,
+    inSpace: lookOf(game.state.levelId).space,
+    goodbye: levelOf(game.state).goodbye.replace('{guy}', guyName(generation)).replace('{medals}', medalText(game.state, medals)),
     hello: `${guyName(generation + 1)} picks up a rock.`,
   }, refresh);
   battlefield.reset();
@@ -327,6 +372,34 @@ function retire(start: string): void {
   const { perks } = game.state.progress;
   const cheapest = Math.min(...levelOf(game.state).perks.filter((p) => !perks.includes(p.id)).map((p) => p.cost));
   ui.openTab(medalsToSpend(game.state) >= cheapest ? 'legends' : 'army');
+}
+
+/** The Telescope. The trip is saved before the show starts, so closing the page halfway loses nothing. */
+function lookUp(): void {
+  const to = newLevelWaiting(game.state);
+  if (!to) return;
+  const fight = el('canvas');
+  fight.width = canvas.width;
+  fight.height = canvas.height;
+  fight.getContext('2d')!.drawImage(canvas, 0, 0);
+  game.travel(to);
+  zoomOut(fight);
+}
+function zoomOut(fight: HTMLCanvasElement | null): void {
+  const { progress, settings } = game.state;
+  playReveal(app, {
+    still: battlefield.motion.still, looks: looksOf(generationOf(game.state), progress.guySeed),
+    paper: settings.dark ? 'dark' : 'light', fight, sound,
+  }, () => {
+    // The scene used other inks, so everything gets drawn again.
+    usePaperFor(paper);
+    refresh();
+  });
+}
+function travel(to: string): void {
+  game.travel(to);
+  sound.play('paper');
+  refresh();
 }
 
 // ---------------------------------------------------------------- keyboard
@@ -367,7 +440,7 @@ window.addEventListener('keyup', (event) => {
 window.addEventListener('blur', () => (holdingSpace = false));
 // After a mouse click the button lets go of the keyboard, so Space goes back to bonking.
 document.addEventListener('click', (event) => {
-  if (event.detail > 0 && document.activeElement instanceof HTMLButtonElement && !dialogOpen()) document.activeElement.blur();
+  if (event.detail > 0 && (document.activeElement instanceof HTMLButtonElement || document.activeElement === canvas) && !dialogOpen()) (document.activeElement as HTMLElement).blur();
 });
 
 // ---------------------------------------------------------------- the loop

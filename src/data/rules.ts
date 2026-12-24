@@ -17,6 +17,8 @@ export const RULES = {
   autoBuy: {
     /** Captains and the Quartermaster only spend up to this share of the loot. */
     maxShareOfLoot: 0.25,
+    /** Captains also skip anything that gives less might per loot than the best deal in the shop, divided by this. */
+    worstDeal: 10,
   },
 
   /** Weapons under this share of might can be folded away, once there are this many of them. */
@@ -60,6 +62,8 @@ export const RULES = {
     captainNear: 14,
     /** Things further away than this are not worth saving for yet. */
     farSeconds: 900,
+    /** A new weapon this close is mentioned even when it is a good time to retire. */
+    soonSeconds: 180,
     medalsNear: 4,
     /** Waiting longer than this for a wall or a territory counts as stuck, if retiring makes you this much stronger. */
     stuckSeconds: 420,
@@ -68,6 +72,8 @@ export const RULES = {
 
   /** How long the retirement scene takes, the first time and later. */
   farewell: { firstSeconds: 6, laterSeconds: 1 },
+  /** How long the zoom through the Telescope takes. */
+  reveal: { seconds: 11 },
 
   /** The news ticker. */
   news: {
@@ -117,5 +123,7 @@ export const RULES = {
     sameMomentSeconds: 10,
     /** Copies made before a restore or an erase. */
     keepBeforeRisky: 3,
+    /** The question about a backup code goes away by itself after this long. */
+    reminderSeconds: 90,
   },
 } as const;

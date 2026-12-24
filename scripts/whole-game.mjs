@@ -2,12 +2,17 @@
  * Plays the built game to the very end through its real buttons, 50x faster, doing only what the page suggests.
  * Looks for broken numbers, sideways scrolling, errors and lost progress on the way.
  * node scripts/whole-game.mjs [outDir] [Rome|Mongolia|Egypt]   (takes a few minutes)
+ * node scripts/whole-game.mjs [outDir] Volcano solar   starts right after the Telescope instead
  */
 import { mkdirSync } from 'node:fs';
 import { openChrome, servePreview, URL_BUILT, watchErrors } from './browser.mjs';
+import { moment, startWith } from './moments.mjs';
+import { LEVELS } from '../src/data/levels/index.ts';
 
 const out = process.argv[2] ?? '.shots';
 const start = process.argv[3] ?? 'Rome';
+const level = process.argv[4] ?? 'earth';
+const places = LEVELS[level].numbers.territoryHealth.length;
 const SPEED = 50;
 const GIVE_UP_HOURS = 6;
 mkdirSync(out, { recursive: true });
@@ -27,7 +32,8 @@ await page.addInitScript((speed) => {
   const realFrame = requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (run) => realFrame((at) => run(at * speed));
 }, SPEED);
-await page.goto(URL_BUILT);
+if (level === 'earth') await page.goto(URL_BUILT);
+else await startWith(page, moment({ level }));
 
 const step = () => page.evaluate(() => {
   const shown = (e) => e && e.offsetParent !== null;
@@ -52,6 +58,9 @@ const step = () => page.evaluate(() => {
   key('c');
   key(' ');
   all('.red-button').forEach(press);
+  // The visitors: defend while they come, attack the rest of the time.
+  const [attack, defend] = all('.stances .mode');
+  if (attack) press(all('.landing').length ? defend : attack);
   for (const offer of all('.offer.ready:not(.gone)')) press(offer);
   for (const buy of all('.buy[aria-disabled="false"]').reverse().slice(0, 3)) press(buy);
   // The star says it is a good time. It lives on the Legends page, so look there now and then, like a player.
@@ -127,7 +136,7 @@ if (done) {
   await page.reload();
   await page.waitForTimeout(400);
   const after = await playTime();
-  if (after.conquered < 25) problems.add('the finished world was lost after a refresh');
+  if (after.conquered < places) problems.add('the finished level was lost after a refresh');
   if (await page.locator('.dialog').isVisible()) problems.add(`the end dialog comes back: ${(await page.locator('.dialog').innerText()).slice(0, 80)}`);
   console.log(`Everything taken after ${after.minutes.toFixed(0)} minutes of play and ${runs} retirements. Longest wait for a territory: ${longest.minutes.toFixed(1)} min, with ${longest.at} taken.`);
 } else problems.add(`not finished after ${GIVE_UP_HOURS} hours of game time, ${most} taken`);

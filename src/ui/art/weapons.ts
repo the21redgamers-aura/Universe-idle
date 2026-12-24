@@ -1,8 +1,8 @@
 /** The 20 weapons. `item` is the thing by itself, held at 0,0. `troop` is a soldier (or vehicle) that uses it. */
 import { hats, HEAD, stickman, face } from './figures.ts';
-import { doodle, type Doodle, type Pen } from './pen.ts';
+import type { Pen } from './pen.ts';
 
-interface WeaponArt {
+export interface WeaponArt {
   item: (pen: Pen) => void;
   troop: (pen: Pen) => void;
   /** Flies above the ground army. */
@@ -192,11 +192,3 @@ export const WEAPON_ART: WeaponArt[] = [
   },
   { item: robot, troop: robot },
 ];
-
-const cache = new Map<string, Doodle>();
-export function weaponArt(i: number, kind: 'item' | 'troop'): Doodle {
-  const key = `${i}-${kind}`;
-  let art = cache.get(key);
-  if (!art) cache.set(key, (art = doodle(WEAPON_ART[i][kind])));
-  return art;
-}

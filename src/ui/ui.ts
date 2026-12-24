@@ -14,6 +14,10 @@ export interface Ui {
   /** A short message on the battlefield. It goes away by itself. */
   say(text: string, kind?: 'good' | 'bad'): void;
   confirmRetire(): void;
+  /** Where to? Shows every level you can visit. */
+  openTravel(): void;
+  /** Look through the Telescope: the zoom out from this page to the next level. */
+  lookUp(): void;
 }
 
 export interface Part {

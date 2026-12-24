@@ -6,11 +6,10 @@ import {
   type BuyMode, type Offer,
 } from '../engine/formulas.ts';
 import { formatPercent } from '../engine/num.ts';
-import { levelOf } from '../engine/state.ts';
-import { captainArt } from './art/captains.ts';
-import { icon, teamUpArt } from './art/icons.ts';
+import { buyerName, levelOf } from '../engine/state.ts';
+import { icon } from './art/icons.ts';
+import { captainArt, teamUpArt, weaponArt } from './art/looks.ts';
 import { toSvg, type Doodle } from './art/pen.ts';
-import { weaponArt } from './art/weapons.ts';
 import { withCard } from './cards.ts';
 import { Bar, button, el, holdToRepeat, setClass, setHidden, setHtml, setOff, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
@@ -30,11 +29,11 @@ const SILHOUETTES = 2;
 const TOUCH_REST_MS = 1000;
 
 export function offerArt(ui: Ui, offer: Offer | { kind: Offer['kind']; index: number }): Doodle {
-  const { numbers } = levelOf(ui.game.state);
+  const { numbers, id } = levelOf(ui.game.state);
   switch (offer.kind) {
-    case 'weapon': return weaponArt(offer.index, 'item');
-    case 'captain': return captainArt(offer.index);
-    case 'teamUp': return teamUpArt(...numbers.teamUps[offer.index]);
+    case 'weapon': return weaponArt(id, offer.index, 'item');
+    case 'captain': return captainArt(id, offer.index);
+    case 'teamUp': return teamUpArt(id, ...numbers.teamUps[offer.index]);
     case 'bonk': return icon('bonk');
     case 'army': return icon('army');
   }
@@ -70,9 +69,9 @@ export function createShop(ui: Ui): Part {
     return element;
   };
   const captainsSwitch = switchButton('Captains', 'captainsOn', [
-    `Turns all captains on or off at once. They buy the best deal among their own weapons, and only when it costs ${limit} of your loot or less. Saving up for something big? Give them a break. The ${stronger} strength they give stays.`,
+    `Turns all captains on or off at once. They buy the best deal among their own weapons, and only when it costs ${limit} of your loot or less. They skip a bad deal when a much better one is worth saving for. Saving up for something big? Give them a break. The ${stronger} strength they give stays.`,
   ]);
-  const quartermasterSwitch = switchButton('Quartermaster', 'quartermasterOn', [
+  const quartermasterSwitch = switchButton(buyerName(ui.game.state), 'quartermasterOn', [
     `Buys upgrades, team-ups and captains for you when they cost ${limit} or less of your loot.`,
   ]);
   const foldSwitch = button('mode', () => {
@@ -120,7 +119,7 @@ export function createShop(ui: Ui): Part {
       setHidden(quartermasterSwitch, !quartermaster);
       appear(switches, hired || quartermaster || !foldSwitch.hidden);
       setSwitch(captainsSwitch, 'Captains', settings.captainsOn);
-      setSwitch(quartermasterSwitch, 'Quartermaster', settings.quartermasterOn);
+      setSwitch(quartermasterSwitch, buyerName(state), settings.quartermasterOn);
 
       offerRow.update(settled);
       const total = might(state);
@@ -174,7 +173,7 @@ class WeaponCard {
     this.i = i;
     const weapon = levelOf(ui.game.state).weapons[i];
     const picture = el('div', 'weapon-icon');
-    picture.innerHTML = toSvg(weaponArt(i, 'item'));
+    picture.innerHTML = toSvg(weaponArt(ui.game.state.levelId, i, 'item'));
     const info = el('div', 'weapon-info', el('div', 'weapon-name', weapon.name), this.owned, this.best, this.share);
     const about = el('div', 'weapon-about', picture, info);
     about.tabIndex = 0;
@@ -187,7 +186,7 @@ class WeaponCard {
       ui.refresh();
     });
     const face = el('span', 'captain-face');
-    face.innerHTML = toSvg(captainArt(i));
+    face.innerHTML = toSvg(captainArt(ui.game.state.levelId, i));
     this.captain.append(face, this.captainState);
     withCard(this.captain, () => ({
       title: weapon.captain,
@@ -257,8 +256,10 @@ class Silhouette {
   readonly root = el('div', 'weapon mystery');
   private readonly picture = el('div', 'weapon-icon shadow');
   private index = -1;
+  private readonly ui: Ui;
 
   constructor(ui: Ui) {
+    this.ui = ui;
     this.root.append(this.picture, el('div', 'weapon-name', '???'));
     this.root.hidden = true;
     this.root.tabIndex = 0;
@@ -269,7 +270,7 @@ class Silhouette {
   show(index: number): void {
     this.index = index;
     setHidden(this.root, index < 0);
-    if (index >= 0) setHtml(this.picture, toSvg(weaponArt(index, 'item')));
+    if (index >= 0) setHtml(this.picture, toSvg(weaponArt(this.ui.game.state.levelId, index, 'item')));
   }
 }
 

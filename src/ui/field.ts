@@ -1,8 +1,11 @@
 /** Everything that lies on top of the battlefield canvas: the target, the siege, notes and messages. */
 import { RULES } from '../data/rules.ts';
-import { nuke, startSiege } from '../engine/actions.ts';
+import { nuke, setStance, startSiege } from '../engine/actions.ts';
+import type { Stance } from '../data/types.ts';
+import { levelOf, type GameState } from '../engine/state.ts';
+import { newLevelWaiting } from '../engine/travel.ts';
 import {
-  armySiegeShare, atCapital, currentTarget, nukeReady, secondsToCapture, special,
+  armySiegeShare, atCapital, conquestMult, conquestOrder, currentTarget, landingGift, lootPerSec, nukeReady, secondsToCapture, special, stanceOf,
 } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import { icon } from './art/icons.ts';
@@ -12,16 +15,23 @@ import { withCard } from './cards.ts';
 import type { Coach } from './coach.ts';
 import { Bar, button, el, setClass, setHidden, setHtml, setOff, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
-import { nextGoal, number, siegeEstimate } from './words.ts';
+import { lostWorld, nextGoal, number, siegeEstimate } from './words.ts';
 
 const MESSAGE_MS = 5200;
 /** With more messages waiting, each one still stays this long: enough to read a joke. */
 const BUSY_MESSAGE_MS = 2600;
 const MOST_WAITING = 4;
+const STANCES: Stance[] = ['attack', 'defend', 'loot'];
 
 export interface Field extends Part {
   say(text: string, kind?: 'good' | 'bad'): void;
   clearMessages(): void;
+}
+
+/** Late in a run the elephants do more than half of the work. Say so, or the numbers look wrong. */
+function stampedesHelp(state: GameState, seconds: number): boolean {
+  const target = currentTarget(state);
+  return target !== null && lootPerSec(state) * conquestMult(state) * seconds < (target.health - state.run.territoryDamage) / 2;
 }
 
 export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, startBonk: () => void): Field {
@@ -35,6 +45,13 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   const estimate = el('div', 'siege-estimate');
   const goalText = el('span');
   const goal = el('div', 'goal', goalText);
+  // The newest weapon is at the bottom of the shop, often out of sight. This brings it up.
+  goal.addEventListener('click', () => {
+    if (!goal.classList.contains('shows')) return;
+    ui.openTab('army');
+    const weapons = document.querySelectorAll('.weapon:not(.mystery)');
+    weapons[weapons.length - 1]?.scrollIntoView({ block: 'center', behavior: battlefield.motion.still ? 'auto' : 'smooth' });
+  });
   const redButton = button('red-button', () => {
     if (nuke(ui.game.state, ui.game.emit)) ui.refresh();
   });
@@ -57,14 +74,42 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   // ---- notes and messages, top left
   const messages = el('div', 'messages');
   messages.setAttribute('role', 'log');
-  const corner = el('div', 'corner', siegeButton, estimate, goal, coach.note, messages);
+  // Everything here is yours, so what is up there?
+  const telescope = button('telescope-button big ready', () => ui.lookUp());
+  telescope.innerHTML = `${toSvg(icon('telescope'))}<span>Telescope: free</span>`;
+  const landing = el('div', 'landing');
+  const corner = el('div', 'corner', telescope, landing, siegeButton, estimate, goal, coach.note, messages);
   const buffs = el('div', 'buffs');
 
   // ---- the one button on the first page
   const bonkButton = button('bonk-button big', startBonk, 'Bonk.');
   bonkButton.id = 'bonk';
 
-  const strip = el('div', 'strip', bonkButton, buffs);
+  const stances = STANCES.map((stance) => {
+    const element = button('mode', () => {
+      setStance(ui.game.state, stance);
+      ui.refresh();
+    });
+    withCard(element, () => {
+      const { state } = ui.game;
+      const { invaders } = levelOf(state);
+      if (!invaders) return null;
+      const def = invaders.stances[stance];
+      return {
+        title: def.name,
+        lines: [
+          def.text,
+          def.blocks ? `A blocked landing pays for the trouble: right now <b>${number(state, landingGift(state))}</b> loot.` : `Switch to Defend when ${invaders.name} are on their way.`,
+        ],
+      };
+    }, false);
+    return { stance, element };
+  });
+  const stanceBox = el('div', 'stances', ...stances.map((s) => s.element));
+  stanceBox.setAttribute('role', 'group');
+  stanceBox.setAttribute('aria-label', 'How your army fights');
+
+  const strip = el('div', 'strip', stanceBox, bonkButton, buffs);
   const root = el('section', 'field', el('div', 'stage', battlefield.canvas, target, corner), strip);
   root.setAttribute('aria-label', 'Battlefield');
 
@@ -103,7 +148,13 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       const current = currentTarget(state);
       setHidden(target, !unlocked.shop || !current);
       setClass(root, 'in-siege', run.siege !== null);
-      if (current) {
+      const lost = run.siege ? null : lostWorld(state);
+      if (lost) {
+        setText(name, lost.name);
+        bar.set(lost.share);
+        setText(status, lost.status);
+      }
+      if (current && !lost) {
         const capital = current.capital;
         setText(name, capital ? current.wall! : current.name);
         if (capital) {
@@ -114,9 +165,11 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
         } else {
           bar.set(1 - run.territoryDamage / current.health);
           const seconds = secondsToCapture(state);
-          setText(status, unlocked.rates && Number.isFinite(seconds) ? `falls in ${formatTime(seconds)}` : `${number(state, current.health - run.territoryDamage, 'up')} health left`);
+          setText(status, unlocked.rates && Number.isFinite(seconds) ? `falls in ${formatTime(seconds)}${stampedesHelp(state, seconds) ? ', mostly by stampede' : ''}` : `${number(state, current.health - run.territoryDamage, 'up')} health left`);
         }
-        const waiting = capital && !run.siege;
+      }
+      if (current) {
+        const waiting = current.capital && !run.siege;
         setHidden(siegeButton, !waiting);
         // The first capital has a lesson that explains sieges. One text at a time.
         setHidden(estimate, !waiting || coach.current() === 'siege');
@@ -129,6 +182,9 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       const next = coach.current() || run.siege ? null : nextGoal(state);
       setHidden(goal, next === null);
       if (next) setText(goalText, next);
+      const shows = next?.startsWith('Next up: your first') ?? false;
+      setClass(goal, 'shows', shows);
+      goal.title = shows ? 'Click to see it in the shop' : '';
       if (!current) for (const element of [siegeButton, estimate]) setHidden(element, true);
       setHtml(buffs, [
         run.frenzy > 0 ? `War Frenzy ${RULES.drops.frenzyMult}x: ${formatTime(run.frenzy)}` : '',
@@ -136,6 +192,25 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       ].filter(Boolean).map((tag) => `<span class="tag">${tag}</span>`).join(''));
       const red = special(state, 'bigRedButton');
       setHidden(redButton, !red || atCapital(state));
+
+      const stance = stanceOf(state);
+      setHidden(stanceBox, !stance);
+      if (stance) {
+        const { invaders } = levelOf(state);
+        for (const { stance: id, element } of stances) {
+          setHtml(element, `${toSvg(icon(id))}<span>${invaders!.stances[id].name}</span>`);
+          element.setAttribute('aria-pressed', String(run.stance === id));
+        }
+        const coming = run.landingLeft > 0;
+        setHidden(landing, !coming);
+        if (coming) {
+          setText(landing, `${invaders!.name} land on ${conquestOrder(state)[run.landingOn].name} in ${formatTime(run.landingLeft)}. ${stance.blocks ? 'You are ready.' : 'Switch to Defend!'}`);
+          setClass(landing, 'ready', Boolean(stance.blocks));
+        }
+      } else {
+        setHidden(landing, true);
+      }
+      setHidden(telescope, newLevelWaiting(state) === null);
       if (red) {
         setOff(redButton, !nukeReady(state));
         setHtml(redButton, `${toSvg(icon('nuke'))}<span>${run.nukeCooldown > 0 ? formatTime(run.nukeCooldown) : 'Press me'}</span>`);

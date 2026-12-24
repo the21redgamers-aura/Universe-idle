@@ -1,7 +1,7 @@
 /** Guy himself, and the small things that fly around the battlefield. */
 import { face, hats, HEAD, stickman, type Face, type Pose } from './figures.ts';
 import { doodle, type Doodle, type Pen } from './pen.ts';
-import { robot, weaponArt } from './weapons.ts';
+import { fishbowl, spaceRock } from './space-weapons.ts';
 
 export type GuyPose = 'idle' | 'hit' | 'windup' | 'walk' | 'stride' | 'idleEmpty' | 'bend' | 'lift';
 
@@ -47,16 +47,19 @@ function theRock(p: Pen): void {
 }
 
 const guys = new Map<string, Doodle>();
-export function guyArt(looks: Looks, pose: GuyPose): Doodle {
-  const key = `${looks.hair}/${looks.hat}/${pose}`;
+export function guyArt(looks: Looks, pose: GuyPose, inSpace = false): Doodle {
+  const key = `${looks.hair}/${looks.hat}/${pose}/${inSpace}`;
   let art = guys.get(key);
   if (!art) {
     const { pose: body, rock } = POSES[pose];
     art = doodle((p) => {
       stickman(p, body, {
-        hat: () => p.at(HEAD.x + (body.lean ?? 3), HEAD.y, () => { HAIR[looks.hair](p); HATS[looks.hat](p); }),
+        hat: () => {
+          p.at(HEAD.x + (body.lean ?? 3), HEAD.y, () => { HAIR[looks.hair](p); HATS[looks.hat](p); });
+          if (inSpace) fishbowl(p, body.lean ?? 3);
+        },
       });
-      if (rock) p.at(rock[0], rock[1], () => theRock(p), 0, 0.9);
+      if (rock) p.at(rock[0], rock[1], () => (inSpace ? spaceRock(p) : theRock(p)), 0, 0.9);
     });
     guys.set(key, art);
   }
@@ -124,21 +127,10 @@ export const poofArt = once(() => doodle((p) => {
 export const flagArt = once(() => doodle((p) => {
   p.line([0, 0, 0, -62], { width: 3.4 }).blob([0, -62, 14, -67, 28, -60, 42, -65, 40, -40, 26, -36, 14, -42, 0, -37]);
 }, 'red'));
-export const ballArt = once(() => doodle((p) => { p.circle(0, 0, 8, { fill: 'main' }).arc(-1, -1, 5, 190, 260, { ink: 'paper', width: 1.6 }); }));
 export const spoonGuyArt = once(() => doodle((p) => {
   stickman(p, { front: [26, -54], back: [14, -40], lean: 8, face: 'worried' });
   p.at(26, -54, () => p.line([-10, 6, 10, -8], { width: 3 }).oval(17, -13, 8, 5.5, { fill: 'paper' }));
 }));
-export const robotWithRockArt = once(() => doodle((p) => {
-  robot(p);
-  p.at(61, -122, () => p.shape([-9, 3, -6, -7, 3, -9, 9, 0, 4, 8, -5, 8]), 0, 0.9);
-}));
-
-export function projectileArt(weapon: number): Doodle {
-  if (weapon <= 7) return weaponArt(weapon, 'item');
-  return weapon === 16 ? weaponArt(16, 'item') : ballArt();
-}
-
 
 export type Cheer = 'stand' | 'cheer' | 'jump';
 const CHEERS: Record<Cheer, Pose> = {

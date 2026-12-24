@@ -54,7 +54,7 @@ export function closeDialog(): void {
   after?.();
 }
 
-export function openDialog(title: string, content: (Node | string)[], choices: Choice[], options: { closed?: () => void; surprise?: boolean; big?: boolean } = {}): void {
+export function openDialog(title: string, content: (Node | string)[], choices: Choice[], options: { closed?: () => void; surprise?: boolean; big?: boolean; careful?: boolean } = {}): void {
   closeDialog();
   restoreFocus = document.activeElement;
   onClose = options.closed;
@@ -73,8 +73,8 @@ export function openDialog(title: string, content: (Node | string)[], choices: C
   box.setAttribute('aria-labelledby', 'dialog-title');
   layer.replaceChildren(box);
   layer.hidden = false;
-  if (options.surprise || options.big) {
-    // The player may be hammering Space or the mouse, so no button gets the focus and clicks wait a moment.
+  if (options.surprise || options.big || options.careful) {
+    // The player may be hammering Space, so no button gets the focus. Nothing big should happen from one stray key.
     box.tabIndex = -1;
     box.focus({ preventScroll: true });
     return;

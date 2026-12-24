@@ -1,15 +1,17 @@
-/** Every drawing at real size, so bad ones stand out. Open /gallery.html in dev. It is not part of the build. */
+/** Every drawing at real size, so bad ones stand out. Open /gallery.html in dev (add ?dark or ?space). It is not part of the build. */
 import './style.css';
-import { EARTH } from '../data/levels/earth.ts';
-import { captainArt } from './art/captains.ts';
+import { LEVELS } from '../data/levels/index.ts';
 import { defenderArt, gregoryArt } from './art/defenders.ts';
 import { ALL_ICONS, icon } from './art/icons.ts';
+import { captainArt, finaleArt, projectileArt, weaponArt } from './art/looks.ts';
 import { toSvg, type Doodle } from './art/pen.ts';
-import { weaponArt } from './art/weapons.ts';
-import { wallArt } from './art/walls.ts';
+import { saucerArt, visitorArt, wavingArt } from './art/space.ts';
+import { gagArt, wallArt } from './art/walls.ts';
 
 const root = document.getElementById('gallery')!;
 document.body.classList.add('gallery');
+const paper = location.search.slice(1);
+if (paper) document.documentElement.classList.add(paper);
 
 function section(title: string, cards: [string, Doodle, string][]): void {
   const box = document.createElement('section');
@@ -19,13 +21,15 @@ function section(title: string, cards: [string, Doodle, string][]): void {
   root.append(box);
 }
 
-section('Weapons', EARTH.weapons.map((w, i) => [w.name, weaponArt(i, 'item'), 'g-item']));
-section('Troops', EARTH.weapons.map((w, i) => [w.name, weaponArt(i, 'troop'), 'g-troop']));
-section('Captains', EARTH.weapons.map((w, i) => [w.captain, captainArt(i), 'g-troop']));
-const territories = EARTH.continents.flatMap((c) => c.territories);
-section('Defenders', [
-  ...territories.map((t): [string, Doodle, string] => [t.name, defenderArt(t.id), 'g-troop']),
-  ['Emperor Gregory', gregoryArt(), 'g-troop'],
-]);
-section('Walls', territories.filter((t) => t.wall).map((t) => [t.wall!, wallArt(t.id), 'g-wall']));
+for (const { id, name, weapons, continents } of Object.values(LEVELS)) {
+  section(`${name}: weapons`, weapons.map((w, i) => [w.name, weaponArt(id, i, 'item'), 'g-item']));
+  section('Troops', [...weapons.map((w, i): [string, Doodle, string] => [w.name, weaponArt(id, i, 'troop'), 'g-troop']), ['Last upgrade', finaleArt(id), 'g-troop']]);
+  section('Shots', weapons.map((w, i) => [w.name, projectileArt(id, i), 'g-item']));
+  section('Captains', weapons.map((w, i) => [w.captain, captainArt(id, i), 'g-troop']));
+  const territories = continents.flatMap((c) => c.territories);
+  section('Defenders', territories.map((t) => [t.name, defenderArt(t.id), 'g-troop']));
+  const capitals = territories.filter((t) => t.wall);
+  section('Walls', [...capitals.map((t): [string, Doodle, string] => [t.wall!, wallArt(t.id), 'g-wall']), ...capitals.map((t): [string, Doodle, string] => [`${t.name} gag`, gagArt(t.id), 'g-item'])]);
+}
+section('Special guests', [['Emperor Gregory', gregoryArt(), 'g-troop'], ['Visitor', visitorArt(), 'g-troop'], ['Waving', wavingArt(), 'g-troop'], ['Saucer', saucerArt(), 'g-troop']]);
 section('Icons and perks', ALL_ICONS.map((name) => [name, icon(name), 'g-item']));

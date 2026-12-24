@@ -1,0 +1,134 @@
+/** What each level looks like. Territories are found by id, weapons and captains by level and position. */
+import { CAPTAINS } from './captains.ts';
+import { defenderArt, gregoryArt } from './defenders.ts';
+import { doodle, type Doodle, type Pen } from './pen.ts';
+import { SPACE_CAPTAINS } from './space.ts';
+import { crackerWithRock, SPACE_SHOTS, SPACE_WEAPONS, STRAIGHT_SHOTS } from './space-weapons.ts';
+import { ORBITS, SPACE_BACKDROP, SPACE_DETAILS, SPACE_LANDS, WORLD_SPOTS } from './space-map.ts';
+import { robot, WEAPON_ART, type WeaponArt } from './weapons.ts';
+import { COASTLINES, FLAG_SPOTS, LANDS } from './world.ts';
+
+type Draw = (p: Pen) => void;
+
+export interface MapArt {
+  title: string;
+  /** Only there for the view. The class says how it is colored. */
+  backdrop: { draw: Draw; look: string }[];
+  orbits?: Draw;
+  lands: Record<string, Draw>;
+  details: Record<string, Draw>;
+  /** Where the flag goes. */
+  flags: Record<string, [number, number]>;
+}
+
+interface LevelLook {
+  /** Black paper, stars and fishbowls. */
+  space: boolean;
+  weapons: WeaponArt[];
+  captains: Draw[];
+  /** What a weapon throws: a drawing, or null for the weapon itself. */
+  shot: (weapon: number) => Draw | null;
+  /** Shots that do not tumble. */
+  straight: Set<number>;
+  /** The last weapon with its last upgrade. */
+  finale: Draw;
+  boss: () => Doodle;
+  /** Who joins the party when everything is taken, by position in the conquest order. */
+  party: number[];
+  map: MapArt;
+}
+
+const KEVIN = 17;
+const BOLT = 19;
+
+function middle(points: number[]): [number, number] {
+  let x = 0;
+  let y = 0;
+  for (let i = 0; i < points.length; i += 2) {
+    x += points[i];
+    y += points[i + 1];
+  }
+  return [(x * 2) / points.length, (y * 2) / points.length];
+}
+const each = <T, R>(from: Record<string, T>, make: (value: T, id: string) => R): Record<string, R> =>
+  Object.fromEntries(Object.entries(from).map(([id, value]) => [id, make(value, id)]));
+
+const cannonball: Draw = (p) => { p.circle(0, 0, 8, { fill: 'main' }).arc(-1, -1, 5, 190, 260, { ink: 'paper', width: 1.6 }); };
+
+const LOOKS: Record<string, LevelLook> = {
+  earth: {
+    space: false,
+    weapons: WEAPON_ART,
+    captains: CAPTAINS,
+    shot: (weapon) => (weapon <= 7 || weapon === 16 ? null : cannonball),
+    straight: new Set(),
+    finale: (p) => {
+      robot(p);
+      p.at(61, -122, () => p.shape([-9, 3, -6, -7, 3, -9, 9, 0, 4, 8, -5, 8]), 0, 0.9);
+    },
+    boss: gregoryArt,
+    party: [2, 5, 6],
+    map: {
+      title: 'Map of the world',
+      backdrop: COASTLINES.map((points) => ({ draw: (p) => p.blob(points), look: 'coast' })),
+      lands: each(LANDS, (points): Draw => (p) => p.blob(points)),
+      details: {},
+      flags: each(LANDS, (points, id) => FLAG_SPOTS[id] ?? middle(points)),
+    },
+  },
+  solar: {
+    space: true,
+    weapons: SPACE_WEAPONS,
+    captains: SPACE_CAPTAINS.map((art) => (art === 'kevin' ? CAPTAINS[KEVIN] : art === 'bolt' ? CAPTAINS[BOLT] : art)),
+    shot: (weapon) => SPACE_SHOTS[weapon],
+    straight: STRAIGHT_SHOTS,
+    finale: crackerWithRock,
+    boss: () => defenderArt('pluto'),
+    party: [0, 4, 8],
+    map: {
+      title: 'Map of the solar system',
+      backdrop: SPACE_BACKDROP,
+      orbits: ORBITS,
+      lands: SPACE_LANDS,
+      details: SPACE_DETAILS,
+      flags: each(WORLD_SPOTS, ([x, y]): [number, number] => [x, y]),
+    },
+  },
+};
+export const lookOf = (levelId: string): LevelLook => LOOKS[levelId];
+
+const cache = new Map<string, Doodle>();
+function keep(key: string, make: () => Doodle): Doodle {
+  let art = cache.get(key);
+  if (!art) cache.set(key, (art = make()));
+  return art;
+}
+
+export const weaponArt = (levelId: string, i: number, kind: 'item' | 'troop'): Doodle =>
+  keep(`${levelId}-${i}-${kind}`, () => doodle(LOOKS[levelId].weapons[i][kind]));
+
+export const captainArt = (levelId: string, i: number): Doodle =>
+  keep(`${levelId}-captain-${i}`, () => doodle(LOOKS[levelId].captains[i]));
+
+export const finaleArt = (levelId: string): Doodle => keep(`${levelId}-finale`, () => doodle(LOOKS[levelId].finale));
+
+export function projectileArt(levelId: string, weapon: number): Doodle {
+  const draw = LOOKS[levelId].shot(weapon);
+  return draw ? keep(`${levelId}-shot-${weapon}`, () => doodle(draw)) : weaponArt(levelId, weapon, 'item');
+}
+
+/** A team-up shows both weapons, a small one helping a big one. */
+export function teamUpArt(levelId: string, older: number, newer: number): Doodle {
+  return keep(`${levelId}-team-${older}-${newer}`, () => {
+    const fitted = (p: Pen, i: number, x: number, y: number, size: number): void => {
+      const [l, t, r, b] = weaponArt(levelId, i, 'item').box;
+      const scale = size / Math.max(r - l, b - t);
+      p.at(x - ((l + r) / 2) * scale, y - ((t + b) / 2) * scale, () => LOOKS[levelId].weapons[i].item(p), 0, scale);
+    };
+    return doodle((p) => {
+      fitted(p, newer, 9, 4, 58);
+      fitted(p, older, -22, -20, 32);
+      p.line([-30, 16, -18, 16], { ink: 'green', width: 4 }).line([-24, 10, -24, 22], { ink: 'green', width: 4 });
+    });
+  });
+}

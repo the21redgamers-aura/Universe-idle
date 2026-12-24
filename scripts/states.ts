@@ -1,9 +1,11 @@
 /** Makes saved games at interesting moments by playing them with the real engine, for the browser checks. */
 import { PLAYERS } from '../sim/players.ts';
-import { applyStartPerks, arriveAtTarget, spawnDrop } from '../src/engine/actions.ts';
+import { applyStartPerks, arriveAtTarget, land, spawnDrop, warnOfLanding } from '../src/engine/actions.ts';
 import { rngFor } from '../src/engine/rng.ts';
 import { toCode } from '../src/engine/save.ts';
-import { newGame, type GameState } from '../src/engine/state.ts';
+import { levelOf, newGame, UNLOCKS, type GameState } from '../src/engine/state.ts';
+import { travel } from '../src/engine/travel.ts';
+import { LEVELS } from '../src/data/levels/index.ts';
 import { tick } from '../src/engine/tick.ts';
 
 export { PLAYERS };
@@ -19,11 +21,24 @@ export interface Moment {
   captains?: number;
   drop?: 'crate' | 'goose';
   nearlyFallen?: boolean;
+  /** 'solar' starts from a finished Earth and goes through the Telescope. */
+  level?: string;
+  /** Seconds until the visitors land, or the place they already took. */
+  landingLeft?: number;
+  lost?: boolean;
 }
 
 /** A game that skipped ahead. Everything else about it is normal. */
 export function moment(m: Moment): GameState {
   const state = newGame(4242, Date.now());
+  if (m.level) {
+    const order = Object.keys(LEVELS);
+    for (const id of order.slice(1, order.indexOf(m.level) + 1)) {
+      for (const unlock of UNLOCKS) state.progress.unlocked[unlock] = state.progress.notesDone[unlock] = true;
+      state.run.conquered = levelOf(state).numbers.territoryHealth.length;
+      travel(state, id, Date.now());
+    }
+  }
   const { run, progress, stats } = state;
   (m.weapons ?? []).forEach((count, i) => (run.owned[i] = count));
   run.loot = m.loot ?? 0;
@@ -45,6 +60,15 @@ export function moment(m: Moment): GameState {
   arriveAtTarget(state);
   applyStartPerks(state);
   tick(state, 0.01, rngFor(state));
+  if (m.landingLeft) {
+    warnOfLanding(state);
+    run.landingLeft = m.landingLeft;
+  }
+  if (m.lost) {
+    run.stance = 'attack';
+    warnOfLanding(state);
+    land(state);
+  }
   if (m.drop) {
     progress.firstDropDone = true;
     spawnDrop(state, rngFor(state));

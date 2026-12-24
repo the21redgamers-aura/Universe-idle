@@ -1,13 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { LESSONS, knownLessons, nextLesson, type LessonContext } from '../src/ui/lessons.ts';
+import { LEVELS } from '../src/data/levels/index.ts';
+import { travel } from '../src/engine/travel.ts';
+import { LESSONS, knownLessons, nextLesson, type Lesson, type LessonContext } from '../src/ui/lessons.ts';
 import { levelOf, newGame, UNLOCKS, type GameState } from '../src/engine/state.ts';
 
 const laptop: LessonContext = { keyboard: true, tab: 'army' };
 const phone: LessonContext = { keyboard: false, tab: 'army' };
 
-/** A game in which everything has happened. */
-function everything(): GameState {
+/** A game in which everything has happened, on Earth or in space. */
+function everything(level: 'earth' | 'solar' = 'earth'): GameState {
   const state = newGame(1);
+  if (level === 'solar') {
+    state.progress.unlocked.world = true;
+    travel(state, 'solar', 0);
+    state.progress.notesDone = {};
+    state.run.stance = 'loot';
+    state.run.landingLeft = 20;
+    state.run.landingOn = 1;
+    state.run.lost = 0;
+  }
   for (const id of UNLOCKS) state.progress.unlocked[id] = true;
   state.run.owned = levelOf(state).weapons.map(() => 30);
   state.run.earned = 1e30;
@@ -20,14 +31,22 @@ function everything(): GameState {
   state.run.frenzy = 10;
   state.achievements = ['geologist'];
   state.progress.prestiges = 1;
-  state.progress.perks = ['quartermaster'];
+  state.progress.perks = levelOf(state).perks.filter((perk) => perk.effect.quartermaster).map((perk) => perk.id);
   state.run.siege = { damage: 0, left: 10, total: 30, bonks: 0 };
   state.run.drop = { prize: 'crate', goose: false, clicks: 0, left: 5, age: 1 };
   state.run.captains[0] = true;
   return state;
 }
 
+/** Everything a player can meet on one level. Between them they have to cover every lesson. */
+const LEVELS_DONE = [everything('earth'), everything('solar')];
+const lessonsOn = (state: GameState): Lesson[] => LESSONS.filter((lesson) => lesson.exists?.(state) ?? true);
+
 describe('the tutorial', () => {
+  it('has every lesson on at least one level', () => {
+    for (const lesson of LESSONS) expect(LEVELS_DONE.some((state) => lesson.exists?.(state) ?? true), lesson.id).toBe(true);
+  });
+
   it('has a lesson for every system that unlocks', () => {
     const ids = LESSONS.map((lesson) => lesson.id);
     for (const id of UNLOCKS.filter((u) => u !== 'world')) expect(ids).toContain(id);
@@ -35,15 +54,13 @@ describe('the tutorial', () => {
   });
 
   it('has a lesson for every weapon special', () => {
-    const state = newGame(1);
-    for (const { special } of levelOf(state).weapons) {
+    for (const { special } of Object.values(LEVELS).flatMap((level) => level.weapons)) {
       if (special) expect(LESSONS.map((lesson) => lesson.id)).toContain(special.kind);
     }
   });
 
-  it('keeps every note short, and every text complete', () => {
-    const state = everything();
-    for (const lesson of LESSONS) {
+  it.each(LEVELS_DONE)('keeps every note short, and every text complete, on $levelId', (state) => {
+    for (const lesson of lessonsOn(state)) {
       expect(lesson.ready(state), lesson.id).toBe(true);
       for (const context of [laptop, phone]) {
         const note = lesson.note(state, context);
@@ -77,8 +94,8 @@ describe('the tutorial', () => {
     expect(nextLesson(state, 'shop', laptop)!.id).toBe('upgrades');
   });
 
-  it('gets through all of them, one at a time, and then stays quiet', () => {
-    const state = everything();
+  it.each(['earth', 'solar'] as const)('gets through all of them, one at a time, and then stays quiet, on %s', (level) => {
+    const state = everything(level);
     const seen: string[] = [];
     for (let i = 0; i < 100; i++) {
       const lesson = nextLesson(state, seen[seen.length - 1] ?? null, laptop);
@@ -88,6 +105,6 @@ describe('the tutorial', () => {
     }
     expect(new Set(seen).size).toBe(seen.length);
     expect(nextLesson(state, null, laptop)).toBeNull();
-    expect(knownLessons(state).length).toBe(LESSONS.length);
+    expect(knownLessons(state).length).toBe(lessonsOn(state).length);
   });
 });

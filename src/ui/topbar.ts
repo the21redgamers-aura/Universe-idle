@@ -1,13 +1,15 @@
 /** Loot and might, big at the top, plus whatever buff is running. */
 import { RULES } from '../data/rules.ts';
 import { bonkValue, lootPerSec, medalMult, medalsToSpend, might } from '../engine/formulas.ts';
+import { openLevels } from '../engine/travel.ts';
+import { levelOf } from '../engine/state.ts';
 import { formatTime } from '../engine/num.ts';
 import { icon } from './art/icons.ts';
 import { toSvg } from './art/pen.ts';
 import { withCard } from './cards.ts';
 import { button, el, setHidden, setHtml, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
-import { count, number } from './words.ts';
+import { medals as medalText, number } from './words.ts';
 
 export function createTopbar(ui: Ui): Part {
   const loot = el('span', 'big-number');
@@ -22,7 +24,13 @@ export function createTopbar(ui: Ui): Part {
     ui.sound.set(settings.sound, settings.volume);
     ui.refresh();
   });
-  const root = el('header', 'topbar', lootBox, mightBox, medals, mute);
+  // The other level, small and far away. It runs itself.
+  const elsewhere = button('elsewhere', () => ui.openTravel());
+  withCard(elsewhere, () => {
+    const other = otherLevel(ui);
+    return other ? { title: other.name, lines: ['It runs itself while you are here, just like when the game is closed. Click to visit.'] } : null;
+  }, false);
+  const root = el('header', 'topbar', lootBox, mightBox, medals, elsewhere, mute);
 
   lootBox.tabIndex = mightBox.tabIndex = medals.tabIndex = 0;
   withCard(lootBox, () => {
@@ -50,7 +58,7 @@ export function createTopbar(ui: Ui): Part {
     const { state } = ui.game;
     const { progress } = state;
     return {
-      title: `${count(state, medalsToSpend(state), 'medal')} to spend`,
+      title: `${medalText(state, medalsToSpend(state))} to spend`,
       lines: [
         `You earned <b>${number(state, progress.medalsEarned)}</b> so far. Every medal ever earned makes everything 10% stronger. Right now that is <b>${number(state, medalMult(state))}x</b>.`.replace('10%', `${Math.round((medalMult(state, 1) - 1) * 100)}%`),
         'Spend them on perks under Legends. Spending never takes the bonus away.',
@@ -70,10 +78,23 @@ export function createTopbar(ui: Ui): Part {
       setText(mightNumber, number(state, might(state)));
       setText(rate, `+${number(state, lootPerSec(state))} loot/s`);
       setHidden(medals, progress.prestiges === 0);
-      setHtml(medals, `${toSvg(icon('medal'))}<span>${number(state, medalsToSpend(state))}</span>`);
+      setHtml(medals, `${toSvg(icon(state.levelId === 'earth' ? 'medal' : 'moonMedal'))}<span>${number(state, medalsToSpend(state))}</span>`);
+      const other = otherLevel(ui);
+      setHidden(elsewhere, !other);
+      if (other) {
+        setHtml(elsewhere, toSvg(icon(other.id === 'earth' ? 'earth' : 'solar')));
+        elsewhere.setAttribute('aria-label', `Visit ${other.name}`);
+      }
       setHidden(mute, !unlocked.shop);
       setHtml(mute, toSvg(icon(settings.sound ? 'soundOn' : 'soundOff')));
       mute.setAttribute('aria-label', settings.sound ? 'Turn sound off' : 'Turn sound on');
     },
   };
+}
+
+/** The level next door, once you have been to both. */
+function otherLevel(ui: Ui): { id: string; name: string } | null {
+  const { state } = ui.game;
+  const id = openLevels(state).find((level) => level !== state.levelId && state.parked[level]);
+  return id ? levelOf({ levelId: id }) : null;
 }

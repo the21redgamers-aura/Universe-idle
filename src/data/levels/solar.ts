@@ -327,4 +327,18 @@ export const SOLAR: LevelDef = {
     ['Do not ask what plasma is. Please.', 'It is warm in here. Extremely.', 'I spilled some. We have a second sun now.'],
     ['BOLT-ON 3000 HAS SEEN THE STARS. THEY ARE BOLTS.', 'CRACKING. PLEASE HOLD.', 'THE PISTACHIO DID NOTHING WRONG.'],
   ],
+  quietLines: [
+    'Someone opened a window. We do not open windows anymore.',
+    'The soup floated off. The crew followed it with spoons.',
+    'Nobody could agree which way is up, so they voted. Up won.',
+    'A comet went by. Everyone waved. It did not wave back.',
+    'The cow learned to steer. She is better at it.',
+    'Guy dropped the rock. It took two hours to come back.',
+  ],
+  goodbye: '{guy} floats off toward the sun with {medals}. Not too close.',
+  ending: {
+    start: 'It started with one guy, one rock and one free telescope.',
+    text: 'Pluto is a planet again. You signed the form. The Blorbs sent a gift basket, a thank-you note, and a bill for the parking.',
+    button: 'I own the solar system',
+  },
 };

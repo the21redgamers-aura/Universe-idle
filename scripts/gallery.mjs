@@ -7,7 +7,7 @@ await server.listen();
 const browser = await openChrome();
 const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
 const errors = watchErrors(page);
-await page.goto('http://localhost:4180/gallery.html');
+await page.goto('http://localhost:4180/gallery.html' + (process.env.PAPER ? `?${process.env.PAPER}` : ''));
 await page.waitForSelector('section svg');
 await page.waitForTimeout(300);
 const only = process.argv[3];

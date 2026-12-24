@@ -227,12 +227,20 @@ const COLORS_DARK: Colors = {
   blue: '#a9c9ff', red: '#ffa199', gray: '#d6dad3', yellow: '#f5df72', green: '#98e0ad',
   paper: '#25322c', pink: '#c9828a', faint: '#62726a',
 };
+const COLORS_SPACE: Colors = {
+  blue: '#a6cdff', red: '#ff9d94', gray: '#d9dae0', yellow: '#ffe273', green: '#92e6ac',
+  paper: '#16171c', pink: '#d08a94', faint: '#5f626e',
+};
+/** White notebook paper, a chalkboard, or black construction paper. */
+export type Paper = 'light' | 'dark' | 'space';
+const PAPERS: Record<Paper, Colors> = { light: COLORS_LIGHT, dark: COLORS_DARK, space: COLORS_SPACE };
+
 /** Real colors for the canvas. SVG uses the CSS variables with the same names. */
 export const COLORS: Colors = { ...COLORS_LIGHT };
 
-/** Swap ink on paper for chalk on a board. Pictures drawn before have to be drawn again. */
-export function useDarkColors(dark: boolean): void {
-  Object.assign(COLORS, dark ? COLORS_DARK : COLORS_LIGHT);
+/** Swap the inks for another kind of paper. Pictures drawn before have to be drawn again. */
+export function usePaper(paper: Paper): void {
+  Object.assign(COLORS, PAPERS[paper]);
 }
 
 const paths = new WeakMap<PathPart, Path2D>();

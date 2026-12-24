@@ -266,6 +266,23 @@ describe('captains and the Quartermaster', () => {
     expect([s.run.owned[0], s.run.owned[2]]).toEqual([40, 26]);
   });
 
+  it('leave the loot alone when a far better weapon is worth saving for', () => {
+    const s = game((s) => {
+      s.run.owned = s.run.owned.map((_, i) => [60, 60, 40, 25, 10, 3][i] ?? 0);
+      s.run.captains[0] = true;
+    });
+    s.run.loot = weaponCost(s, 5) * 2;
+    // As many rocks as it takes for the next one to cost nearly the captain's limit. It adds almost nothing by then.
+    while (weaponCost(s, 0) * 1.2 < s.run.loot * RULES.autoBuy.maxShareOfLoot) s.run.owned[0] += 1;
+    const rocks = s.run.owned[0];
+    autoBuy(s);
+    expect(s.run.owned[0]).toBe(rocks);
+    // With nothing better around they buy it.
+    s.run.owned.fill(0, 1);
+    autoBuy(s);
+    expect(s.run.owned[0]).toBeGreaterThan(rocks);
+  });
+
   it('listen to their own switch and the master switch', () => {
     const own = withCaptain();
     own.run.captainOn[0] = false;

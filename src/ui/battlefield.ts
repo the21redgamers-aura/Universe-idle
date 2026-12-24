@@ -1,17 +1,18 @@
 /** The canvas: Guy, his army, the defenders, sieges, drops, and above all the bonk. */
 import { RULES } from '../data/rules.ts';
 import type { GameEvent } from '../engine/events.ts';
-import { atCapital, conquestOrder, currentTarget, might, type Territory } from '../engine/formulas.ts';
+import { atCapital, conquestOrder, currentTarget, might, retakeHealth, type Territory } from '../engine/formulas.ts';
 import { format } from '../engine/num.ts';
-import { levelOf, type GameState } from '../engine/state.ts';
-import { defenderArt, gregoryArt } from './art/defenders.ts';
+import { generationOf, levelOf, type GameState } from '../engine/state.ts';
+import { defenderArt } from './art/defenders.ts';
 import { COLORS, WOBBLE_FRAMES, wobbleFrame, type Doodle } from './art/pen.ts';
 import {
-  burstArt, crateArt, flagArt, gooseArt, guyArt, looksOf, poofArt, projectileArt, robotWithRockArt, spoonGuyArt,
+  burstArt, crateArt, flagArt, gooseArt, guyArt, looksOf, poofArt, spoonGuyArt,
   starArt, type GuyPose, type Looks,
 } from './art/scene.ts';
+import { saucerArt, visitorArt } from './art/space.ts';
 import { gagArt, wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
-import { WEAPON_ART, weaponArt } from './art/weapons.ts';
+import { finaleArt, lookOf, projectileArt, weaponArt } from './art/looks.ts';
 import { figureCounts, formation, ROW_STEP, type Formation, type Slot } from './formation.ts';
 import { Sprites } from './sprites.ts';
 
@@ -22,9 +23,12 @@ const WEAK_WORDS = ['CRACK', 'BONK!', 'CRUNCH'];
 /** Letters that hit the weak spot from the keyboard. C is taken by supply drops. */
 const WEAK_KEYS = 'FJDKSLAG';
 const MAX_EFFECTS = 40;
+/** Stands in for the id of a world while someone else sits on it. */
+const INVADERS = 'invaders';
 /** Pixels at the top that the name and health of the target need. */
 const TEXT_ROOM = 70;
-const ROBOT = 19;
+/** Paper from Earth: War Elephants stampede there. */
+const ELEPHANT = 8;
 
 interface Effect {
   kind: 'word' | 'number' | 'star' | 'burst' | 'poof';
@@ -49,6 +53,8 @@ interface Shot {
   born: number;
   life: number;
   size: number;
+  /** Points the way it flies instead of tumbling. */
+  straight: boolean;
 }
 
 interface Squad {
@@ -220,8 +226,8 @@ export class Battlefield {
     const now = performance.now();
     if (event.type === 'bought') this.hops[event.weapon] = now;
     else if (event.type === 'trampled') this.stampede = now;
-    else if (event.type === 'captured' && this.squad) {
-      if (event.how === 'nuke' || event.capital) {
+    else if ((event.type === 'captured' || event.type === 'worldRetaken') && this.squad) {
+      if (event.type === 'captured' && (event.how === 'nuke' || event.capital)) {
         this.add({ kind: 'poof', x: this.width * 0.8, y: this.height * GROUND, vx: 0, vy: -6, size: this.height * 0.5, turn: 0, life: 1100 });
       }
       this.squad.leftAt = now;
@@ -256,7 +262,7 @@ export class Battlefield {
   /** Where Guy stands when he hits something. */
   private strikeX(): number {
     if (!this.state.progress.unlocked.shop) return this.guyX;
-    const front = atCapital(this.state) ? this.wallPlace().left : this.width * 0.7 - this.enemyUnit() * 0.3;
+    const front = atCapital(this.state) && !this.lostWorld() ? this.wallPlace().left : this.width * 0.7 - this.enemyUnit() * 0.3;
     return Math.max(this.guyX, front - this.guyUnit() * 0.55);
   }
 
@@ -341,6 +347,7 @@ export class Battlefield {
       const push = 2.5 * (1 - sinceBonk / 110);
       ctx.translate(push, -push * 0.6);
     }
+    if (lookOf(state.levelId).space) this.drawStars();
     this.drawGround(frame);
     const started = Boolean(state.progress.unlocked.shop);
     if (started) this.drawEnemies(frame);
@@ -348,6 +355,7 @@ export class Battlefield {
     if (this.now - this.stampede < 1700) this.drawStampede(frame);
     this.drawGuy(frame);
     if (started) this.drawShots(frame);
+    this.drawLanding(frame);
     this.drawDrop(frame);
     this.drawEffects(frame, dt);
     ctx.restore();
@@ -363,24 +371,26 @@ export class Battlefield {
     const key = `${counts.join()}/${(roomWide / roomTall).toFixed(1)}`;
     if (key !== this.formationKey) {
       this.formationKey = key;
-      const widths = WEAPON_ART.map((art, i) => {
-        const [left, , right] = weaponArt(i, 'troop').box;
+      const { weapons } = lookOf(state.levelId);
+      const widths = weapons.map((art, i) => {
+        const [left, , right] = weaponArt(state.levelId, i, 'troop').box;
         return ((right - left) / 100) * (art.size ?? 1);
       });
-      this.army = formation(counts, widths, WEAPON_ART.map((art) => art.flies ?? false), roomWide / roomTall);
+      this.army = formation(counts, widths, weapons.map((art) => art.flies ?? false), roomWide / roomTall);
       this.army.ground.sort((a, b) => b.row - a.row || b.x - a.x);
     }
-    const looksKey = `${progress.prestiges}/${progress.guySeed}`;
+    const generation = generationOf(state);
+    const looksKey = `${generation}/${progress.guySeed}`;
     if (looksKey !== this.looksKey) {
       this.looksKey = looksKey;
-      this.looks = looksOf(progress.prestiges + 1, progress.guySeed);
+      this.looks = looksOf(generation, progress.guySeed);
     }
 
     const { ground, air, depth } = this.army;
     const started = Boolean(progress.unlocked.shop);
     const guyTarget = this.width * (started ? 0.44 : 0.5);
     const rows = ground.reduce((most, slot) => Math.max(most, slot.row), 0);
-    const tall = ground.some((slot) => slot.weapon === ROBOT) ? 1.75 : 1.2;
+    const tall = ground.some((slot) => slot.weapon === counts.length - 1) ? 1.75 : 1.2;
     const needed = (air.length > 0 ? 3.1 : tall) + rows * ROW_STEP;
     const biggest = Math.min(this.height * 0.4, this.width * (started ? 0.2 : 0.6));
     const target = clamp(
@@ -412,17 +422,51 @@ export class Battlefield {
     ctx.strokeStyle = COLORS.faint;
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    for (let x = 18, i = 0; x < this.width; x += 47, i++) {
+    const craters = lookOf(this.state.levelId).space;
+    for (let x = 18, i = 0; x < this.width; x += craters ? 94 : 47, i++) {
       const at = x + Math.sin(i * 5.1) * 14;
       const low = y + 8 + ((i * 7) % 11);
+      if (craters) {
+        const wide = 9 + ((i * 5) % 9);
+        ctx.moveTo(at + wide, low + 2);
+        ctx.ellipse(at, low + 2, wide, wide * 0.26, 0, 0, TAU);
+        continue;
+      }
       ctx.moveTo(at, low);
       ctx.lineTo(at + 12, low + Math.sin(i + frame) * 0.8);
     }
     ctx.stroke();
   }
 
+  /** Chalk dust, always in the same places. */
+  private drawStars(): void {
+    const { ctx } = this;
+    const count = Math.round((this.width * this.height) / 9000);
+    const sky = this.height * GROUND;
+    for (let i = 1; i <= count; i++) {
+      const at = (salt: number): number => Math.abs(Math.sin(i * 12.9898 + salt) * 43758.5453) % 1;
+      ctx.fillStyle = i % 7 === 0 ? COLORS.yellow : COLORS.faint;
+      ctx.beginPath();
+      ctx.arc(at(1) * this.width, at(2) * sky, i % 7 === 0 ? 1.9 : 0.8 + at(3), 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  /** The visitors take their time. Politely. */
+  private drawLanding(frame: number): void {
+    const { landingLeft } = this.state.run;
+    if (landingLeft <= 0) return;
+    const along = 1 - landingLeft / levelOf(this.state).invaders!.warnSeconds;
+    const sway = this.motion.still ? 0 : Math.sin(this.now / 640);
+    const scale = clamp(this.height * 0.002, 0.45, 0.9) * (0.45 + 0.55 * along);
+    this.sprites.draw(this.ctx, saucerArt(), this.width * (0.94 - 0.3 * along) + sway * 9, this.height * (0.3 + 0.2 * along), scale, frame, { turn: sway * 0.07, flip: true });
+  }
+
   private drawArmy(frame: number): void {
     const { ground, air } = this.army;
+    const { run, levelId } = this.state;
+    const { weapons } = lookOf(levelId);
+    const last = weapons.length - 1;
     const groundY = this.height * GROUND;
     const front = this.guyX - this.guyUnit() * 0.42;
     const frenzy = this.state.run.frenzy > 0;
@@ -431,12 +475,11 @@ export class Battlefield {
     const drawSlot = (slot: Slot, baseY: number): void => {
       const x = front - slot.x * this.unit;
       if (x < -this.unit * 1.2) return;
-      const art = slot.weapon === ROBOT && this.state.run.upgrades[ROBOT] === levelOf(this.state).numbers.upgradeAt.length
-        ? robotWithRockArt() : weaponArt(slot.weapon, 'troop');
+      const art = slot.weapon === last && run.upgrades[last] === levelOf(this.state).numbers.upgradeAt.length ? finaleArt(levelId) : weaponArt(levelId, slot.weapon, 'troop');
       const wave = Math.abs(Math.sin((this.now / 1000) * speed * 2.6 + slot.phase * TAU));
       const sinceHop = (this.now - (this.hops[slot.weapon] ?? -1e9)) / 260;
       const hop = sinceHop < 1 && !this.motion.still ? Math.sin(sinceHop * Math.PI) * 0.22 : 0;
-      const scale = (this.unit / 100) * (WEAPON_ART[slot.weapon].size ?? 1) * (1 - slot.row * 0.035);
+      const scale = (this.unit / 100) * (weapons[slot.weapon].size ?? 1) * (1 - slot.row * 0.035);
       this.sprites.draw(this.ctx, art, x, baseY - slot.y * this.unit - (wave * bounce + hop) * this.unit, scale, (frame + Math.floor(slot.phase * 3)) % WOBBLE_FRAMES, {
         fade: Math.min(4, slot.row), stretch: 1 + hop * 0.35,
       });
@@ -466,13 +509,13 @@ export class Battlefield {
       x = this.strikeX() + (this.guyX - this.strikeX()) * back;
     }
     const breathe = this.motion.still ? 0 : Math.sin(this.now / 420) * 0.012;
-    this.sprites.draw(this.ctx, guyArt(this.looks, pose), x, this.height * GROUND, unit / 100, frame, {
+    this.sprites.draw(this.ctx, guyArt(this.looks, pose, lookOf(this.state.levelId).space), x, this.height * GROUND, unit / 100, frame, {
       stretch: pose === 'idle' ? 1 + breathe : stretch,
     });
   }
 
   private makeSquad(territory: Territory): Squad {
-    const art = defenderArt(territory.id);
+    const art = territory.id === INVADERS ? visitorArt() : defenderArt(territory.id);
     const wide = (art.box[2] - art.box[0]) / 100;
     const count = territory.capital ? 0 : wide > 1.1 ? 3 : 5;
     const members = Array.from({ length: count }, (_, i) => ({
@@ -481,8 +524,15 @@ export class Battlefield {
     return { territory, art, members, born: this.now, leftAt: 0 };
   }
 
+  /** Uninvited guests come first, unless a siege is on. */
+  private lostWorld(): Territory | null {
+    const { lost, siege } = this.state.run;
+    if (lost < 0 || siege) return null;
+    return { ...conquestOrder(this.state)[lost], id: INVADERS, capital: false, health: retakeHealth(this.state) };
+  }
+
   private drawEnemies(frame: number): void {
-    const target = currentTarget(this.state);
+    const target = this.lostWorld() ?? currentTarget(this.state);
     if (target && this.squad?.territory.id !== target.id) this.squad = this.makeSquad(target);
     if (!target) this.squad = null;
     this.leaving = this.leaving.filter((squad) => this.now - squad.leftAt < 2300);
@@ -497,7 +547,8 @@ export class Battlefield {
   private drawParty(frame: number): void {
     const order = conquestOrder(this.state);
     const unit = this.enemyUnit();
-    const guests = [...[2, 5, 6].map((i) => defenderArt(order[i].id)), gregoryArt()];
+    const { party, boss } = lookOf(this.state.levelId);
+    const guests = [...party.map((i) => defenderArt(order[i].id)), boss()];
     guests.forEach((art, i) => {
       const hop = this.motion.still ? 0 : Math.abs(Math.sin(this.now / 260 + i * 1.3)) * unit * 0.16;
       const x = this.width * (0.66 + i * 0.1);
@@ -514,7 +565,7 @@ export class Battlefield {
     const gone = squad.leftAt > 0 ? (this.now - squad.leftAt) / 1000 : -1;
     const walkIn = this.motion.still ? 0 : 1 - easeOut((this.now - squad.born) / 900);
     const dizzy = gone >= 0 ? squad.members.length
-      : Math.floor((run.territoryDamage / squad.territory.health) * (squad.members.length + 0.5));
+      : Math.floor(((squad.territory.id === INVADERS ? run.retakeDamage : run.territoryDamage) / squad.territory.health) * (squad.members.length + 0.5));
     const recoil = Math.max(0, 1 - (this.now - this.lastBonk) / 140);
     squad.members.forEach((member, i) => {
       const order = squad.members.length - 1 - i;
@@ -559,7 +610,7 @@ export class Battlefield {
     // The ruler peeks over the top. For the last one that is Emperor Gregory himself.
     const boss = territory.position === conquestOrder(this.state).length - 1;
     const peek = this.motion.still ? 0 : Math.sin(this.now / 700) * 5;
-    this.sprites.draw(ctx, boss ? gregoryArt() : defenderArt(territory.id), x + jolt, wallY - (WALL_HEIGHT - 12) * scale + peek * scale, scale * 0.72, frame, { flip: true });
+    this.sprites.draw(ctx, boss ? lookOf(this.state.levelId).boss() : defenderArt(territory.id), x + jolt, wallY - (WALL_HEIGHT - 12) * scale + peek * scale, scale * 0.72, frame, { flip: true });
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, this.width, groundY + 2);
@@ -588,12 +639,15 @@ export class Battlefield {
     ctx.save();
     ctx.translate(weak.x, weak.y);
     ctx.scale(pulse, pulse);
-    ctx.globalAlpha = 0.85;
+    // Clean paper all around it, because some walls are red and yellow too.
+    ctx.fillStyle = COLORS.paper;
+    ctx.beginPath();
+    ctx.arc(0, 0, weak.radius + 7, 0, TAU);
+    ctx.fill();
     ctx.fillStyle = COLORS.yellow;
     ctx.beginPath();
-    ctx.arc(0, 0, weak.radius, 0, TAU);
+    ctx.arc(0, 0, weak.radius * 0.58, 0, TAU);
     ctx.fill();
-    ctx.globalAlpha = 1;
     ctx.strokeStyle = COLORS.red;
     ctx.lineWidth = 3;
     for (const ring of [1, 0.58]) {
@@ -642,7 +696,7 @@ export class Battlefield {
     for (let i = 0; i < 4; i++) {
       const x = -unit + t * (this.width + unit * 5) - i * unit * 0.95;
       const y = this.height * GROUND - Math.abs(Math.sin(t * 24 + i)) * unit * 0.13 + (i % 2) * 5;
-      this.sprites.draw(this.ctx, weaponArt(8, 'troop'), x, y, unit / 100, (frame + i) % WOBBLE_FRAMES);
+      this.sprites.draw(this.ctx, weaponArt('earth', ELEPHANT, 'troop'), x, y, unit / 100, (frame + i) % WOBBLE_FRAMES);
     }
   }
 
@@ -653,10 +707,14 @@ export class Battlefield {
     if (!this.motion.still && count > 0 && hasTarget && this.now >= this.nextShot && might(this.state) > 0) {
       this.nextShot = this.now + clamp(1100 / Math.sqrt(count), 90, 900) * random(0.7, 1.3);
       const slot = [...ground, ...air][Math.floor(Math.random() * count)];
-      const flies = WEAPON_ART[slot.weapon].flies;
+      const { levelId } = this.state;
+      const { flies } = lookOf(levelId).weapons[slot.weapon];
+      const art = projectileArt(levelId, slot.weapon);
+      // Small things fly at the size of the hand that threw them, big ones shrink on the way.
+      const long = Math.max(art.box[2] - art.box[0], art.box[3] - art.box[1]);
       const lift = flies ? 1.65 + slot.y : 0.7 + slot.y;
       this.shots.push({
-        art: projectileArt(slot.weapon), size: (this.unit / 100) * (slot.weapon === 16 ? 0.6 : slot.weapon <= 7 ? 0.7 : 0.9),
+        art, size: (this.unit / 100) * (long > 100 ? 0.6 : long > 24 ? 0.7 : 0.9), straight: lookOf(levelId).straight.has(slot.weapon),
         x: Math.max(0, this.guyX - this.guyUnit() * 0.42 - slot.x * this.unit), y: this.height * GROUND - lift * this.unit,
         toX: this.width * random(0.71, 0.9), toY: this.height * GROUND - this.enemyUnit() * random(0.3, 0.8),
         born: this.now, life: random(480, 680),
@@ -669,8 +727,8 @@ export class Battlefield {
         return false;
       }
       const x = shot.x + (shot.toX - shot.x) * t;
-      const y = shot.y + (shot.toY - shot.y) * t - Math.sin(t * Math.PI) * this.height * 0.2;
-      this.sprites.draw(this.ctx, shot.art, x, y, shot.size, frame, { turn: t * 5 });
+      const y = shot.y + (shot.toY - shot.y) * t - (shot.straight ? 0 : Math.sin(t * Math.PI) * this.height * 0.2);
+      this.sprites.draw(this.ctx, shot.art, x, y, shot.size, frame, { turn: shot.straight ? Math.atan2(shot.toY - shot.y, shot.toX - shot.x) : t * 5 });
       return true;
     });
   }

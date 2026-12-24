@@ -48,7 +48,8 @@ export function createCoach(ui: Ui, layer: HTMLElement): Coach {
   layer.append(spot);
 
   /** The first thing to point at that can really be seen, not scrolled away or on another tab. */
-  let onTab = false;
+  /** Things in a row point down from above, so the arrow never covers a neighbor. */
+  let inRow = false;
   function findTarget(): DOMRect | null {
     for (const selector of lesson?.point ?? []) {
       if (selector === `.tab-${ui.currentTab()}`) continue;
@@ -60,7 +61,7 @@ export function createCoach(ui: Ui, layer: HTMLElement): Coach {
       const top = Math.max(0, frame?.top ?? 0);
       const bottom = Math.min(innerHeight, frame?.bottom ?? innerHeight);
       if (box.top + box.height / 2 > top && box.top + box.height / 2 < bottom) {
-        onTab = selector.startsWith('.tab-');
+        inRow = selector.startsWith('.tab-') || selector === '.stances' || selector === '.switches';
         return box;
       }
     }
@@ -76,7 +77,7 @@ export function createCoach(ui: Ui, layer: HTMLElement): Coach {
     spot.style.height = `${Math.round(box.height + EDGE * 2)}px`;
     // The arrow comes from a side with room for it.
     const above = box.top > ARROW + 14;
-    arrow.dataset.from = onTab && above ? 'top' : box.left > ARROW + 14 ? 'left' : innerWidth - box.right > ARROW + 14 ? 'right' : above ? 'top' : 'bottom';
+    arrow.dataset.from = inRow && above ? 'top' : box.left > ARROW + 14 ? 'left' : innerWidth - box.right > ARROW + 14 ? 'right' : above ? 'top' : 'bottom';
   }
 
   return {

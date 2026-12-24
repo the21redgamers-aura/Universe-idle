@@ -3,7 +3,7 @@ import { RULES } from '../data/rules.ts';
 import { buyPerk, canBuyPerk } from '../engine/actions.ts';
 import { canPrestige, isGoodTimeToRetire, medalMult, medalsFor, medalsToSpend } from '../engine/formulas.ts';
 import { formatPercent, formatTime, guyName } from '../engine/num.ts';
-import { levelOf, type Ancestor, type GameState } from '../engine/state.ts';
+import { generationOf, levelOf, wholeFamily, type Ancestor, type GameState } from '../engine/state.ts';
 import { hasIcon, icon } from './art/icons.ts';
 import { toSvg } from './art/pen.ts';
 import { looksOf, portraitArt } from './art/scene.ts';
@@ -11,7 +11,7 @@ import { withCard } from './cards.ts';
 import { openDialog } from './dialog.ts';
 import { button, el, setClass, setHidden, setOff, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
-import { count, number, perkShort } from './words.ts';
+import { capitalized, medals as medalText, number, perkShort, places, stuckLine } from './words.ts';
 
 /** "2.3x", or "4%" when the step is too small to see as a multiplier. */
 function stronger(state: GameState, ratio: number): string {
@@ -25,7 +25,7 @@ const PORTRAITS = 23;
 function familyFact(state: GameState, a: Ancestor): string {
   const facts = [
     `Bonked ${number(state, a.bonks)} times.`,
-    `Took ${a.territories} territories.`,
+    `Took ${a.territories} places.`,
     `Won ${number(state, a.medals)} medals.`,
     `Retired after ${formatTime(a.seconds)}.`,
   ];
@@ -77,7 +77,7 @@ export function createLegends(ui: Ui): Part {
         lines: [
           perk.text,
           has ? 'Yours forever.' : replaced ? 'You own something better already.'
-            : `Costs <b>${number(now, perk.cost)}</b> medals.${missing > 0 ? ` You need ${number(now, missing)} more.` : ` ${perk.effect.startTerritories && now.run.conquered >= perk.effect.startTerritories ? 'It helps from the next run on.' : 'It helps right away, in this run too.'}`}`,
+            : `Costs <b>${medalText(now, perk.cost)}</b>.${missing > 0 ? ` You need ${number(now, missing)} more.` : ` ${perk.effect.startTerritories && now.run.conquered >= perk.effect.startTerritories ? 'It helps from the next run on.' : 'It helps right away, in this run too.'}`}`,
         ],
         action: has || replaced ? undefined : { label: 'Pin it up', ready: canBuyPerk(now, perk.id), run: buy },
       };
@@ -91,8 +91,9 @@ export function createLegends(ui: Ui): Part {
   const wallBox = el('div', 'family-box', el('h2', '', 'Family wall'), wall);
   let wallShows = '';
   const drawWall = (state: GameState): void => {
-    const { family, prestiges, guySeed } = state.progress;
-    const key = `${prestiges}/${guySeed}/${state.settings.numberStyle}`;
+    const { guySeed } = state.progress;
+    const generation = generationOf(state);
+    const key = `${generation}/${guySeed}/${state.settings.numberStyle}`;
     if (key === wallShows) return;
     wallShows = key;
     const portrait = (generation: number, seed: number, fact: string): HTMLElement => {
@@ -103,8 +104,8 @@ export function createLegends(ui: Ui): Part {
       return item;
     };
     wall.replaceChildren(
-      portrait(prestiges + 1, guySeed, 'Working on it.'),
-      ...family.slice(-PORTRAITS).reverse().map((a) => portrait(a.generation, a.seed, familyFact(state, a))));
+      portrait(generation, guySeed, 'Working on it.'),
+      ...wholeFamily(state).slice(-PORTRAITS).reverse().map((a) => portrait(a.generation, a.seed, familyFact(state, a))));
   };
 
   const root = el('section', 'panel legends', el('div', 'retire-box', retire, star, retireText, retireHint), perksBox, wallBox);
@@ -143,15 +144,15 @@ export function createLegends(ui: Ui): Part {
       setClass(retire, 'ready', ready);
       setHidden(star, !isGoodTimeToRetire(state));
       setText(retireText, ready
-        ? `Retire now for ${count(state, medals, 'medal')}. Everything gets ${stronger(state, medalMult(state, progress.medalsEarned + medals) / medalMult(state))} stronger, for good.`
-        : `You would get ${count(state, medals, 'medal')}. ${guyName(progress.prestiges + 1)} can retire at ${RULES.prestige.minMedals}.`);
+        ? `Retire now for ${medalText(state, medals)}. Everything gets ${stronger(state, medalMult(state, progress.medalsEarned + medals) / medalMult(state))} stronger, for good.`
+        : `You would get ${medalText(state, medals)}. ${guyName(generationOf(state))} can retire at ${RULES.prestige.minMedals}.`);
       setText(retireHint, progress.prestiges > 0
-        ? `This run: ${run.conquered} taken. Family record: ${progress.recordTerritories}.${ready && run.conquered <= progress.recordTerritories ? ' It pays to beat the record first.' : ''}`
-        : 'Medals grow with all the loot you earn in one run.');
+        ? `This run: ${run.conquered} taken. Family record: ${progress.recordTerritories}.${ready && run.conquered <= progress.recordTerritories && !stuckLine(state) ? ' It pays to beat the record first.' : ''}`
+        : `${capitalized(levelOf(state).medalWord[1])} grow with all the loot you earn in one run.`);
       setHidden(perksBox, progress.prestiges === 0);
       setHidden(wallBox, progress.prestiges === 0);
       if (progress.prestiges > 0) drawWall(state);
-      setText(purse, `Medals earned: ${number(state, progress.medalsEarned)}. To spend: ${number(state, medalsToSpend(state))}.`);
+      setText(purse, `${capitalized(levelOf(state).medalWord[1])} earned: ${number(state, progress.medalsEarned)}. To spend: ${number(state, medalsToSpend(state))}.`);
       for (const { perk, element, state: label } of pins) {
         const has = progress.perks.includes(perk.id);
         const replaced = perk.replacedBy !== undefined && progress.perks.includes(perk.replacedBy);
@@ -159,7 +160,7 @@ export function createLegends(ui: Ui): Part {
         setClass(element, 'has', has);
         setClass(element, 'ready', can);
         setOff(element, !can);
-        setText(label, has ? 'yours' : replaced ? 'replaced' : `${number(state, perk.cost)} medals`);
+        setText(label, has ? 'yours' : replaced ? 'replaced' : medalText(state, perk.cost));
       }
     },
   };
@@ -173,13 +174,13 @@ export function openRetireDialog(ui: Ui, retire: (start: string) => void): void 
   const medals = medalsFor(state);
   const now = medalMult(state);
   const after = medalMult(state, progress.medalsEarned + medals);
-  const kid = guyName(progress.prestiges + 2);
+  const kid = guyName(generationOf(state) + 1);
   let start = run.start;
 
   const facts = el('ul', 'facts',
-    el('li', '', `Medals: +${number(state, medals)}, for ${number(state, progress.medalsEarned + medals)} in total.`),
+    el('li', '', `${capitalized(level.medalWord[1])}: +${number(state, medals)}, for ${number(state, progress.medalsEarned + medals)} in total.`),
     el('li', '', `Family bonus: ${number(state, now)}x now, ${number(state, after)}x after.`),
-    el('li', '', `This run took ${formatTime(run.time)} and ${run.conquered} territories.`));
+    el('li', '', `This run took ${formatTime(run.time)} and ${places(state, run.conquered)}.`));
   const starts = el('div', 'starts');
   starts.setAttribute('role', 'radiogroup');
   starts.setAttribute('aria-label', `Where ${kid} starts`);
@@ -200,15 +201,15 @@ export function openRetireDialog(ui: Ui, retire: (start: string) => void): void 
   starts.append(...options.map((o) => o.option));
 
   openDialog('Retire as a Legend?', [
-    el('p', '', `${guyName(progress.prestiges + 1)} walks into the sunset, and ${kid} picks up a rock.`),
+    el('p', '', `${guyName(generationOf(state))} retires with a pocket full of medals, and ${kid} picks up a rock.`),
     facts,
     el('p', '', progress.prestiges > 0
-      ? 'Loot, weapons, upgrades, captains and territories start over. Medals, perks, achievements, stats and the Collection stay.'
-      : 'Loot, weapons, upgrades, captains and territories start over. Medals stay forever, and you can spend them on perks.'),
+      ? `Loot, weapons, upgrades, captains and ${level.placeWord[1]} start over. Medals, perks, achievements, stats and the Collection stay.`
+      : `Loot, weapons, upgrades, captains and ${level.placeWord[1]} start over. Medals stay forever, and you can spend them on perks.`),
     el('h3', '', `Where does ${kid} start?`),
     starts,
   ], [
     { label: 'Retire', main: true, run: () => retire(start) },
     { label: 'Not yet' },
-  ]);
+  ], { careful: true });
 }

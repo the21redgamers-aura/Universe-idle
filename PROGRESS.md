@@ -56,7 +56,19 @@
 | Feature | State |
 |---|---|
 | 60 achievements (10 secret), Morale banner, +1% loot each | passing |
-| Challenges, rebellions | not started |
+| Challenges, rebellions | not started (optional) |
+
+## Phase 5: the Solar System
+| Feature | State |
+|---|---|
+| 10 weapons, 12 worlds, 3 walls, 14 perks, 3 launch sites, achievements and news for space | passing |
+| Travel both ways, the other level keeps working by itself | passing |
+| Blorbs: landings, Attack / Defend / Loot, lost worlds | passing |
+| Pacing tests and simulator (`npm run sim -- solar`) | passing |
+| Drawings: weapons, captains, Blorbs, walls, icons, black paper | passing |
+| Map of the solar system | passing |
+| The Telescope: one zoom from the battlefield to space, about 11 seconds, can be watched again | passing |
+| Ending, lessons and words for each level | passing |
 
 Simulator with achievements on (average of 5 seeds): active 1.9 to 2.1 h, casual 2.4 to 2.5 h, check-in 4.3 to 4.5 h. First retirement 21 to 33 min. All inside the Phase 4 row of section 21.
 
@@ -135,12 +147,31 @@ Phase 4, second round for the same two test players:
 - Weapons under 0.1% of might can be folded away. Buy amounts and upgrades stay in view while the shop scrolls.
 - Perk cards say what they do. The player only plays on a computer, so new design work looks at computer sizes first.
 
+Phase 4, third round for the same two players (both satisfied: fun 8, clarity 8, looks 8 and 9, pacing 7):
+- Captains skip a bad deal: anything 10x worse than a weapon you already use, that costs a real part of the loot and that
+  you could pay for soon. An earlier, stricter version made idle play too slow, this one keeps every pacing test.
+- The retire question no longer listens to a stray Space or Enter. Space is the bonk key, so it retired Guy by accident.
+- The question about a backup code leaves by itself after 90 seconds. A star on the Legends tab says it is a good time.
+- "Falls in" says when stampedes do most of the work, because might alone does not explain the number.
+- Still open: late territories take about 8 minutes each and feel alike. Open spots help, but they asked for a choice.
+
+Phase 5:
+- The Telescope shows up on Earth after its ending and is free. The trip is saved before the scene starts.
+- Each level has its own army, loot, medals and perks. The one you leave gets its missed time when you come back, with a
+  War Report. Achievements, stats and the family count everywhere, so the next Guy after Guy V in space is Guy VI.
+- Defending pays a gift worth 60 seconds of loot, so Defend is never only a loss. Blorbs never land while you are away.
+- A lost world only pauses its loot bonus. It costs 25% of its first damage to take back, and the army does that alone.
+- Space has its own paper. The dark mode setting only changes Earth.
+- `src/ui/art/looks.ts` is the one place that says what a level looks like. A new level needs an entry there, a data file
+  and its drawings.
+
 ## How it is checked in a browser
 Set `CHROME_PATH`, run `npm run build`, then:
 - `node scripts/check.mjs` uses the built game: keyboard, touch, holding, sieges, drops, saves, codes, erase, two tabs,
   blocked storage, reduced motion, opening the file directly, text and button sizes.
 - `node scripts/playthrough.mjs 1366` (or 768, 360) plays from the first bonk to the first retirement at 40x speed.
 - `node scripts/whole-game.mjs .shots Rome` plays the entire game to the last territory at 50x speed (about 5 minutes).
+- `node scripts/whole-game.mjs .shots Volcano solar` does the same for the solar system (about 2 minutes).
 - `node scripts/shots.mjs .shots` takes screenshots of 18 moments at 360, 768 and 1366 wide.
 - `node scripts/fps.mjs` measures the frame rate with a full army.
 - `node scripts/gallery.mjs .shots/gallery.png` takes a picture of every drawing. `gallery.html` shows them in dev.

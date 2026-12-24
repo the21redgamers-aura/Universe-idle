@@ -35,6 +35,9 @@ const LATE = {
   perks: ['rockCollection', 'familyBusiness', 'loyalCaptains', 'quartermaster', 'biggerLadder'],
 };
 
+const SPACE = { level: 'solar', weapons: [60, 45, 30, 15, 4], conquered: 5, loot: 5e5, captains: 3, upgrades: 2 };
+const SPACE_LATE = { level: 'solar', weapons: [160, 150, 130, 110, 90, 70, 50, 32, 14, 3], conquered: 9, loot: 4e10, captains: 8, upgrades: 4, prestiges: 4, medals: 300, perks: ['moonRocks', 'spaceBusiness', 'autoDefend'] };
+
 export { codeFor, moment };
 export const MOMENTS = {
   start: {},
@@ -54,5 +57,17 @@ export const MOMENTS = {
   collection: { state: () => moment(LATE), after: async (page) => { await openTab('More')(page); await page.getByRole('button', { name: 'Collection' }).click(); } },
   stats: { state: () => moment(LATE), after: async (page) => { await openTab('More')(page); await page.getByRole('button', { name: 'Stats' }).click(); } },
   settings: { state: () => moment(LATE), after: async (page) => { await openTab('More')(page); await page.getByRole('button', { name: 'Settings' }).click(); } },
+  telescope: { state: () => moment({ ...LATE, conquered: 25 }) },
+  space: { state: () => moment({ level: 'solar' }) },
+  spaceMiddle: { state: () => moment(SPACE) },
+  spaceLate: { state: () => moment(SPACE_LATE) },
+  spaceSiege: { state: () => { const state = moment({ ...SPACE_LATE, weapons: [90, 75, 60, 45, 30, 12, 2], conquered: 7 }); state.settings.autoSiege = false; return state; }, after: async (page) => { await page.locator('.siege-button').click(); } },
+  landing: { state: () => moment({ ...SPACE, landingLeft: 24 }) },
+  lost: { state: () => moment({ ...SPACE, lost: true }) },
+  spaceLegends: { state: () => moment(SPACE_LATE), after: openTab('Legends') },
+  spaceRetire: { state: () => moment({ ...SPACE_LATE, conquered: 10 }), after: async (page) => { await openTab('Legends')(page); await page.locator('#retire').click(); } },
+  spaceHelp: { state: () => moment(SPACE_LATE), after: openTab('More') },
+  whereTo: { state: () => moment(SPACE), after: async (page) => page.locator('.elsewhere').click() },
+  spaceWon: { state: () => { const state = moment({ ...SPACE_LATE, conquered: 12 }); state.progress.notesDone.world = false; return state; } },
   won: { state: () => { const state = moment({ ...LATE, conquered: 25 }); state.progress.notesDone.world = false; return state; } },
 };

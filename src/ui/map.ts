@@ -1,43 +1,34 @@
-/** Earth, drawn by a kid from memory. Taken land gets scribbled in, the current target wiggles. */
+/** The map, drawn by a kid from memory: Earth, or the solar system. Taken land gets scribbled in, the current target wiggles. */
 import { conquestOrder, currentTarget, secondsToCapture, startOf, type Territory } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import { levelOf } from '../engine/state.ts';
-import { doodle, type Doodle } from './art/pen.ts';
-import { COASTLINES, FLAG_SPOTS, LANDS, WORLD_SIZE } from './art/world.ts';
+import { lookOf, type MapArt } from './art/looks.ts';
+import { doodle, type Pen } from './art/pen.ts';
+import { WORLD_SIZE } from './art/world.ts';
 import { withCard } from './cards.ts';
 import { Bar, el, setClass, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
-import { number } from './words.ts';
+import { lostWorld, number } from './words.ts';
 
-const pathOf = (art: Doodle): string => art.frames[0].map((part) => part.d).join('');
-const land = (points: number[], ink: 'gray' | 'blue'): Doodle => doodle((p) => p.blob(points, { ink }), ink, 2.2);
+const pathOf = (draw: (p: Pen) => void): string => doodle(draw, 'gray', 2.2).frames[0].map((part) => part.d).join('');
 
-function middle(points: number[]): [number, number] {
-  let x = 0;
-  let y = 0;
-  for (let i = 0; i < points.length; i += 2) {
-    x += points[i];
-    y += points[i + 1];
-  }
-  return [(x * 2) / points.length, (y * 2) / points.length];
-}
-
-function worldSvg(): string {
+function worldSvg({ title, backdrop, orbits, lands, details, flags }: MapArt): string {
   const [width, height] = WORLD_SIZE;
-  const coasts = COASTLINES.map((points) => `<path class="coast" d="${pathOf(land(points, 'gray'))}"/>`).join('');
-  const lands = Object.entries(LANDS).map(([id, points]) => {
-    const [x, y] = FLAG_SPOTS[id] ?? middle(points);
-    const d = pathOf(land(points, 'blue'));
+  const coasts = backdrop.map(({ draw, look }) => `<path class="${look}" d="${pathOf(draw)}"/>`).join('');
+  const shapes = Object.entries(lands).map(([id, draw]) => {
+    const [x, y] = flags[id];
+    const d = pathOf(draw);
     return `<g class="land" id="land-${id}" tabindex="-1" role="img">
       <circle class="land-hit" cx="${x}" cy="${y}" r="30"/>
       <path class="land-shape" d="${d}"/><path class="land-scribble" d="${d}"/>
+      ${details[id] ? `<path class="land-detail" d="${pathOf(details[id])}"/>` : ''}
       <path class="land-flag" d="M${x} ${y + 6}l-1-32c8-6 14 3 24-2l0 15c-9 4-15-4-23 1"/>
     </g>`;
   }).join('');
-  return `<svg viewBox="0 0 ${width} ${height}" class="world" role="group" aria-label="Map of the world. Use the arrow keys to look around.">
+  return `<svg viewBox="0 0 ${width} ${height}" class="world" role="group" aria-label="${title}. Use the arrow keys to look around.">
     <defs><pattern id="scribble" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)">
       <path d="M0 3.5q3-2 5.5 0t5.5 0M0 9q3-1.6 5.5 0t5.5 0" class="scribble-line"/></pattern></defs>
-    ${coasts}${lands}</svg>`;
+    ${orbits ? `<path class="orbit" d="${pathOf(orbits)}"/>` : ''}${coasts}${shapes}</svg>`;
 }
 
 export function createMap(ui: Ui): Part {
@@ -45,7 +36,7 @@ export function createMap(ui: Ui): Part {
   const bar = new Bar('red');
   const status = el('div', 'map-status');
   const world = el('div', 'map-world');
-  world.innerHTML = worldSvg();
+  world.innerHTML = worldSvg(lookOf(ui.game.state.levelId).map);
   const diary = el('ol', 'diary');
   const root = el('section', 'panel map', el('div', 'map-now', title, bar.root, status), world, diary);
   root.setAttribute('aria-label', 'Map');
@@ -60,6 +51,7 @@ export function createMap(ui: Ui): Part {
       const { numbers } = levelOf(state);
       const gives = `Worth +${formatPercent(territory.capital ? numbers.capitalBonus : numbers.normalTerritoryBonus)} loot for the rest of this run.`;
       const title = `${territory.name}${territory.capital ? ' (capital)' : ''}`;
+      if (territory.position === state.run.lost) return { title, lines: [`${levelOf(state).invaders!.name} are sitting on it, so its loot bonus is paused. Your army is taking it back.`, gives] };
       if (territory.position < state.run.conquered) return { title, lines: [`<i>${territory.captureLine}</i>`, gives] };
       if (territory.position === state.run.conquered) return { title, lines: ['You are fighting for this one right now.', targetLine(ui), gives] };
       return {
@@ -87,11 +79,11 @@ export function createMap(ui: Ui): Part {
       const { state } = ui.game;
       const target = currentTarget(state);
       const total = conquestOrder(state).length;
-      setText(title, target ? `${target.name}${target.capital ? ', a capital' : ''}` : 'The whole world is yours');
+      setText(title, target ? `${target.name}${target.capital ? ', a capital' : ''}` : `${levelOf(state).name} is all yours`);
       setText(status, target ? targetLine(ui) : `${total} of ${total} taken.`);
       bar.set(target ? (target.capital ? (state.run.siege?.damage ?? 0) / state.run.wall : state.run.territoryDamage / target.health) : 1);
 
-      const key = `${state.run.start}/${state.run.conquered}`;
+      const key = `${state.run.start}/${state.run.conquered}/${state.run.lost}`;
       if (key === drawnFor) return;
       drawnFor = key;
       const order = conquestOrder(state);
@@ -101,9 +93,10 @@ export function createMap(ui: Ui): Part {
         const now = territory === target;
         setClass(node, 'taken', taken);
         setClass(node, 'target', now);
+        setClass(node, 'lost', territory.position === state.run.lost);
         setClass(node, 'capital', territory.capital);
         node.setAttribute('tabindex', now || (!target && territory.position === 0) ? '0' : '-1');
-        node.setAttribute('aria-label', `${territory.name}, ${taken ? 'yours' : now ? 'under attack' : 'not yours yet'}`);
+        node.setAttribute('aria-label', `${territory.name}, ${territory.position === state.run.lost ? 'lost for now' : taken ? 'yours' : now ? 'under attack' : 'not yours yet'}`);
       }
       // The target is drawn last, so its wiggle is never under a neighbor.
       if (target) lands.get(target.id)!.parentElement!.append(lands.get(target.id)!);
@@ -118,6 +111,8 @@ function targetLine(ui: Ui): string {
   const { run } = state;
   const target = currentTarget(state);
   if (!target) return '';
+  const lost = lostWorld(state);
+  if (lost && !run.siege) return `${lost.name}: ${lost.status}.`;
   if (target.capital) {
     if (run.siege) return `Siege! ${formatTime(run.siege.left)} left.`;
     return `${target.wall}: ${number(state, run.wall)} wall health left. The guys with spoons are digging.`;

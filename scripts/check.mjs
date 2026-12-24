@@ -10,6 +10,7 @@ const LATE = {
   weapons: [210, 200, 190, 180, 170, 160, 150, 140, 130, 120, 110, 100, 90, 80, 70, 60, 45, 32, 12, 2], conquered: 21, loot: 4e19,
   captains: 16, upgrades: 4, prestiges: 8, medals: 900, perks: ['rockCollection', 'loyalCaptains'],
 };
+const SPACE = { level: 'solar', weapons: [60, 45, 30, 15, 4], conquered: 5, loot: 5e5, captains: 3, upgrades: 2 };
 const WIDE = { viewport: { width: 1366, height: 768 } };
 const PHONE = { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true };
 
@@ -185,7 +186,8 @@ const CHECKS = {
     await wait(200);
     const state = await hideThen(page);
     is(state.run.conquered === 22 && state.run.nukeCooldown > 590, 'the Big Red Button did nothing');
-    is(/yours!/.test(await page.locator('.message').first().innerText()), 'no capture line');
+    // An achievement may get the word first.
+    await page.waitForFunction(() => /yours!/.test(document.querySelector('.messages').innerText), null, { timeout: 6000 }).catch(() => is(false, 'no capture line'));
   }],
   'the tutorial shows one lesson at a time, points at it, and can be replayed': [WIDE, null, async (page) => {
     for (let i = 0; i < 12; i++) { await page.keyboard.press('Space'); await wait(75); }
@@ -411,6 +413,63 @@ const CHECKS = {
     await page.getByRole('button', { name: 'Achievements' }).click();
     await wait(200);
     is(await page.locator('.achievements .done').count() > before, 'achievements are not saved');
+  }],
+  'Space never retires anyone by accident': [WIDE, LATE, async (page) => {
+    await tab(page, 'Legends');
+    await page.locator('#retire').click();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
+    await wait(200);
+    is(await page.locator('.dialog').isVisible(), 'a stray key closed the question');
+    is((await hideThen(page)).progress.prestiges === 8, 'a stray key retired Guy');
+  }],
+  'the Telescope: zoom out, land in space, and nothing on Earth is lost': [WIDE, { ...LATE, conquered: 25 }, async (page) => {
+    const before = await hideThen(page);
+    await page.locator('.telescope-button').click();
+    await wait(300);
+    // The trip is saved before the show starts.
+    is((await hideThen(page)).levelId === 'solar', 'the trip was not saved first');
+    is(await page.locator('.reveal').isVisible(), 'no zoom');
+    await page.keyboard.press('Space');
+    is(await page.locator('.reveal').isVisible(), 'Space skipped the best part');
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await wait(1000);
+    await page.getByRole('button', { name: 'Bonk (in space).' }).click();
+    await wait(300);
+    is(!(await page.locator('.reveal').count()), 'the scene stays');
+    is(await page.evaluate(() => document.documentElement.classList.contains('space')), 'the paper is not black');
+    is(await page.locator('.telescope-button').isHidden(), 'the Telescope is still there');
+    for (let i = 0; i < 12; i++) { await page.keyboard.press('Space'); await wait(75); }
+    is(await page.locator('.weapon b, .weapon .weapon-name').first().innerText() === 'Space Rock', 'the shop still sells Earth weapons');
+    // Straight back home.
+    await page.locator('.elsewhere').click();
+    await page.locator('.dialog .start', { hasText: 'Earth' }).click();
+    await wait(300);
+    const after = await hideThen(page);
+    is(after.levelId === 'earth' && after.run.conquered === 25, 'Earth was lost');
+    is(after.progress.medalsEarned === before.progress.medalsEarned && after.progress.perks.length === before.progress.perks.length, 'medals or perks were lost');
+    is(after.run.owned.every((count, i) => count >= before.run.owned[i]), 'the army shrank');
+    is(after.parked.solar.run.owned.length === 10, 'the solar system was not kept');
+    is(!(await page.evaluate(() => document.documentElement.classList.contains('space'))), 'Earth is still on black paper');
+    await page.reload();
+    await wait(500);
+    is(await page.locator('.elsewhere').isVisible(), 'the way back to space is gone after a refresh');
+  }],
+  'a landing: warned, blocked, paid': [WIDE, { ...SPACE, landingLeft: 6 }, async (page) => {
+    is(/Blorbs land on Mars in \ds/.test(await page.locator('.landing').innerText()), 'no warning');
+    await page.getByRole('button', { name: 'Defend' }).click();
+    await wait(150);
+    is((await page.locator('.landing').innerText()).includes('You are ready'), 'Defend does not show');
+    await page.waitForFunction(() => document.querySelector('.messages')?.innerText.includes('gift'), null, { timeout: 9000 });
+    const state = await hideThen(page);
+    is(state.stats.landingsBlocked === 1 && state.run.lost === -1, 'the landing was not blocked');
+  }],
+  'a lost world comes back by itself': [WIDE, { ...SPACE, lost: true }, async (page) => {
+    is((await page.locator('.land.lost').count()) === 1, 'the map does not show the lost world');
+    is((await page.locator('.target-name, .target b').first().innerText()).includes('Blorbs on Mars'), 'the enemy box does not say who is there');
+    await page.waitForFunction(() => document.querySelector('.messages')?.innerText.includes('yours again'), null, { timeout: 12000 });
+    const state = await hideThen(page);
+    is(state.run.lost === -1 && state.run.conquered === 5, 'the world did not come back');
   }],
   'text and button sizes on a phone': [PHONE, LATE, async (page) => {
     for (const name of ['Army', 'Map', 'Legends', 'More']) {

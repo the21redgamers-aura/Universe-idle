@@ -1,6 +1,7 @@
 /** The silly defenders of each territory, in red pen. They are drawn facing right and flipped on the battlefield. */
 import { beast, face, hats, HEAD, stickman, type Pose } from './figures.ts';
 import { doodle, type Doodle, type Pen } from './pen.ts';
+import { SPACE_DEFENDERS } from './space.ts';
 
 const person = (p: Pen, pose: Pose, hat?: () => void): void =>
   stickman(p, pose, hat && { hat: () => { p.at(HEAD.x + (pose.lean ?? 3), HEAD.y, hat); } });
@@ -24,6 +25,7 @@ function penguin(p: Pen, king = false): void {
 }
 
 const DEFENDERS: Record<string, (p: Pen) => void> = {
+  ...SPACE_DEFENDERS,
   // ---- Europe
   italy: (p) => {
     // A colander makes a fine helmet.

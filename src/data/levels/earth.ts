@@ -443,4 +443,18 @@ export const EARTH: LevelDef = {
   achievements: EARTH_ACHIEVEMENTS,
   news: EARTH_NEWS,
   captainLines: EARTH_CAPTAIN_LINES,
+  quietLines: [
+    'It rained once. The army hid under one umbrella.',
+    'Someone taught the troops a card game. Nobody agrees on the rules.',
+    'A dog visited the camp. It was the best part of the day.',
+    'Lunch was soup. Then it was soup again.',
+    'Guy practiced holding the rock with the other hand.',
+    'The troops named a cloud. The cloud left.',
+  ],
+  goodbye: '{guy} walks into the sunset with {medals}.',
+  ending: {
+    start: 'It started with one guy and one rock.',
+    text: 'Emperor Gregory would like his fish back. He also left something on the roof of his palace: a telescope. It is free.',
+    button: 'I own the world',
+  },
 };

@@ -4,9 +4,10 @@
  */
 import { RULES } from '../data/rules.ts';
 import type { SpecialKind } from '../data/types.ts';
-import { atCapital, canPrestige, offers, perkTotals } from '../engine/formulas.ts';
-import { formatPercent, formatTime } from '../engine/num.ts';
-import { levelOf, type GameState } from '../engine/state.ts';
+import { atCapital, canPrestige, conquestOrder, landingGift, offers, perkTotals, stanceOf } from '../engine/formulas.ts';
+import { newLevelWaiting } from '../engine/travel.ts';
+import { format, formatPercent, formatTime } from '../engine/num.ts';
+import { buyerName, levelOf, type GameState } from '../engine/state.ts';
 
 export interface LessonContext {
   /** There is a keyboard and a mouse, so talk about keys. */
@@ -33,6 +34,8 @@ export interface Lesson {
   stays?: boolean;
   /** Only listed on the How to play page. */
   quiet?: boolean;
+  /** Left out on levels that do not have it at all. */
+  exists?: (state: GameState) => boolean;
 }
 
 const owned = (state: GameState): number => state.run.owned.reduce((sum, count) => sum + count, 0);
@@ -51,7 +54,7 @@ function specialLesson(kind: SpecialKind, title: string, point: string[] = []): 
     return `${plural} have a special trick. ${special!.name}: ${special!.text}`;
   };
   return {
-    id: kind, title, note: text, more: text, ready: (s) => index(s) >= 0 && s.run.owned[index(s)] > 0,
+    id: kind, title, note: text, more: text, exists: (s) => index(s) >= 0, ready: (s) => index(s) >= 0 && s.run.owned[index(s)] > 0,
     point: [...point, `.weapon[data-special="${kind}"]`, '.tab-army'],
   };
 }
@@ -61,7 +64,7 @@ export const LESSONS: Lesson[] = [
     id: 'goal', title: 'The goal', quiet: true,
     ready: (s) => has(s, 'map'),
     note: () => '',
-    more: (s) => `Take over all ${levelOf(s).numbers.territoryHealth.length} territories with one guy, one rock and a growing pile of helpers. You will not do it in one go. Guys retire, and their kids start over much stronger.`,
+    more: (s) => `Take over all ${levelOf(s).numbers.territoryHealth.length} ${levelOf(s).placeWord[1]} with one guy, one rock and a growing pile of helpers. You will not do it in one go. Guys retire, and their kids start over much stronger.`,
   },
   {
     id: 'bonk', title: 'Bonking', quiet: true,
@@ -108,8 +111,8 @@ export const LESSONS: Lesson[] = [
   {
     id: 'map', title: 'The map',
     ready: (s) => has(s, 'map'), used: (_, c) => c.tab === 'map', point: ['.land.target', '.tab-map'],
-    note: (s) => `You took a whole country! Take all ${levelOf(s).numbers.territoryHealth.length} to win. The red one is next.`,
-    more: (s) => `Each territory you hold gives ${formatPercent(levelOf(s).numbers.normalTerritoryBonus)} more loot, and each capital gives ${formatPercent(levelOf(s).numbers.capitalBonus)}. Your army moves on to the next one by itself.`,
+    note: (s) => `You took a whole ${s.levelId === 'earth' ? 'country' : levelOf(s).placeWord[0]}! Take all ${levelOf(s).numbers.territoryHealth.length} to win. The red one is next.`,
+    more: (s) => `Each ${levelOf(s).placeWord[0]} you hold gives ${formatPercent(levelOf(s).numbers.normalTerritoryBonus)} more loot, and each capital gives ${formatPercent(levelOf(s).numbers.capitalBonus)}. Your army moves on to the next one by itself.`,
   },
   {
     id: 'siege', title: 'Sieges',
@@ -127,7 +130,7 @@ export const LESSONS: Lesson[] = [
     id: 'chance', title: 'Open spots',
     ready: (s) => s.run.chanceLeft > 0 || s.stats.chancesHit > 0, used: (s) => s.stats.chancesHit > 0, urgent: true, stays: true,
     note: (_, c) => `They dropped their guard! Hit the glowing spot${c.keyboard ? ', or press its letter,' : ''} for a huge hit.`,
-    more: () => `When something takes a while, a glowing spot shows up every ${RULES.chance.everySeconds} seconds or so. A hit takes ${formatPercent(RULES.chance.healthShare)} off a territory at once, or ${formatPercent(RULES.chance.wallShare)} off a wall. It only happens while you are here.`,
+    more: (s) => `When something takes a while, a glowing spot shows up every ${RULES.chance.everySeconds} seconds or so. A hit takes ${formatPercent(RULES.chance.healthShare)} off a ${levelOf(s).placeWord[0]} at once, or ${formatPercent(RULES.chance.wallShare)} off a wall. It only happens while you are here.`,
   },
   {
     id: 'siegeCamp', title: 'Lost a siege?',
@@ -149,7 +152,7 @@ export const LESSONS: Lesson[] = [
     id: 'captainWorks', title: 'Captains at work',
     ready: (s) => s.run.captains.some(Boolean), point: ['.switches', '.captain:not([hidden])', '.tab-army'],
     note: () => 'Your captain now shops for you, even while you are away. This button gives them a break.',
-    more: () => `Captains only spend ${share} of your loot at a time, so there is always something left for you to spend. Turn one off with the portrait, or all of them with the Captains button.`,
+    more: () => `Captains only spend ${share} of your loot at a time, and skip bad deals, so there is always something left for you. Turn one off with the portrait, or all of them with the Captains button.`,
   },
   {
     id: 'teamUps', title: 'Team-ups',
@@ -200,16 +203,58 @@ export const LESSONS: Lesson[] = [
     more: () => '"To next upgrade" buys just enough to unlock the next upgrade of that weapon. "Max" spends everything you have.',
   },
   {
-    id: 'quartermaster', title: 'The Quartermaster',
+    id: 'quartermaster', title: 'Upgrades that buy themselves',
     ready: (s) => perkTotals(s).quartermaster, point: ['.switches', '.tab-army'],
-    note: () => 'The Quartermaster now buys cheap upgrades for you. This button turns that off.',
-    more: () => `The Quartermaster buys upgrades, team-ups and captains whenever they cost ${share} of your loot or less, even while you are away.`,
+    note: (s) => `The ${buyerName(s)} now buys cheap upgrades for you. This button turns that off.`,
+    more: (s) => `The ${buyerName(s)} buys upgrades, team-ups and captains whenever they cost ${share} of your loot or less, even while you are away.`,
   },
   specialLesson('trample', 'Stampedes'),
   specialLesson('wallBreaker', 'Wall Breakers'),
   specialLesson('cargoHold', 'Bigger crates'),
   specialLesson('pickupCrew', 'Pickup Crew'),
   specialLesson('bigRedButton', 'The Big Red Button', ['.red-button']),
+  {
+    id: 'telescope', title: 'The Telescope',
+    exists: (s) => levelOf(s).next !== undefined,
+    ready: (s) => levelOf(s).next !== undefined && has(s, 'world'), used: (s) => newLevelWaiting(s) === null, point: ['.telescope-button'], stays: true, urgent: true,
+    note: () => 'Everything here is yours. So, what else is out there? The Telescope is free. Have a look.',
+    more: (s) => `Taking all of ${levelOf(s).name} opens the next place, with new weapons, new captains and new trouble. This one stays yours and keeps running.`,
+  },
+  {
+    id: 'travel', title: 'Going back and forth',
+    exists: (s) => Object.keys(s.parked).length > 0,
+    ready: (s) => Object.keys(s.parked).length > 0 && has(s, 'shop'), point: ['.elsewhere'],
+    note: () => 'Your old home keeps running while you are here. This button takes you back for a visit.',
+    more: () => 'Each place has its own army, loot, medals and perks. The one you leave works on, just like when the game is closed, and reports to you when you return.',
+  },
+  {
+    id: 'stance', title: 'Attack, Defend or Loot',
+    exists: (s) => levelOf(s).invaders !== undefined,
+    ready: (s) => has(s, 'stance'), point: ['.stances'], stays: true, used: (s) => s.run.stance !== 'attack',
+    note: (s) => `${levelOf(s).invaders!.name} are in the area. You can now pick how your army fights: Attack, Defend or Loot. Switch any time, for free.`,
+    more: (s) => {
+      const { attack, defend, loot } = levelOf(s).invaders!.stances;
+      return `Attack: ${attack.text} Defend: ${defend.text} Loot: ${loot.text}`;
+    },
+  },
+  {
+    id: 'landing', title: 'Uninvited guests',
+    exists: (s) => levelOf(s).invaders !== undefined,
+    ready: (s) => s.run.landingLeft > 0 || s.stats.landingsBlocked > 0, urgent: true, stays: true, point: ['.stances'],
+    used: (s) => s.run.landingLeft <= 0 || Boolean(stanceOf(s)?.blocks),
+    note: (s) => `${levelOf(s).invaders!.name} want to land on ${conquestOrder(s)[Math.max(0, s.run.landingOn)].name}! Switch to Defend before the timer runs out.`,
+    more: (s) => {
+      const { name, everySeconds, warnSeconds } = levelOf(s).invaders!;
+      return `${name} show up every ${everySeconds.map((t) => t / 60).join(' to ')} minutes, with ${warnSeconds} seconds of warning. If you are on Defend when they land, they leave a gift, right now ${format(landingGift(s), s.settings.numberStyle)} loot. They never come while you are away.`;
+    },
+  },
+  {
+    id: 'lostWorld', title: 'Taking a world back',
+    exists: (s) => levelOf(s).invaders !== undefined,
+    ready: (s) => s.run.lost >= 0 || s.stats.worldsRetaken > 0, urgent: true, used: (s) => s.run.lost < 0,
+    note: () => 'They moved in on one of your worlds. No harm done: your army takes it back first, and then carries on.',
+    more: (s) => `A lost world stops giving its loot bonus until you take it back. That takes ${formatPercent(levelOf(s).invaders!.retakeShare)} of the damage it took the first time, and your army does it by itself.`,
+  },
   {
     id: 'away', title: 'Closing the game', quiet: true,
     ready: (s) => has(s, 'rates'),
@@ -222,7 +267,7 @@ export const lessonDone = (state: GameState, id: string): boolean => Boolean(sta
 
 /** Lessons for the How to play page. Things you have not met stay a surprise. */
 export function knownLessons(state: GameState): Lesson[] {
-  return LESSONS.filter((lesson) => lessonDone(state, lesson.id) || lesson.ready(state));
+  return LESSONS.filter((lesson) => (lesson.exists?.(state) ?? true) && (lessonDone(state, lesson.id) || lesson.ready(state)));
 }
 
 /**

@@ -4,7 +4,7 @@ import { doFeat } from '../engine/achievements.ts';
 import { nextHeadline } from '../engine/news.ts';
 import type { Rng } from '../engine/rng.ts';
 import { levelOf } from '../engine/state.ts';
-import { captainArt } from './art/captains.ts';
+import { captainArt } from './art/looks.ts';
 import { toSvg } from './art/pen.ts';
 import { button, el, setHidden, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
@@ -33,7 +33,7 @@ export function createTicker(ui: Ui): Part {
     const { captain } = headline;
     setHidden(tag, captain !== undefined);
     setHidden(face, captain === undefined);
-    if (captain !== undefined) face.innerHTML = toSvg(captainArt(captain));
+    if (captain !== undefined) face.innerHTML = toSvg(captainArt(state.levelId, captain));
     // The name goes in the same text, so long names still leave room for the line on a phone.
     setText(text, captain === undefined ? headline.text : `${levelOf(state).weapons[captain].captain}: "${headline.text}"`);
     // Slide in again.

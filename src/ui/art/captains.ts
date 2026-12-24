@@ -1,5 +1,5 @@
 /** Portraits of the 20 captains: head and shoulders, head centered on 0,0 with radius 24. */
-import { doodle, type Doodle, type Pen } from './pen.ts';
+import type { Pen } from './pen.ts';
 
 const W = 2.4;
 
@@ -23,7 +23,7 @@ const flat = (pen: Pen): void => { pen.line([-6, 14, 9, 13], { width: W }); };
 const grin = (pen: Pen): void => { pen.blob([-11, 9, 1, 12, 13, 8, 9, 18, 0, 20, -7, 17], { width: W }).line([-9, 13, 11, 13], { width: 1.6 }); };
 const brows = (pen: Pen, tilt: number): void => { pen.line([-13, -11 - tilt, -2, -11 + tilt], { width: 3.4 }).line([4, -11 + tilt, 15, -11 - tilt], { width: 3.4 }); };
 
-const CAPTAINS: ((pen: Pen) => void)[] = [
+export const CAPTAINS: ((pen: Pen) => void)[] = [
   // Gary: rock on his head, no idea why.
   (p) => { shoulders(p); head(p); eyes(p); nose(p); smile(p); p.shape([-16, -23, -13, -36, 0, -42, 14, -37, 18, -24, 2, -20]).line([0, -41, 3, -31, 17, -26], { width: 2 }); p.line([-24, 2, -29, 0, -28, 9, -23, 9], { width: W }); },
   // Linda from Branch Management: bun held up by a twig, glasses, name tag.
@@ -65,8 +65,3 @@ const CAPTAINS: ((pen: Pen) => void)[] = [
   // BOLT-ON 3000
   (p) => { p.shape([-36, 56, -34, 36, 36, 36, 38, 56]).rect(-8, 27, 18, 9).circle(1, 47, 5, { fill: 'yellow', width: 2 }); p.rect(-28, -26, 58, 53).rect(-20, -15, 42, 14, { fill: 'main' }).dot(-8, -8, 4.4, 'yellow').dot(11, -8, 4.4, 'yellow'); p.rect(-14, 9, 30, 9, { width: W }); for (const x of [-7, 1, 9]) p.line([x, 9, x, 18], { width: 1.8 }); p.rect(-36, -8, 8, 16, { fill: 'main' }).rect(30, -8, 8, 16, { fill: 'main' }).line([1, -26, 1, -38]).circle(1, -43, 5.5, { fill: 'red' }); },
 ];
-
-const cache: Doodle[] = [];
-export function captainArt(i: number): Doodle {
-  return (cache[i] ??= doodle(CAPTAINS[i]));
-}
