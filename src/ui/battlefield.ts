@@ -4,7 +4,7 @@ import type { GameEvent } from '../engine/events.ts';
 import { atCapital, conquestOrder, currentTarget, might, retakeHealth, type Territory } from '../engine/formulas.ts';
 import { format } from '../engine/num.ts';
 import { generationOf, levelOf, type GameState } from '../engine/state.ts';
-import { defenderArt } from './art/defenders.ts';
+import { defenderArt, friendArt } from './art/defenders.ts';
 import { COLORS, WOBBLE_FRAMES, wobbleFrame, type Doodle } from './art/pen.ts';
 import {
   burstArt, crateArt, flagArt, gooseArt, guyArt, looksOf, poofArt, spoonGuyArt,
@@ -469,6 +469,18 @@ export class Battlefield {
     ctx.stroke();
   }
 
+  /** The friend who walks next to Guy, a step behind him. */
+  private drawFriend(unit: number, frame: number): void {
+    const { starFriend } = this.state.progress;
+    if (!starFriend) return;
+    const art = friendArt(starFriend);
+    const [left, , right] = art.box;
+    // The whale has to fit too.
+    const scale = Math.min(0.52, 62 / (right - left)) * (unit / 100);
+    const hop = this.motion.still ? 0 : Math.abs(Math.sin(this.now / 260)) * unit * 0.05;
+    this.sprites.draw(this.ctx, art, this.guyX - unit * 0.46, this.height * GROUND + 9 - hop, scale, frame);
+  }
+
   /** Chalk dust, always in the same places. */
   private drawStars(): void {
     const { ctx } = this;
@@ -543,6 +555,7 @@ export class Battlefield {
       const back = since < stay ? 0 : easeOut((since - stay) / 260);
       x = this.strikeX() + (this.guyX - this.strikeX()) * back;
     }
+    this.drawFriend(unit, frame);
     const breathe = this.motion.still ? 0 : Math.sin(this.now / 420) * 0.012;
     this.sprites.draw(this.ctx, guyArt(this.looks, pose, lookOf(this.state.levelId).space), x, this.height * GROUND, unit / 100, frame, {
       stretch: pose === 'idle' ? 1 + breathe : stretch,

@@ -79,8 +79,32 @@
   --aim: #6b3a3c;
   --veil: #000000a6;
 }
+/* The galaxy is the same space on purple paper. */
+:root.space.galaxy {
+  --paper: #231a38;
+  --line: #231a38;
+  --margin: #43365f;
+  --blue: #a9d4ff;
+  --red: #ff9fb2;
+  --gray: #dfd8ec;
+  --yellow: #ffe07a;
+  --green: #8fe8c0;
+  --pink: #c987bb;
+  --faint: #6d5f8c;
+  --blue-light: #6f92cc;
+  --red-light: #b8657b;
+  --note: #4a3d5e;
+  --note-ink: #f8eeff;
+  --sheet: #231a38f2;
+  --off: #2f2549;
+  --off-ink: #b9add0;
+  --coast: #2d2347;
+  --coast-line: #6d5f8c;
+  --aim: #6e3855;
+  --veil: #0d0718a6;
+}
 /* Yellow stays yellow on dark paper, so whatever lies on it goes back to the dark inks. */
-:is(.dark, .space) :is(.tag, .big.main, .big.ready, .offer.ready, .buy[aria-disabled='false'], .good-time, .perk.ready, .card-action:not([aria-disabled='true']), .start[aria-checked='true']) {
+:is(.dark, .space) :is(.tag, .big.main, .big.ready, .offer.ready, .topic.ready, .friend.star, .buy[aria-disabled='false'], .good-time, .perk.ready, .card-action:not([aria-disabled='true']), .start[aria-checked='true']) {
   --blue: #1f3fae; --red: #c01e25; --gray: #4a4b4f; --green: #14693a; --paper: #fdfdfb; --faint: #a99c4e; --blue-light: #4f67b8; --red-light: #c94d52; --pink: #f6b8bd;
   --off-ink: #5a5640; color: #333;
 }
@@ -243,6 +267,7 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .page[data-tab='army'] .panel:not(.army),
 .page[data-tab='map'] .panel:not(.map),
 .page[data-tab='captains'] .panel:not(.captains),
+.page[data-tab='extra'] .panel:not(.extra),
 .page[data-tab='scrapbook'] .panel:not(.scrapbook),
 .page[data-tab='legends'] .panel:not(.legends),
 .page[data-tab='more'] .panel:not(.more) { display: none; }
@@ -374,6 +399,7 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .scribble-line { fill: none; stroke: var(--blue); stroke-width: 2.4; }
 .land-flag { display: none; fill: var(--yellow); stroke: var(--blue); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .sun { fill: var(--yellow); stroke: var(--gray); stroke-width: 2; opacity: 0.85; }
+.arm { fill: var(--pink); opacity: 0.22; }
 .home { fill: #3f6db3; stroke: var(--gray); stroke-width: 2; }
 .home-land { fill: var(--green); }
 .land-detail, .orbit { fill: none; stroke: var(--gray); stroke-width: 2.4; stroke-linecap: round; pointer-events: none; }
@@ -411,6 +437,33 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .perk[aria-disabled='true']:not(.has) .perk-art { opacity: 0.5; }
 .perk.ready { background: var(--yellow); }
 .perk.has .perk-price { margin-top: 2px; padding: 1px 13px 2px; color: var(--green); border: 2px solid var(--green); border-radius: 50% 46% 52% 48%; }
+
+/* ---------------------------------------------------------------- friends and the Lab */
+
+.lab { margin-bottom: 14px; }
+.lab-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 6px; }
+.lab-head .mode { margin-left: auto; }
+.ideas { font-size: 19px; font-variant-numeric: tabular-nums; }
+.ideas-art { width: 30px; height: 34px; }
+.ideas-art svg, .friend-art svg { width: 100%; height: 100%; }
+.branches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.branch { display: grid; align-content: start; gap: 14px; }
+.topic { position: relative; display: grid; gap: 1px; align-content: start; min-height: 84px; padding: 6px 9px; text-align: left; line-height: 1.12; background: var(--sheet); border: 2px solid var(--gray); border-radius: var(--wonky); cursor: pointer; }
+.topic + .topic::before { content: ''; position: absolute; top: -15px; left: 50%; height: 12px; border-left: 3px solid var(--faint); }
+.topic.has + .topic::before { border-color: var(--green); }
+.topic b { color: var(--blue); }
+.topic-does, .topic-price { font-size: 15px; }
+.topic.locked { border-style: dashed; border-color: var(--faint); color: var(--off-ink); }
+.topic.ready, .friend.star { background: var(--yellow); border-color: var(--gray); color: #333; }
+.topic.has { border-color: var(--green); }
+.topic.has .topic-price { color: var(--green); }
+.friends { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 9px; margin-top: 8px; list-style: none; }
+.friend { display: grid; justify-items: center; align-content: start; gap: 2px; width: 100%; min-height: 144px; padding: 7px; line-height: 1.12; background: var(--sheet); border: 2px solid var(--gray); border-radius: var(--wonky2); cursor: pointer; }
+.friend b { color: var(--blue); font-size: 18px; }
+.friend-art { width: 84px; height: 66px; }
+.friend.unknown { border-style: dashed; border-color: var(--faint); cursor: help; }
+.friend.unknown .friend-art svg { filter: brightness(0) opacity(0.5); }
+:is(.dark, .space) .friend.unknown .friend-art svg { filter: brightness(0) invert(0.4); }
 
 /* ---------------------------------------------------------------- More */
 
@@ -575,8 +628,10 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .scene { position: fixed; inset: 0; z-index: 36; background: var(--paper); cursor: pointer; }
 .scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .scene-text { position: absolute; left: 0; right: 0; top: 13%; padding: 0 24px; text-align: center; font-size: 28px; color: var(--blue); text-shadow: 0 0 5px var(--paper), 0 0 5px var(--paper); }
-.reveal { cursor: default; background: #16171c; }
-.reveal .scene-text { left: 50%; right: auto; translate: -50%; width: max-content; max-width: 90%; padding: 4px 22px; background: #16171ce6; border-radius: var(--wonky); color: #a6cdff; text-shadow: none; }
+.reveal { cursor: default; }
+.further .scene-text { top: 2%; }
+.space .reveal { background: var(--paper); }
+.reveal .scene-text { left: 50%; right: auto; translate: -50%; width: max-content; max-width: 90%; padding: 4px 22px; background: var(--sheet); border-radius: var(--wonky); text-shadow: none; }
 .scene button.reveal-go { right: auto; left: 50%; translate: -50%; bottom: 9%; padding: 10px 34px; font-size: 30px; animation: pop-in 0.5s ease-out; }
 .scene button { position: absolute; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); }
 

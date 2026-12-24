@@ -209,6 +209,20 @@ export const LESSONS: Lesson[] = [
     more: () => `Each star you win is worth +${RULES.postcards.starBonus * 100}% loot, forever. Games also pay some loot. Your army keeps fighting while you play, and nothing happens if you never open it.`,
   },
   {
+    id: 'friends', title: 'Friends',
+    exists: (s) => levelOf(s).friends !== undefined,
+    ready: (s) => has(s, 'friends'), used: (_, c) => c.tab === 'extra', point: ['.tab-extra'], stays: true,
+    note: (s) => `The ${levelOf(s).friends![0].name} want to come along! Everyone from a place you take joins you, for good.`,
+    more: () => 'Each friend gives you a bonus that stays when Guy retires. One of them walks next to Guy, and that bonus counts twice. Pick who on the Friends page. You can swap any time.',
+  },
+  {
+    id: 'research', title: 'The Lab',
+    exists: (s) => levelOf(s).research !== undefined,
+    ready: (s) => has(s, 'research'), used: (s) => s.run.research.length > 0, point: ['.topic.ready', '.tab-extra'], stays: true,
+    note: () => 'Your friends built a Lab! You get an Idea for every place you take. Pick what to study.',
+    more: () => 'Every place is one Idea, and a capital is two. There are never enough Ideas for everything, so choose: stronger bonks, more loot, or bigger booms. Wiping the blackboard gives them all back, for free. Retiring does too.',
+  },
+  {
     id: 'moves', title: 'Moves',
     ready: (s) => levelOf(s).moves.some((_, i) => moveUnlocked(s, i)), used: (s) => s.stats.movesUsed > 0, point: ['.moves'],
     note: () => 'New: a Move! Press its button, then press again when the needle is on the green. A perfect press counts double.',

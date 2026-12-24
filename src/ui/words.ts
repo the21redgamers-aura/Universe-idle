@@ -1,5 +1,5 @@
 /** Turns game state into sentences with real numbers. No DOM, so it can be tested in Node. */
-import type { AchievementDef, PerkDef, TrainingDef } from '../data/types.ts';
+import type { AchievementDef, Bonus, PerkDef, TrainingDef } from '../data/types.ts';
 import { hasAchievement, isSpoiler } from '../engine/achievements.ts';
 import { RULES } from '../data/rules.ts';
 import {
@@ -44,6 +44,22 @@ export const places = (state: GameState, value: number): string => count(state, 
 export const medals = (state: GameState, value: number): string => count(state, value, ...levelOf(state).medalWord);
 export const capitalized = (text: string): string => text[0].toUpperCase() + text.slice(1);
 
+/** What a friend's bonus is worth when it counts twice. */
+export function bonusTwice(bonus: Bonus): string {
+  const more = (mult: number): string => formatPercent(mult * mult - 1);
+  const less = (mult: number): string => formatPercent(1 - mult * mult);
+  if (bonus.lootMult) return `You earn ${more(bonus.lootMult)} more loot.`;
+  if (bonus.weaponCostMult) return `Weapons cost ${less(bonus.weaponCostMult)} less.`;
+  if (bonus.bonkMult) return `Bonks are ${more(bonus.bonkMult)} stronger.`;
+  if (bonus.spotMult) return `Hits on the glowing spot are ${more(bonus.spotMult)} stronger.`;
+  if (bonus.conquestMult) return `Planets and walls take ${more(bonus.conquestMult)} more damage.`;
+  if (bonus.wallMult) return `Walls take ${more(bonus.wallMult)} more damage.`;
+  if (bonus.dropRateMult) return `Supply drops come ${more(bonus.dropRateMult)} more often.`;
+  if (bonus.crateMult) return `Crates hold ${more(bonus.crateMult)} more.`;
+  if (bonus.moveRestMult) return `Moves rest ${less(bonus.moveRestMult)} shorter.`;
+  return `Sieges last ${bonus.extraSiegeSeconds! * 2} seconds longer.`;
+}
+
 /** What a perk does, in three words, to read on its card. */
 export function perkShort(state: GameState, { effect }: PerkDef): string {
   const { weapons } = levelOf(state);
@@ -57,6 +73,7 @@ export function perkShort(state: GameState, { effect }: PerkDef): string {
   if (effect.dropRateMult) return `drops ${formatPercent(effect.dropRateMult - 1)} more often`;
   if (effect.extraDropSeconds) return `drops stay +${effect.extraDropSeconds}s`;
   if (effect.autoDefend) return 'blocks landings for you';
+  if (effect.extraIdeas) return `+${count(state, effect.extraIdeas, 'Idea')} each run`;
   return `works ${effect.offlineHours}h while you're away`;
 }
 

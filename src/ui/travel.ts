@@ -3,6 +3,7 @@ import { conquestOrder } from '../engine/formulas.ts';
 import { openLevels } from '../engine/travel.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { icon } from './art/icons.ts';
+import { lookOf } from './art/looks.ts';
 import { toSvg } from './art/pen.ts';
 import { closeDialog, openDialog } from './dialog.ts';
 import { button, el } from './dom.ts';
@@ -16,7 +17,7 @@ export function openTravelDialog(ui: Ui, go: (levelId: string) => void, watchAga
     const there: GameState = here ? state : { ...state, levelId: id, run: state.parked[id].run, progress: state.parked[id].progress };
     const total = conquestOrder(there).length;
     const picture = el('span', 'start-art');
-    picture.innerHTML = toSvg(icon(id === 'earth' ? 'earth' : 'solar'));
+    picture.innerHTML = toSvg(icon(lookOf(id).icon));
     const card = button('start', () => {
       closeDialog();
       if (!here) go(id);

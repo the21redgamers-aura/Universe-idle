@@ -126,6 +126,12 @@ while (!done && hours() < GIVE_UP_HOURS) {
       most = 0;
       lastCapture = hours();
     }
+    if (await page.evaluate(() => document.querySelector('.tab-extra').classList.contains('good'))) {
+      await press('.tab-extra');
+      await page.waitForTimeout(30);
+      await press('.topic.ready');
+      await press('.friend:not(.unknown)');
+    }
     await press('.tab-army');
   }
   await page.waitForTimeout(25);

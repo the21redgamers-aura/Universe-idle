@@ -18,6 +18,8 @@ export type GameEvent =
   | { type: 'landingBlocked'; position: number; loot: number }
   | { type: 'worldLost'; position: number }
   | { type: 'worldRetaken'; position: number }
+  | { type: 'friendJoined'; friend: number }
+  | { type: 'studied'; topic: string }
   | { type: 'unlocked'; id: UnlockId };
 
 export type EventSink = (event: GameEvent) => void;

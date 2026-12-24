@@ -17,3 +17,12 @@ export const SOLAR_MOVES: MoveDef[] = [
   { id: 'beamItDown', weapon: 7, owned: 5, name: 'Beam It Over', text: 'The truck borrows a supply drop from somewhere.', cooldown: 1800, effect: { drop: true }, say: 'Something is beaming in. It might be a cow.' },
   { id: 'bigCrunch', weapon: 9, owned: 2, name: 'Big Crunch', text: 'One very loud crack. Also good for pistachios.', cooldown: 480, effect: { hitSeconds: 20 }, say: 'CRUNCH. Someone go check on the pistachios.' },
 ];
+
+export const GALAXY_MOVES: MoveDef[] = [
+  { id: 'lightsOut', weapon: 0, owned: 25, name: 'Lights Out', text: 'Somebody turns off the stars. Then every Glow Rock flies.', cooldown: 120, effect: { hitSeconds: 6 }, say: 'Lights out! They never saw it glowing.' },
+  { id: 'bubbleBath', weapon: 2, owned: 25, name: 'Bubble Bath', text: 'Everyone gets clean. Nobody keeps a tight grip on their loot.', cooldown: 600, effect: { lootSeconds: 20 }, say: 'So slippery. Loot everywhere.' },
+  { id: 'cloneHighFive', weapon: 3, owned: 25, name: 'Clone High Five', text: 'Guy high-fives Guy. Both feel great and bonk harder.', cooldown: 240, effect: { feverSeconds: 6 }, say: 'High five! Guy is proud of Guy. Bonk now!' },
+  { id: 'fetch', weapon: 4, owned: 25, name: 'Fetch', text: 'Biscuit runs off and comes back with a supply drop.', cooldown: 1800, effect: { drop: true }, say: 'Good boy, Biscuit! What is that? Whose is that?' },
+  { id: 'rodeo', weapon: 7, owned: 5, name: 'Rodeo', text: 'Eight seconds of holding on. Everyone else runs faster.', cooldown: 900, effect: { frenzySeconds: 5 }, say: 'Yee-haw! The whole army is in a hurry.' },
+  { id: 'highSpeed', weapon: 9, owned: 2, name: 'High Speed', text: 'Chef Spiral turns the whisk all the way up.', cooldown: 480, effect: { hitSeconds: 20 }, say: 'WHIRRR. There is some planet on the ceiling.' },
+];

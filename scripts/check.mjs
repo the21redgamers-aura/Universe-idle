@@ -10,6 +10,7 @@ const LATE = {
   weapons: [210, 200, 190, 180, 170, 160, 150, 140, 130, 120, 110, 100, 90, 80, 70, 60, 45, 32, 12, 2], conquered: 21, loot: 4e19,
   captains: 16, upgrades: 4, prestiges: 8, medals: 900, perks: ['rockCollection', 'loyalCaptains'],
 };
+const GALAXY = { level: 'galaxy', weapons: [70, 55, 40, 28, 14, 4], conquered: 5, loot: 5e6, captains: 4, upgrades: 2 };
 const SPACE = { level: 'solar', weapons: [60, 45, 30, 15, 4], conquered: 5, loot: 5e5, captains: 3, upgrades: 2 };
 const WIDE = { viewport: { width: 1366, height: 768 } };
 const PHONE = { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true };
@@ -472,7 +473,7 @@ const CHECKS = {
     is((await page.locator('.skills li').first().innerText()).includes('level 3'), 'the level does not show');
     await page.locator('.training-box').screenshot({ path: 'shots-training.png' });
     const after = (await hideThen(page)).progress;
-    is(after.training[0] === 3 && after.medalsSpent - before.medalsSpent === 4 + 6 + 8, `paid ${after.medalsSpent - before.medalsSpent}`);
+    is(after.training[0] === 3 && after.medalsSpent - before.medalsSpent === [0, 1, 2].reduce((sum, i) => sum + Math.ceil(4 * 1.5 ** i), 0), `paid ${after.medalsSpent - before.medalsSpent}`);
   }],
   'Scrapbook: open a postcard, play it and get paid': [WIDE, MIDDLE, async (page) => {
     await page.click('.tab-scrapbook');
@@ -575,6 +576,37 @@ const CHECKS = {
     await page.waitForFunction(() => document.querySelector('.messages')?.innerText.includes('yours again'), null, { timeout: 12000 });
     const state = await hideThen(page);
     is(state.run.lost === -1 && state.run.conquered === 5, 'the world did not come back');
+  }],
+  'on to the galaxy: the zoom, and both old levels are kept': [WIDE, { ...SPACE, conquered: 12 }, async (page) => {
+    await page.locator('.telescope-button').click();
+    await page.getByRole('button', { name: 'Look up' }).click();
+    await wait(300);
+    const after = await hideThen(page);
+    is(after.levelId === 'galaxy' && after.parked.solar && after.parked.earth, 'a level went missing');
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await wait(1000);
+    await page.getByRole('button', { name: 'Say hi. Then bonk.' }).click();
+    await wait(200);
+    is(!(await page.locator('.reveal').count()), 'the scene stays');
+    is(await page.evaluate(() => document.documentElement.classList.contains('galaxy')), 'the paper is not purple');
+    for (let i = 0; i < 12; i++) { await page.keyboard.press('Space'); await wait(75); }
+    await page.locator('.elsewhere').click();
+    is((await page.locator('.dialog .start').count()) === 3, 'not every level can be visited');
+  }],
+  'the Lab and the friend next to Guy': [WIDE, GALAXY, async (page) => {
+    await tab(page, 'Friends');
+    await page.locator('#topic-betterGloves').click();
+    await page.locator('#topic-soreSpots').click();
+    is((await page.locator('.ideas').innerText()).includes('3 Ideas left of 6'), 'the Ideas are wrong');
+    is((await hideThen(page)).run.research.join() === 'betterGloves,soreSpots', 'it did not study');
+    await page.locator('#friend-soupNebula').click();
+    is((await hideThen(page)).progress.starFriend === 'soupNebula', 'the friend stays behind');
+    is((await page.locator('#friend-soupNebula').innerText()).includes('17%'), 'the card does not show the double bonus');
+    await page.getByRole('button', { name: 'Wipe the blackboard' }).click();
+    is((await page.locator('.ideas').innerText()).includes('6 Ideas left'), 'the Ideas did not come back');
+    // One that was not met cannot be picked.
+    await page.locator('#friend-theMiddle').click({ force: true });
+    is((await hideThen(page)).progress.starFriend === 'soupNebula', 'a stranger walks next to Guy');
   }],
   'text and button sizes on a phone': [PHONE, LATE, async (page) => {
     for (const name of ['Army', 'Map', 'Legends', 'More']) {

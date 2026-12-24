@@ -3,13 +3,13 @@ import { RULES } from '../data/rules.ts';
 import { TRAINING } from '../data/training.ts';
 import { canBuyPerk } from '../engine/actions.ts';
 import {
-  armySiegeShare, atCapital, canPrestige, currentTarget, isGoodTimeToRetire, levelIsDone, lootPerSec, medalMult, medalsFor, medalsToSpend, might, mightGain,
+  armySiegeShare, atCapital, canPrestige, currentTarget, ideasLeft, isGoodTimeToRetire, levelIsDone, lootPerSec, medalMult, medalsFor, medalsToSpend, might, mightGain, nextTopic,
   offers, runWithOffer, siegeSeconds, stanceOf, trainingCost, trainingToBuy, weakSpotDamage, weaponCost, weaponUnlocked,
 } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { newLevelWaiting } from '../engine/travel.ts';
-import { cost, medals, number, offerName, stuckLine } from './words.ts';
+import { cost, count, medals, number, offerName, stuckLine } from './words.ts';
 
 export interface Hint {
   text: string;
@@ -60,6 +60,15 @@ export function bestHint(state: GameState): Hint {
 
   const skill = trainingToBuy(state);
   if (skill !== null) return { text: `Train "${TRAINING[skill].name}" for ${medals(state, trainingCost(state, skill))}. It makes ${TRAINING[skill].what} better, forever.`, point: [`#train-${TRAINING[skill].id}`, '.tab-legends'] };
+
+  if (progress.unlocked.research) {
+    const left = ideasLeft(state);
+    const branch = level.research!.findIndex((_, b) => (nextTopic(state, b)?.cost ?? Infinity) <= left);
+    if (branch >= 0) {
+      const topic = nextTopic(state, branch)!;
+      return { text: `You have ${count(state, left, 'Idea')} for the Lab. For example "${topic.name}": ${topic.text}`, point: [`#topic-${topic.id}`, '.tab-extra'] };
+    }
+  }
 
   if (atCapital(state)) {
     const share = armySiegeShare(state);

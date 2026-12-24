@@ -12,7 +12,7 @@ import { gagArt, wallArt } from './art/walls.ts';
 const root = document.getElementById('gallery')!;
 document.body.classList.add('gallery');
 const paper = location.search.slice(1);
-if (paper) document.documentElement.classList.add(paper);
+if (paper) document.documentElement.classList.add(...paper.split('+'));
 
 function section(title: string, cards: [string, Doodle, string][]): void {
   const box = document.createElement('section');

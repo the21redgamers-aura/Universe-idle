@@ -1,5 +1,5 @@
 /** Every formula from section 4. Pure functions: nothing in here changes the state. */
-import type { PerkEffect, SpecialDef, SpecialKind, StanceDef, StartDef, TerritoryDef } from '../data/types.ts';
+import type { Bonus, FriendDef, SpecialDef, SpecialKind, StanceDef, StartDef, TerritoryDef, TopicDef } from '../data/types.ts';
 import { RULES } from '../data/rules.ts';
 import { TRAINING } from '../data/training.ts';
 import { geometricAffordable, geometricCost, pow } from './num.ts';
@@ -7,61 +7,71 @@ import { levelOf, type GameState, type RunState } from './state.ts';
 
 // ---------------------------------------------------------------- perks and starts
 
-export interface PerkTotals {
-  lootMult: number;
-  weaponCostMult: number;
+export interface PerkTotals extends Required<Bonus> {
   startOwned: number[];
   startTerritories: number;
-  extraSiegeSeconds: number;
   loyalCaptains: boolean;
   quartermaster: boolean;
-  dropRateMult: number;
   extraDropSeconds: number;
   offlineHours: number;
   autoDefend: boolean;
-  /** Only from training. */
-  bonkMult: number;
-  spotMult: number;
+  extraIdeas: number;
 }
 
-/** Totals only change when a perk or a level of training is added, so remember them per perk list. */
-const totalsCache = new WeakMap<string[], { perks: number; totals: PerkTotals }>();
+/** Totals only change when something is bought, learned or joins, so remember them until then. */
+interface Remembered {
+  key: (string[] | number[])[];
+  sizes: number;
+  star: string;
+  totals: PerkTotals;
+}
+const totalsCache = new WeakMap<string[], Remembered>();
 
+/** Everything perks, training, friends and the Lab add up to. */
 export function perkTotals(state: GameState): PerkTotals {
-  const { perks, training } = state.progress;
-  let bought = perks.length;
-  for (const count of training) bought += count;
+  const { perks, training, friends, starFriend } = state.progress;
+  const { research } = state.run;
+  let sizes = perks.length + friends.length * 1e3 + research.length * 1e6;
+  for (const count of training) sizes += count * 1e9;
   const cached = totalsCache.get(perks);
-  if (cached?.perks === bought) return cached.totals;
+  if (cached && cached.sizes === sizes && cached.star === starFriend && cached.key[0] === research && cached.key[1] === training) return cached.totals;
   const totals = addUpPerks(state);
-  totalsCache.set(perks, { perks: bought, totals });
+  totalsCache.set(perks, { key: [research, training], sizes, star: starFriend, totals });
   return totals;
 }
+
+const MULTS = ['lootMult', 'weaponCostMult', 'bonkMult', 'spotMult', 'conquestMult', 'wallMult', 'dropRateMult', 'crateMult', 'moveRestMult'] as const;
 
 function addUpPerks(state: GameState): PerkTotals {
   const totals: PerkTotals = {
     lootMult: 1,
     weaponCostMult: 1,
+    bonkMult: 1,
+    spotMult: 1,
+    conquestMult: 1,
+    wallMult: 1,
+    dropRateMult: 1,
+    crateMult: 1,
+    moveRestMult: 1,
+    extraSiegeSeconds: 0,
     startOwned: [],
     startTerritories: 0,
-    extraSiegeSeconds: 0,
     loyalCaptains: false,
     quartermaster: false,
-    dropRateMult: 1,
     extraDropSeconds: 0,
     offlineHours: RULES.offline.baseHours,
     autoDefend: false,
-    bonkMult: 1,
-    spotMult: 1,
+    extraIdeas: 0,
   };
-  for (const perk of levelOf(state).perks) {
-    if (!state.progress.perks.includes(perk.id)) continue;
-    const effect: PerkEffect = perk.effect;
-    totals.lootMult *= effect.lootMult ?? 1;
-    totals.weaponCostMult *= effect.weaponCostMult ?? 1;
-    totals.dropRateMult *= effect.dropRateMult ?? 1;
-    totals.extraSiegeSeconds += effect.extraSiegeSeconds ?? 0;
+  const add = (effect: Bonus, times = 1): void => {
+    for (const name of MULTS) if (effect[name] !== undefined) totals[name] *= pow(effect[name], times);
+    totals.extraSiegeSeconds += (effect.extraSiegeSeconds ?? 0) * times;
+  };
+  for (const { id, effect } of levelOf(state).perks) {
+    if (!state.progress.perks.includes(id)) continue;
+    add(effect);
     totals.extraDropSeconds += effect.extraDropSeconds ?? 0;
+    totals.extraIdeas += effect.extraIdeas ?? 0;
     totals.startTerritories = Math.max(totals.startTerritories, effect.startTerritories ?? 0);
     totals.offlineHours = Math.max(totals.offlineHours, effect.offlineHours ?? 0);
     totals.loyalCaptains ||= effect.loyalCaptains ?? false;
@@ -71,16 +81,35 @@ function addUpPerks(state: GameState): PerkTotals {
       totals.startOwned[i] = Math.max(totals.startOwned[i] ?? 0, count);
     });
   }
-  TRAINING.forEach(({ effect }, i) => {
-    const count = state.progress.training[i];
-    if (count === 0) return;
-    totals.bonkMult *= pow(effect.bonkMult ?? 1, count);
-    totals.lootMult *= pow(effect.lootMult ?? 1, count);
-    totals.weaponCostMult *= pow(effect.weaponCostMult ?? 1, count);
-    totals.spotMult *= pow(effect.spotMult ?? 1, count);
-    totals.dropRateMult *= pow(effect.dropRateMult ?? 1, count);
-  });
+  TRAINING.forEach(({ effect }, i) => add(effect, state.progress.training[i]));
+  for (const friend of friendsHere(state)) add(friend.effect, friend.place === state.progress.starFriend ? 2 : 1);
+  for (const topic of topics(state)) if (state.run.research.includes(topic.id)) add(topic.effect);
   return totals;
+}
+
+// ---------------------------------------------------------------- friends and the Lab
+
+/** Friends who have joined on this level. */
+export function friendsHere(state: GameState): FriendDef[] {
+  return (levelOf(state).friends ?? []).filter((friend) => state.progress.friends.includes(friend.place));
+}
+
+export function topics(state: GameState): TopicDef[] {
+  return (levelOf(state).research ?? []).flatMap((branch) => branch.topics);
+}
+
+/** Ideas in this run: one for every place, two for a capital, and what the perks add. */
+export function ideasFound(state: GameState): number {
+  return state.run.conquered + capitalsTaken(state) + perkTotals(state).extraIdeas;
+}
+
+export function ideasLeft(state: GameState): number {
+  return topics(state).reduce((left, { id, cost }) => (state.run.research.includes(id) ? left - cost : left), ideasFound(state));
+}
+
+/** The next topic of a branch, or null when the branch is finished. */
+export function nextTopic(state: GameState, branch: number): TopicDef | null {
+  return levelOf(state).research![branch].topics.find(({ id }) => !state.run.research.includes(id)) ?? null;
 }
 
 export function startOf(state: GameState): StartDef {
@@ -356,12 +385,12 @@ function stackingBonus(state: GameState, kind: 'wallBreaker' | 'cargoHold'): num
 
 /** Catapults hit walls harder. */
 export function wallMult(state: GameState): number {
-  return atCapital(state) ? stackingBonus(state, 'wallBreaker') : 1;
+  return atCapital(state) ? stackingBonus(state, 'wallBreaker') * perkTotals(state).wallMult : 1;
 }
 
 /** Battleships carry bigger crates. */
 export function crateMult(state: GameState): number {
-  return stackingBonus(state, 'cargoHold');
+  return stackingBonus(state, 'cargoHold') * perkTotals(state).crateMult;
 }
 
 export function nukeReady(state: GameState): boolean {
@@ -373,7 +402,7 @@ export function nukeReady(state: GameState): boolean {
 
 /** Damage done to the current territory or wall by each bit of loot earned. */
 export function conquestMult(state: GameState): number {
-  return startOf(state).conquestMult * wallMult(state) * (stanceOf(state)?.conquestMult ?? 1);
+  return startOf(state).conquestMult * perkTotals(state).conquestMult * wallMult(state) * (stanceOf(state)?.conquestMult ?? 1);
 }
 
 export function siegeSeconds(state: GameState): number {

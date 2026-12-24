@@ -1,5 +1,5 @@
 import { RULES } from '../data/rules.ts';
-import { autoBuy, claimDrop, dealDamage, dropWait, findPostcards, gainLoot, land, spawnDrop, startSiege, warnOfLanding } from './actions.ts';
+import { autoBuy, claimDrop, dealDamage, dropWait, findPostcards, gainLoot, land, meetFriends, spawnDrop, startSiege, warnOfLanding } from './actions.ts';
 import { checkAchievements, doFeat } from './achievements.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import { armySiegeShare, atCapital, canPrestige, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, special } from './formulas.ts';
@@ -159,6 +159,7 @@ function checkUnlocks(state: GameState, emit: EventSink): void {
   unlock('rates', () => run.owned[1] > 0);
   unlock('upgrades', () => offers(state).length > 0);
   findPostcards(state);
+  meetFriends(state, emit);
   unlock('map', () => run.conquered > 0);
   unlock('captains', () => {
     const ready = run.owned.some((count) => count >= numbers.captainAt);
@@ -170,5 +171,7 @@ function checkUnlocks(state: GameState, emit: EventSink): void {
   unlock('legends', () => canPrestige(state));
   unlock('perks', () => progress.prestiges > 0);
   unlock('world', () => levelIsDone(state));
+  unlock('friends', () => progress.friends.length > 0);
+  unlock('research', () => levelOf(state).research !== undefined && run.conquered > numbers.capitals[0]);
   unlock('stance', () => levelOf(state).invaders !== undefined && run.conquered > numbers.capitals[0]);
 }

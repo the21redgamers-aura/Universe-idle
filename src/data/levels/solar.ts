@@ -164,6 +164,7 @@ export const SOLAR: LevelDef = {
   name: 'The Solar System',
   placeWord: ['world', 'worlds'],
   medalWord: ['Moon Medal', 'Moon Medals'],
+  next: 'galaxy',
   numbers: {
     costGrowth: 1.15,
     weaponBaseCost: [10, 51, 320, 2500, 22000, 2.2e5, 2.5e6, 3.1e7, 4.4e8, 6.6e9],

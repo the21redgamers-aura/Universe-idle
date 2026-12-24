@@ -13,7 +13,7 @@ import { Battlefield } from './ui/battlefield.ts';
 import { hideCard, mountCards, refreshCard } from './ui/cards.ts';
 import { createCoach } from './ui/coach.ts';
 import { closeDialog, dialogOpen, mountDialogs, openDialog } from './ui/dialog.ts';
-import { button, el, setClass, setHidden } from './ui/dom.ts';
+import { button, el, setClass, setHidden, setText } from './ui/dom.ts';
 import { createField } from './ui/field.ts';
 import { createLegends, openRetireDialog } from './ui/legends.ts';
 import { Limiter } from './ui/limiter.ts';
@@ -25,10 +25,11 @@ import { createMap } from './ui/map.ts';
 import { createMore, openBackupDialog, openRestoreDialog } from './ui/more.ts';
 import { openReport } from './ui/report.ts';
 import { createCaptains } from './ui/captains.ts';
+import { createExtra, extraIsReady } from './ui/extra.ts';
 import { createScrapbook } from './ui/scrapbook.ts';
 import { createShop } from './ui/shop.ts';
 import { Sound } from './ui/sound.ts';
-import { playReveal } from './ui/telescope.ts';
+import { playReveal, playZoomOut } from './ui/telescope.ts';
 import { openTravelDialog } from './ui/travel.ts';
 import { createTopbar } from './ui/topbar.ts';
 import type { TabId, Ui } from './ui/ui.ts';
@@ -93,13 +94,15 @@ const topbar = createTopbar(ui);
 const coach = createCoach(ui, app);
 const field = createField(ui, battlefield, coach, () => battlefield.bonk());
 // These know the weapons, places and perks of one level, so another level gets new ones.
-const levelParts = () => ({ shop: createShop(ui), captains: createCaptains(ui), scrapbook: createScrapbook(ui), map: createMap(ui), legends: createLegends(ui), more: createMore(ui, applySettings) });
+const levelParts = () => ({ shop: createShop(ui), captains: createCaptains(ui), extra: createExtra(ui), scrapbook: createScrapbook(ui), map: createMap(ui), legends: createLegends(ui), more: createMore(ui, applySettings) });
 let parts = levelParts();
 const ticker = createTicker(ui);
 
 const TABS: { id: TabId; label: string; ready: (state: GameState) => boolean }[] = [
   { id: 'army', label: 'Army', ready: (s) => Boolean(s.progress.unlocked.shop) },
   { id: 'captains', label: 'Captains', ready: (s) => Boolean(s.progress.unlocked.captains) },
+  // Every level after the solar system has a page of its own. Its name comes from the level.
+  { id: 'extra', label: 'Extra', ready: (s) => Boolean(levelOf(s).extraTab && s.progress.unlocked.friends) },
   { id: 'scrapbook', label: 'Scrapbook', ready: (s) => s.progress.postcards.some((stars) => stars >= 0) },
   { id: 'map', label: 'Map', ready: (s) => Boolean(s.progress.unlocked.map) },
   { id: 'legends', label: 'Legends', ready: (s) => Boolean(s.progress.unlocked.legends) },
@@ -117,7 +120,7 @@ const reminder = el('div', 'reminder',
     refresh();
   }, 'No'));
 
-const page = el('div', 'page', banner, topbar.root, field.root, tabs, reminder, parts.shop.root, parts.captains.root, parts.scrapbook.root, parts.map.root, parts.legends.root, parts.more.root, ticker.root);
+const page = el('div', 'page', banner, topbar.root, field.root, tabs, reminder, parts.shop.root, parts.captains.root, parts.extra.root, parts.scrapbook.root, parts.map.root, parts.legends.root, parts.more.root, ticker.root);
 app.append(page);
 mountCards(app);
 mountDialogs(app);
@@ -142,13 +145,14 @@ function applySettings(): void {
   sound.set(settings.sound, settings.volume);
   battlefield.motion = { still, shake: settings.screenShake, words: settings.bonkWords };
   setClass(document.documentElement, 'still', still);
-  const next: Paper = lookOf(game.state.levelId).space ? 'space' : settings.dark ? 'dark' : 'light';
+  const next: Paper = lookOf(game.state.levelId).paper ?? (settings.dark ? 'dark' : 'light');
   if (next !== paper) usePaperFor(next);
 }
 function usePaperFor(next: Paper): void {
   paper = next;
   setClass(document.documentElement, 'dark', next === 'dark');
-  setClass(document.documentElement, 'space', next === 'space');
+  setClass(document.documentElement, 'space', next !== 'dark' && next !== 'light');
+  setClass(document.documentElement, 'galaxy', next === 'galaxy');
   usePaper(next);
   battlefield.repaint();
 }
@@ -220,6 +224,10 @@ function refresh(): void {
     setHidden(element, !ready(state));
     element.setAttribute('aria-current', String(id === tab));
     if (id === 'legends') setClass(element, 'good', isGoodTimeToRetire(state));
+    if (id === 'extra') {
+      setText(element, levelOf(state).extraTab ?? '');
+      setClass(element, 'good', extraIsReady(state));
+    }
   }
   const asking = state.progress.prestiges > 0 && !state.settings.backupReminderDone;
   setHidden(reminder, !asking);
@@ -231,6 +239,7 @@ function refresh(): void {
   if (unlocked.shop && tab === 'army') parts.shop.update();
   if (unlocked.map) parts.map.update();
   if (tab === 'captains') parts.captains.update();
+  if (tab === 'extra') parts.extra.update();
   if (tab === 'scrapbook') parts.scrapbook.update();
   if (tab === 'legends') parts.legends.update();
   if (tab === 'more') parts.more.update();
@@ -360,6 +369,15 @@ game.onEvent((event) => {
       ui.say(event.power >= RULES.moves.perfectPower ? `Perfect! ${event.power}x. ${say}` : event.power > 1 ? `Nice! ${event.power}x. ${say}` : say);
       break;
     }
+    case 'friendJoined': {
+      const friend = levelOf(state).friends![event.friend];
+      sound.play('claim');
+      ui.say(`${friend.name} joined you! ${friend.joins}`);
+      break;
+    }
+    case 'studied':
+      sound.play('upgrade');
+      break;
     case 'chanceHit':
       break;
     case 'dropMissed':
@@ -414,19 +432,24 @@ function goUp(): void {
   fight.width = canvas.width;
   fight.height = canvas.height;
   fight.getContext('2d')!.drawImage(canvas, 0, 0);
+  const from = paper;
   game.travel(to);
-  zoomOut(fight);
+  zoomOut(fight, from);
 }
-function zoomOut(fight: HTMLCanvasElement | null): void {
-  const { progress, settings } = game.state;
-  playReveal(app, {
-    still: battlefield.motion.still, looks: looksOf(generationOf(game.state), progress.guySeed),
-    paper: settings.dark ? 'dark' : 'light', fight, sound,
-  }, () => {
+/** The zoom that led to this level. On Earth it is the one that leaves it. */
+function zoomOut(fight: HTMLCanvasElement | null, left?: Paper): void {
+  const { progress, settings, levelId } = game.state;
+  const looks = looksOf(generationOf(game.state), progress.guySeed);
+  const { still } = battlefield.motion;
+  const done = (): void => {
     // The scene used other inks, so everything gets drawn again.
     usePaperFor(paper);
     refresh();
-  });
+  };
+  const from = Object.values(LEVELS).find((level) => level.next === levelId)?.id;
+  const mine = settings.dark ? 'dark' : 'light';
+  if (from && LEVELS[levelId].arrival) playZoomOut(app, { still, looks, from, to: levelId, paper: left ?? lookOf(from).paper ?? mine, sound }, done);
+  else playReveal(app, { still, looks, paper: mine, fight, sound }, done);
 }
 function travel(to: string): void {
   game.travel(to);

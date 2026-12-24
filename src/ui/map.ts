@@ -1,4 +1,4 @@
-/** The map, drawn by a kid from memory: Earth, or the solar system. Taken land gets scribbled in, the current target wiggles. */
+/** The map, drawn by a kid from memory: one per level. Taken land gets scribbled in, the current target wiggles. */
 import { conquestOrder, currentTarget, secondsToCapture, startOf, type Territory } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import { levelOf } from '../engine/state.ts';

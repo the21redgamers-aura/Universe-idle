@@ -1,8 +1,11 @@
 /** What each level looks like. Territories are found by id, weapons and captains by level and position. */
 import { CAPTAINS } from './captains.ts';
 import { defenderArt, gregoryArt } from './defenders.ts';
-import { doodle, type Doodle, type Pen } from './pen.ts';
+import { doodle, type Doodle, type Paper, type Pen } from './pen.ts';
 import { SPACE_CAPTAINS } from './space.ts';
+import { GALAXY_CAPTAINS, GALAXY_SHOTS, GALAXY_STRAIGHT, GALAXY_WEAPONS, lickedWhisk } from './galaxy.ts';
+import { GALAXY_BACKDROP, GALAXY_DETAILS, GALAXY_HOME, GALAXY_LANDS, GALAXY_LINES, GALAXY_SPOTS } from './galaxy-places.ts';
+import type { IconName } from './icons.ts';
 import { crackerWithRock, SPACE_SHOTS, SPACE_WEAPONS, STRAIGHT_SHOTS } from './space-weapons.ts';
 import { ORBITS, SPACE_BACKDROP, SPACE_DETAILS, SPACE_LANDS, WORLD_SPOTS } from './space-map.ts';
 import { robot, WEAPON_ART, type WeaponArt } from './weapons.ts';
@@ -19,11 +22,17 @@ export interface MapArt {
   details: Record<string, Draw>;
   /** Where the flag goes. */
   flags: Record<string, [number, number]>;
+  /** Where the level before this one is, and how big: the zoom starts there. */
+  home?: [number, number, number];
 }
 
 interface LevelLook {
-  /** Black paper, stars and fishbowls. */
+  /** Stars, craters and fishbowls. */
   space: boolean;
+  /** Its own kind of paper. Without one, light or dark is up to the player. */
+  paper: Paper | null;
+  icon: IconName;
+  medal: IconName;
   weapons: WeaponArt[];
   captains: Draw[];
   /** What a weapon throws: a drawing, or null for the weapon itself. */
@@ -58,6 +67,9 @@ const cannonball: Draw = (p) => { p.circle(0, 0, 8, { fill: 'main' }).arc(-1, -1
 const LOOKS: Record<string, LevelLook> = {
   earth: {
     space: false,
+    paper: null,
+    icon: 'earth',
+    medal: 'medal',
     weapons: WEAPON_ART,
     captains: CAPTAINS,
     shot: (weapon) => (weapon <= 7 || weapon === 16 ? null : cannonball),
@@ -82,6 +94,9 @@ const LOOKS: Record<string, LevelLook> = {
   },
   solar: {
     space: true,
+    paper: 'space',
+    icon: 'solar',
+    medal: 'moonMedal',
     weapons: SPACE_WEAPONS,
     captains: SPACE_CAPTAINS.map((art) => (art === 'kevin' ? CAPTAINS[KEVIN] : art === 'bolt' ? CAPTAINS[BOLT] : art)),
     shot: (weapon) => SPACE_SHOTS[weapon],
@@ -96,6 +111,28 @@ const LOOKS: Record<string, LevelLook> = {
       lands: SPACE_LANDS,
       details: SPACE_DETAILS,
       flags: each(WORLD_SPOTS, ([x, y]): [number, number] => [x, y]),
+    },
+  },
+  galaxy: {
+    space: true,
+    paper: 'galaxy',
+    icon: 'galaxy',
+    medal: 'starMedal',
+    weapons: GALAXY_WEAPONS,
+    captains: GALAXY_CAPTAINS,
+    shot: (weapon) => GALAXY_SHOTS[weapon],
+    straight: GALAXY_STRAIGHT,
+    finale: lickedWhisk,
+    boss: () => defenderArt('theMiddle'),
+    party: [0, 4, 9],
+    map: {
+      title: 'Map of the galaxy',
+      backdrop: GALAXY_BACKDROP,
+      orbits: GALAXY_LINES,
+      lands: GALAXY_LANDS,
+      details: GALAXY_DETAILS,
+      flags: each(GALAXY_SPOTS, ([x, y]): [number, number] => [x, y]),
+      home: GALAXY_HOME,
     },
   },
 };

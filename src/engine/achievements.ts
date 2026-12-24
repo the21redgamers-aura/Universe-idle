@@ -2,7 +2,7 @@
 import type { AchievementDef, Feat } from '../data/types.ts';
 import type { EventSink } from './events.ts';
 import { ignoreEvents } from './events.ts';
-import { conquestOrder, lootPerSec, postcardStars, weaponUnlocked } from './formulas.ts';
+import { conquestOrder, ideasLeft, lootPerSec, nextTopic, postcardStars, weaponUnlocked } from './formulas.ts';
 import { levelOf, type GameState } from './state.ts';
 
 export const hasAchievement = (state: GameState, id: string): boolean => state.achievements.includes(id);
@@ -54,6 +54,10 @@ export function isEarned(state: GameState, { need }: AchievementDef): boolean {
     && stats.headlinesSkipped >= (need.headlinesSkipped ?? 0)
     && stats.landingsBlocked >= (need.landingsBlocked ?? 0)
     && stats.worldsRetaken >= (need.worldsRetaken ?? 0)
+    && progress.friends.length >= (need.friends ?? 0)
+    && run.research.length >= (need.research ?? 0)
+    && (!need.researchBranch || Boolean(levelOf(state).research?.some((_, i) => nextTopic(state, i) === null)))
+    && (!need.unusedIdeas || (Boolean(progress.unlocked.research) && ideasLeft(state) >= need.unusedIdeas))
     && (!need.postcardStars || postcardStars(state) >= need.postcardStars)
     && (!need.count || stats[need.count[0]] >= need.count[1])
     && (!need.savedSeconds || (Boolean(progress.unlocked.rates) && run.loot >= lootPerSec(state) * need.savedSeconds));

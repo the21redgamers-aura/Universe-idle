@@ -54,6 +54,23 @@ export const SOLAR_POSTCARDS: PostcardDef[] = [
   { weapon: 7, owned: 5, title: 'Beam Practice', how: 'Pick what to beam over. The moon is heavy, the cow is just right, and the rock floats.', kind: 'throw', good: ['moonBall', 'cow', 'spaceRock'], target: 'bullseye', gravity: 0.6 },
 ];
 
+export const GALAXY_POSTCARDS: PostcardDef[] = [
+  { place: 'nextDoor', title: 'Who Is Not Looking?', how: 'The Neighbors all watch you. One is looking the wrong way. Find it.', kind: 'odd', good: ['nextDoor'], bad: ['nextDoorBack'] },
+  { place: 'dustLane', title: 'Bunny Vacuum', how: 'Tap the Dust Bunnies. The sock is not a bunny.', kind: 'whack', good: ['dustLane'], bad: ['sock'] },
+  { place: 'soupNebula', title: 'Alphabet Soup', how: 'Find the pairs before the soup gets cold.', kind: 'memory', good: ['letterA', 'letterB', 'letterG', 'letterU', 'letterY', 'meatball'] },
+  { place: 'trafficJam', title: 'Space Lane', how: 'Steer up and down. Grab the snacks and miss the honking.', kind: 'steer', hero: 'scooter', good: ['donut'], bad: ['spaceCar', 'cone'] },
+  { place: 'pillowNebula', title: 'Pillow Tower', how: 'Press to drop each pillow. Do not wake the bottom one.', kind: 'stack', good: ['pillow'] },
+  { place: 'planetDisco', title: 'Freeze!', how: 'Stop the dancer on the green, right when the music stops.', kind: 'stop', hero: 'planetDisco' },
+  { place: 'twoSunDesert', title: 'Balloons and Cactuses', how: 'Point, press, and get the hat onto the cactus. He keeps moving.', kind: 'throw', good: ['hat'], target: 'twoSunDesert', moves: true, gravity: 0.7 },
+  { place: 'quietPlanet', title: 'Shhh', how: 'Tap whatever makes noise. Leave the sleeping Shusher alone.', kind: 'whack', good: ['alarmClock', 'trumpet'], bad: ['quietPlanet'] },
+  { place: 'planetPuddle', title: 'Raining Fish', how: 'Catch the fish. The boots can stay down there.', kind: 'catch', hero: 'bowl', good: ['fish'], bad: ['boot'] },
+  { place: 'cheeseMoons', title: 'Cheese Tower', how: 'Press to drop each slice. Nobody eat the bottom one.', kind: 'stack', good: ['cheeseSlice'] },
+  { place: 'holeParking', title: 'Perfect Parking', how: 'It keeps sliding toward the hole. Press early.', kind: 'stop', hero: 'spaceCar', slides: true },
+  { place: 'theMiddle', title: 'Dinner for a Whale', how: 'Catch the tiny shrimp. He does not eat clocks. They wake him up.', kind: 'catch', hero: 'theMiddle', good: ['shrimp'], bad: ['alarmClock'] },
+
+  { weapon: 5, owned: 5, title: 'Slingshot Practice', how: 'Pick a star. The big one is heavy, the small one is quick, and the rock floats.', kind: 'throw', good: ['bigStar', 'smallStar', 'spaceRock'], target: 'bullseye', gravity: 0.6 },
+];
+
 /** Everything that decides how hard the games are. Sizes are on a sheet of 640 by 360. */
 export const PLAY = {
   width: 640,
@@ -71,7 +88,7 @@ export const PLAY = {
   steer: { seconds: 15, every: 0.62, speed: [210, 330], snack: 0.35, follow: 520, x: 100, reach: 32, hits: 3 },
   /** Ammo that is not ordinary: how strongly it drops, how much the wind moves it, how wide it hits. */
   ammo: {
-    piano: { gravity: 1.7, wind: 0.2, radius: 1.45 }, moonBall: { gravity: 1.7, wind: 0.2, radius: 1.45 },
+    piano: { gravity: 1.7, wind: 0.2, radius: 1.45 }, moonBall: { gravity: 1.7, wind: 0.2, radius: 1.45 }, bigStar: { gravity: 1.7, wind: 0.2, radius: 1.45 },
     goose: { gravity: 0.55, wind: 2, radius: 0.8 }, spaceRock: { gravity: 0.55, wind: 2, radius: 0.8 },
   } as Record<string, { gravity: number; wind: number; radius: number }>,
 };

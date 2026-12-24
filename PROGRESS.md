@@ -70,7 +70,17 @@
 | The Telescope: one zoom from the battlefield to space, about 11 seconds, can be watched again | passing |
 | Ending, lessons and words for each level | passing |
 
-Simulator with achievements on (average of 5 seeds): active 1.9 to 2.1 h, casual 2.4 to 2.5 h, check-in 4.3 to 4.5 h. First retirement 21 to 33 min. All inside the Phase 4 row of section 21.
+## The Galaxy
+| Feature | State |
+|---|---|
+| 10 weapons, 12 planets, 3 walls, perks, 3 starts, 6 Moves, 13 postcards, achievements and news | passing |
+| Friends: 12 species that stay for good, one walks next to Guy and counts twice | passing |
+| The Lab: 3 branches of topics, paid with Ideas, can be wiped for free | passing |
+| Zoom from the solar system to the galaxy (`playZoomOut`, works for every later level) | passing |
+| Purple paper, all drawings, spiral map, lessons, Hint | passing |
+| Pacing tests and a whole playthrough in the browser (2h 11m, longest wait 10 min) | passing |
+
+Earth and solar, simulator with achievements on (average of 5 seeds): active 1.9 to 2.1 h, casual 2.4 to 2.5 h, check-in 4.3 to 4.5 h. First retirement 21 to 33 min. All inside the Phase 4 row of section 21.
 
 ## Player wishes (24 December, after the user played it)
 In this order. Tick off here when it was used in a real browser.
@@ -89,7 +99,7 @@ In this order. Tick off here when it was used in a real browser.
 - [x] Maps with a little more detail
 - [x] Weapon abilities you press (Moves: `src/data/moves.ts`, a needle to stop for 1.5x or 2x)
 - [x] Notebook minigames, with an idea per country (Scrapbook: 8 kinds of games in `src/engine/play.ts`, cards in `src/data/postcards.ts`, drawings in `src/ui/art/bits.ts`)
-- [ ] The Galaxy
+- [x] The Galaxy
 - [ ] The Universe
 - [ ] The Multiverse
 - [ ] Known weak spots: late territories alike, start of space, Ceres, Blorbs without stakes
@@ -191,6 +201,14 @@ Phase 5:
 - `src/ui/art/looks.ts` is the one place that says what a level looks like. A new level needs an entry there, a data file
   and its drawings.
 
+The Galaxy:
+- The plan gives one line for the rule: species with a bonus, plus a small research tree. Friends are permanent, the Lab
+  is per run, so each run can try another branch. Every place gives one Idea and a capital two, never enough for all.
+- One friend is the star. It is a choice to press, free to change, and you see them next to Guy.
+- `medalScale` is higher and `territoryHealth` partly different from solar. With the plain solar numbers and 1.2x output the level
+  was over far too soon, because friends, the Lab and Moves are not in the plan's model.
+- A level can have one page of its own (`extraTab`). `src/ui/extra.ts` picks what is on it.
+
 ## How it is checked in a browser
 Set `CHROME_PATH`, run `npm run build`, then:
 - `node scripts/check.mjs` uses the built game: keyboard, touch, holding, sieges, drops, saves, codes, erase, two tabs,
@@ -208,4 +226,4 @@ Set `CHROME_PATH`, run `npm run build`, then:
 - Sounds were checked for errors but nobody has listened to them yet.
 
 ## Next step
-First the test players have to be happy with Earth (asked for by the user). Then Phase 5: the Solar System.
+The open points under "Player wishes", from top to bottom.

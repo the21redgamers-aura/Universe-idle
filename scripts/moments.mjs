@@ -38,6 +38,9 @@ const LATE = {
 const SPACE = { level: 'solar', weapons: [60, 45, 30, 15, 4], conquered: 5, loot: 5e5, captains: 3, upgrades: 2 };
 const SPACE_LATE = { level: 'solar', weapons: [160, 150, 130, 110, 90, 70, 50, 32, 14, 3], conquered: 9, loot: 4e10, captains: 8, upgrades: 4, prestiges: 4, medals: 300, perks: ['moonRocks', 'spaceBusiness', 'autoDefend'] };
 
+const GALAXY = { level: 'galaxy', weapons: [70, 55, 40, 28, 14, 4], conquered: 5, loot: 5e6, captains: 4, upgrades: 2 };
+const GALAXY_LATE = { level: 'galaxy', weapons: [160, 150, 130, 110, 90, 70, 50, 32, 14, 3], conquered: 9, loot: 4e11, captains: 8, upgrades: 4, prestiges: 4, medals: 300, perks: ['starterSwarm', 'grant', 'galacticBusiness', 'shoppingOctopus'] };
+
 export { codeFor, moment };
 export const MOMENTS = {
   start: {},
@@ -69,5 +72,13 @@ export const MOMENTS = {
   spaceHelp: { state: () => moment(SPACE_LATE), after: openTab('More') },
   whereTo: { state: () => moment(SPACE), after: async (page) => page.locator('.elsewhere').click() },
   spaceWon: { state: () => { const state = moment({ ...SPACE_LATE, conquered: 12 }); state.progress.notesDone.world = false; return state; } },
+  galaxy: { state: () => moment({ level: 'galaxy' }) },
+  galaxyMiddle: { state: () => moment(GALAXY) },
+  galaxyLate: { state: () => moment(GALAXY_LATE) },
+  galaxySiege: { state: () => { const state = moment({ ...GALAXY, conquered: 7 }); state.settings.autoSiege = false; return state; }, after: async (page) => { await page.locator('.siege-button').click(); } },
+  galaxyBoss: { state: () => { const state = moment({ ...GALAXY_LATE, conquered: 11 }); state.settings.autoSiege = false; return state; }, after: async (page) => { await page.locator('.siege-button').click(); } },
+  galaxyFriends: { state: () => moment(GALAXY), after: openTab('Friends') },
+  galaxyLegends: { state: () => moment(GALAXY_LATE), after: openTab('Legends') },
+  galaxyWon: { state: () => { const state = moment({ ...GALAXY_LATE, conquered: 12 }); state.progress.notesDone.world = false; return state; } },
   won: { state: () => { const state = moment({ ...LATE, conquered: 25 }); state.progress.notesDone.world = false; return state; } },
 };

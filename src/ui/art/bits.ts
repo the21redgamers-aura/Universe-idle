@@ -2,6 +2,7 @@
 import { defenderArt } from './defenders.ts';
 import { beast, face, hats, stickman, type Face } from './figures.ts';
 import { doodle, type Doodle, type Ink, type Pen } from './pen.ts';
+import { GALAXY_BITS } from './galaxy-places.ts';
 import { gooseArt } from './scene.ts';
 import { cow, moon, spaceRock } from './space-weapons.ts';
 
@@ -38,6 +39,7 @@ const goal = (p: Pen): void => {
 };
 
 const BITS: Record<string, [Draw, Ink?]> = {
+  ...Object.fromEntries(Object.entries(GALAXY_BITS).map(([name, draw]): [string, [Draw, Ink?]] => [name, [draw, name === 'nextDoorBack' || name === 'cone' || name === 'spaceCar' ? 'red' : 'blue']])),
   // ---- to stop
   pot: [(p) => {
     p.shape([-44, -14, 44, -14, 38, 34, -38, 34], { fill: 'faint' }).line([-50, -14, 50, -14], { width: 5 }).line([-44, 2, -60, -2], { width: 6 }).line([44, 2, 60, -2], { width: 6 });

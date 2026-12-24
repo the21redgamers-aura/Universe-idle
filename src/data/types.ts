@@ -148,16 +148,52 @@ export interface StartDef {
   lootMult: number;
 }
 
-/** What a perk does. Several perks can carry the same effect. */
-export interface PerkEffect {
+/** What a perk, a friend or a finished topic adds. */
+export interface Bonus {
   lootMult?: number;
   weaponCostMult?: number;
+  bonkMult?: number;
+  spotMult?: number;
+  /** Damage to places and walls for each bit of loot earned. */
+  conquestMult?: number;
+  wallMult?: number;
+  dropRateMult?: number;
+  crateMult?: number;
+  /** How long Moves rest. */
+  moveRestMult?: number;
+  extraSiegeSeconds?: number;
+}
+
+/** Someone who joins you when you take their place, for good. */
+export interface FriendDef {
+  place: string;
+  name: string;
+  text: string;
+  effect: Bonus;
+  joins: string;
+}
+
+/** Something the Lab can study. Topics in a branch open one after another. */
+export interface TopicDef {
+  id: string;
+  name: string;
+  /** In Ideas. */
+  cost: number;
+  text: string;
+  effect: Bonus;
+}
+export interface ResearchBranch {
+  name: string;
+  topics: TopicDef[];
+}
+
+/** What a perk does. Several perks can carry the same effect. */
+export interface PerkEffect extends Bonus {
   startOwned?: number[];
   startTerritories?: number;
-  extraSiegeSeconds?: number;
   loyalCaptains?: boolean;
   quartermaster?: boolean;
-  dropRateMult?: number;
+  extraIdeas?: number;
   extraDropSeconds?: number;
   offlineHours?: number;
   autoDefend?: boolean;
@@ -239,6 +275,11 @@ export interface AchievementNeed {
   headlinesSkipped?: number;
   landingsBlocked?: number;
   worldsRetaken?: number;
+  friends?: number;
+  /** Topics known in this run. */
+  research?: number;
+  researchBranch?: boolean;
+  unusedIdeas?: number;
   /** Any other counter in the stats, and how high it has to be. */
   count?: ['movesUsed' | 'perfectMoves' | 'postcardsPlayed', number];
   /** Stars in this level's Scrapbook. */
@@ -264,7 +305,14 @@ export interface LevelDef {
   medalWord: [string, string];
   /** The level that opens once this one is done. */
   next?: string;
+  /** The zoom out to this level: four captions, and the button at the end. */
+  arrival?: { captions: string[]; button: string };
   invaders?: InvaderDef;
+  /** Who joins you, one for every place, in the order of the places. */
+  friends?: FriendDef[];
+  research?: ResearchBranch[];
+  /** What the tab for this level's own rule is called. */
+  extraTab?: string;
   numbers: LevelNumbers;
   weapons: WeaponDef[];
   moves: MoveDef[];

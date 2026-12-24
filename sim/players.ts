@@ -1,6 +1,6 @@
 /** Fake players from section 21. They play the real engine, so this is how we know the game is not boring. */
 import {
-  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, nuke, prestige, setStance, scorePostcard, startSiege, train, useMove,
+  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, nuke, prestige, setStance, scorePostcard, startSiege, study, train, useMove,
 } from '../src/engine/actions.ts';
 import { RULES } from '../src/data/rules.ts';
 import { LEVELS } from '../src/data/levels/index.ts';
@@ -76,8 +76,9 @@ export interface SimResult {
 
 /** Perks the reference model leaves out: they only help real people. */
 const inModel = ({ effect }: PerkDef): boolean => !effect.offlineHours && !effect.extraDropSeconds;
-/** Achievements a player has by the time they leave for the second level. */
-const ACHIEVEMENTS_BY_THEN = 35;
+/** Achievements a player has from a level by the time they leave it. */
+const ACHIEVEMENTS_BY_THEN: Record<string, number> = { earth: 35, solar: 12, galaxy: 12, universe: 12 };
+const ORDER = Object.keys(LEVELS);
 /** Opening it, playing it, reading the result. */
 const SECONDS_PER_POSTCARD = 30;
 const STEP = 0.25;
@@ -129,7 +130,7 @@ function best(state: GameState, player: Player, bonksPerSecond: number, emit: Ev
 export function play(player: Player, seed: number, start = 'rome', levelId = 'earth'): SimResult {
   const state = newGame(seed, 0, levelId);
   if (levelId !== 'earth') {
-    state.achievements = LEVELS.earth.achievements.slice(0, ACHIEVEMENTS_BY_THEN).map((a) => a.id);
+    state.achievements = ORDER.slice(0, ORDER.indexOf(levelId)).flatMap((id) => LEVELS[id].achievements.slice(0, ACHIEVEMENTS_BY_THEN[id]).map((a) => a.id));
     state.progress.firstCapitalDone = state.progress.firstDropDone = true;
   }
   state.run.start = start;
@@ -198,6 +199,8 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
         purchasesLeft -= 1;
       }
       nuke(state, emit);
+      // Loot first, then damage, then bonks.
+      if (state.progress.unlocked.research) for (const branch of [1, 2, 0]) while (study(state, branch, emit));
       if (atCapital(state) && !run.siege) {
         const byHand = player.siegeBonks * bonkValue(state) * siegeSeconds(state) * conquestMult(state);
         if (armySiegeDamage(state) + byHand >= run.wall) startSiege(state, emit);

@@ -9,7 +9,7 @@ export const SAVE_VERSION = 1;
 /** Systems that stay completely hidden until they unlock (section 14). */
 export const UNLOCKS = [
   'loot', 'shop', 'rates', 'upgrades', 'map', 'captains', 'siege', 'drops', 'legends', 'perks', 'world',
-  'stance',
+  'stance', 'friends', 'research',
 ] as const;
 export type UnlockId = (typeof UNLOCKS)[number];
 
@@ -80,6 +80,8 @@ export interface RunState {
   /** The world they hold, or -1, and the damage done to get it back. */
   lost: number;
   retakeDamage: number;
+  /** Topics the Lab has finished in this run. */
+  research: string[];
 }
 
 export interface Ancestor {
@@ -98,6 +100,9 @@ export interface Progress {
   perks: string[];
   /** Levels of each skill in `data/training.ts`. */
   training: number[];
+  /** Friends who joined, by the id of their place, and the one whose bonus counts twice. */
+  friends: string[];
+  starFriend: string;
   /** The best result on each postcard: -1 is not found yet, then 0 to 3 stars. */
   postcards: number[];
   /** Seconds until each postcard pays again. */
@@ -237,6 +242,7 @@ export function newRun(level: LevelDef, start: string): RunState {
     landingOn: -1,
     lost: -1,
     retakeDamage: 0,
+    research: [],
   };
 }
 
@@ -270,6 +276,8 @@ export function newProgress(level: LevelDef, guySeed: number): Progress {
     postcards: level.postcards.map(() => -1),
     postcardRest: level.postcards.map(() => 0),
     training: TRAINING.map(() => 0),
+    friends: [],
+    starFriend: '',
     hiredEver: Array(level.weapons.length).fill(false),
     prestiges: 0,
     recordTerritories: 0,

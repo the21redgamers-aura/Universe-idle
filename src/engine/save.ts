@@ -176,7 +176,7 @@ type PlayedLevel = Pick<GameState, 'run' | 'progress'>;
 
 /** The parts of a level that can be null or have free-form keys, so `fit` can't check them. */
 function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, path: string): void {
-  const { numbers, invaders } = LEVELS[levelId];
+  const { numbers, invaders, friends = [], research = [] } = LEVELS[levelId];
   const { run, progress } = state;
   const numberOrNull = (value: unknown, name: string): number | null => {
     if (value === null || value === undefined) return null;
@@ -204,6 +204,11 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   progress.training.forEach((count, i) => wholeInRange(count, 1e4, `progress.training[${i}]`));
   run.owned.forEach((count, i) => wholeInRange(count, 1e6, `run.owned[${i}]`));
   run.upgrades.forEach((count, i) => wholeInRange(count, numbers.upgradeAt.length, `run.upgrades[${i}]`));
+  // Every friend and topic counts for loot, so only real ones, and each of them once.
+  const topics = research.flatMap((branch) => branch.topics.map((topic) => topic.id));
+  run.research = topics.filter((id) => run.research.includes(id));
+  progress.friends = friends.map((friend) => friend.place).filter((place) => progress.friends.includes(place));
+  if (!progress.friends.includes(progress.starFriend)) progress.starFriend = progress.friends[0] ?? '';
   if (run.loot < 0 || run.earned < 0) throw new Error(`${path}.run.loot is negative`);
   const stances = ['attack', 'defend', 'loot'];
   if (!stances.includes(run.stance)) run.stance = 'attack';

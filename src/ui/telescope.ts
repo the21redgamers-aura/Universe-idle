@@ -4,7 +4,7 @@
  */
 import { LEVELS } from '../data/levels/index.ts';
 import { RULES } from '../data/rules.ts';
-import { gregoryArt } from './art/defenders.ts';
+import { defenderArt, gregoryArt } from './art/defenders.ts';
 import { lookOf, weaponArt } from './art/looks.ts';
 import { COLORS, doodle, paint, usePaper, wobbleFrame, type Doodle, type Paper, type Pen } from './art/pen.ts';
 import { flagArt, guyArt, type Looks } from './art/scene.ts';
@@ -126,38 +126,32 @@ function drawPage(fight: HTMLCanvasElement | null, looks: Looks, paper: Paper): 
   return canvas;
 }
 
-export interface Reveal {
-  still: boolean;
-  looks: Looks;
-  /** What Earth's page is made of. */
-  paper: Paper;
-  /** The battlefield as it is right now, if this is the first time. */
-  fight: HTMLCanvasElement | null;
-  sound: Sound;
+interface Scene {
+  root: HTMLElement;
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  over(): boolean;
+  /** How far along, 0 to 1. */
+  time(now: number): number;
+  /** The caption for this moment, and at the end the button. */
+  say(captions: [number, string][], t: number): void;
 }
 
-export function playReveal(app: HTMLElement, { still, looks, paper, fight, sound }: Reveal, done: () => void): void {
+/** What every zoom has around it: the canvas, the caption, Skip, and one button at the end. */
+function openScene(app: HTMLElement, { total, still, sound, go: label }: { total: number; still: boolean; sound: Sound; go: string }, done: () => void): Scene {
   setSceneOpen(true);
-  const page = drawPage(fight, looks, paper);
-  usePaper('space');
-  const planets = PLANETS();
-  const sprites = new Sprites();
-
   const canvas = el('canvas');
-  const ctx = canvas.getContext('2d')!;
   const text = el('p', 'scene-text');
   text.setAttribute('role', 'status');
   const skip = button('mode', () => { began = performance.now() - total; }, 'Skip');
-  const go = button('big main reveal-go', () => finish(), 'Bonk (in space).');
+  const go = button('big main reveal-go', () => finish(), label);
   go.hidden = true;
   const root = el('div', 'scene reveal', canvas, text, skip, go);
   app.append(root);
-  const total = RULES.reveal.seconds * 1000;
   let began = performance.now();
   if (still) began -= total;
   let ended = false;
   let ready = Infinity;
-  let rustled = false;
 
   function finish(): void {
     if (ended || performance.now() < ready) return;
@@ -176,6 +170,42 @@ export function playReveal(app: HTMLElement, { still, looks, paper, fight, sound
     else if (event.key === 'Escape') skip.click();
   }
   window.addEventListener('keydown', onKey, true);
+
+  return {
+    root, canvas, ctx: canvas.getContext('2d')!,
+    over: () => ended,
+    time: (now) => clamp((now - began) / total),
+    say(captions, t) {
+      setText(text, captions.filter(([from]) => t >= from).pop()![1]);
+      if (t < BUTTON || !go.hidden) return;
+      go.hidden = false;
+      setHidden(skip, true);
+      ready = performance.now() + (still ? 0 : BUTTON_REST_MS);
+      sound.play('fanfare');
+    },
+  };
+}
+
+export interface Reveal {
+  still: boolean;
+  looks: Looks;
+  /** What Earth's page is made of. */
+  paper: Paper;
+  /** The battlefield as it is right now, if this is the first time. */
+  fight: HTMLCanvasElement | null;
+  sound: Sound;
+}
+
+export function playReveal(app: HTMLElement, { still, looks, paper, fight, sound }: Reveal, done: () => void): void {
+  const page = drawPage(fight, looks, paper);
+  usePaper('space');
+  const planets = PLANETS();
+  const sprites = new Sprites();
+
+  const total = RULES.reveal.seconds * 1000;
+  const scene = openScene(app, { total, still, sound, go: 'Bonk (in space).' }, done);
+  const { root, canvas, ctx } = scene;
+  let rustled = false;
 
   function stars(width: number, height: number, show: number): void {
     const count = Math.round((width * height) / 7000);
@@ -236,8 +266,8 @@ export function playReveal(app: HTMLElement, { still, looks, paper, fight, sound
   }
 
   function draw(now: number): void {
-    if (ended) return;
-    const t = clamp((now - began) / total);
+    if (scene.over()) return;
+    const t = scene.time(now);
     const { clientWidth: width, clientHeight: height } = root;
     const dpr = Math.min(2, devicePixelRatio || 1);
     if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
@@ -308,14 +338,139 @@ export function playReveal(app: HTMLElement, { still, looks, paper, fight, sound
       sprites.draw(ctx, guyArt(looks, 'idle', true), mix(-width * 0.1, width * 0.48, come), mix(height * 0.98, height * 0.72, come) + bob, height / 360, frame, { turn });
     }
 
-    setText(text, CAPTIONS.filter(([from]) => t >= from).pop()![1]);
-    if (t >= BUTTON && go.hidden) {
-      go.hidden = false;
-      setHidden(skip, true);
-      ready = performance.now() + (still ? 0 : BUTTON_REST_MS);
-      sound.play('fanfare');
-    }
+    scene.say(CAPTIONS, t);
     requestAnimationFrame(draw);
   }
   requestAnimationFrame(draw);
 }
+
+// ---------------------------------------------------------------- and further out
+
+const ZOOM_FROM = 0.08;
+const ZOOM_TO = 0.6;
+const GREETED = 0.66;
+const MAP_WIDTH = 1000;
+const MAP_HEIGHT = 620;
+
+/** One level's whole map as a picture, on its own paper, all taken. */
+function drawMap(levelId: string, paper: Paper, skipHome: boolean): HTMLCanvasElement {
+  const scale = 2;
+  usePaper(paper);
+  const { map } = lookOf(levelId);
+  const canvas = el('canvas');
+  canvas.width = MAP_WIDTH * scale;
+  canvas.height = MAP_HEIGHT * scale;
+  const ctx = canvas.getContext('2d')!;
+  ctx.scale(scale, scale);
+  if (map.orbits) {
+    ctx.globalAlpha = 0.5;
+    paint(ctx, doodle(map.orbits, 'faint', 1), 0);
+    ctx.globalAlpha = 1;
+  }
+  for (const { draw, look } of map.backdrop) {
+    if (skipHome && look.startsWith('home')) continue;
+    const tint = { arm: 'pink', sun: 'yellow', home: 'blue', 'home-land': 'green' }[look];
+    ctx.globalAlpha = look === 'arm' ? 0.25 : 1;
+    paint(ctx, doodle(draw, 'gray', 1.5), 0, tint && COLORS[tint as keyof typeof COLORS]);
+  }
+  ctx.globalAlpha = 1;
+  for (const [id, draw] of Object.entries(map.lands)) {
+    paint(ctx, doodle(draw, 'blue', 1.5), 0);
+    if (map.details[id]) paint(ctx, doodle(map.details[id], 'blue', 1.5), 0);
+  }
+  return canvas;
+}
+
+export interface ZoomOut {
+  still: boolean;
+  looks: Looks;
+  from: string;
+  to: string;
+  /** What the map you leave is made of. */
+  paper: Paper;
+  sound: Sound;
+}
+
+/** Every step after the first: the whole map you own shrinks into one small dot on a much bigger map. */
+export function playZoomOut(app: HTMLElement, { still, looks, from, to, paper, sound }: ZoomOut, done: () => void): void {
+  const old = drawMap(from, paper, false);
+  const oldPaper = COLORS.paper;
+  const next = lookOf(to);
+  const { captions, button: go } = LEVELS[to].arrival!;
+  const [homeX, homeY, homeSize] = next.map.home!;
+  const far = drawMap(to, next.paper!, true);
+  const greeter = defenderArt(LEVELS[to].continents[0].territories[0].id);
+  const sprites = new Sprites();
+  const scene = openScene(app, { total: RULES.reveal.seconds * 1000, still, sound, go }, done);
+  const { root, canvas, ctx } = scene;
+  root.classList.add('further');
+  const lines: [number, string][] = captions.map((line, i) => [[0, 0.24, ZOOM_TO, 0.8][i], line]);
+  let whooshed = false;
+
+  function draw(now: number): void {
+    if (scene.over()) return;
+    const t = scene.time(now);
+    const { clientWidth: width, clientHeight: height } = root;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = COLORS.paper;
+    ctx.fillRect(0, 0, width, height);
+
+    // The old map lies inside the dot. One camera pulls away from it until the new map fits.
+    const radius = Math.hypot(MAP_WIDTH, MAP_HEIGHT) / 2;
+    const close = (Math.min(width / MAP_WIDTH, height / MAP_HEIGHT) * radius) / homeSize;
+    const whole = Math.min((width * 0.94) / MAP_WIDTH, (height * 0.78) / MAP_HEIGHT);
+    const zoom = close * (whole / close) ** smooth(between(t, ZOOM_FROM, ZOOM_TO));
+    const slide = clamp((1 / zoom - 1 / close) / (1 / whole - 1 / close));
+    // Room for the caption above the map.
+    const middle = height * mix(0.5, 0.54, slide);
+    const centerX = mix(homeX, MAP_WIDTH / 2, slide);
+    const centerY = mix(homeY, MAP_HEIGHT / 2, slide);
+    if (t > ZOOM_FROM && !whooshed) {
+      whooshed = true;
+      sound.play('paper');
+    }
+    ctx.save();
+    ctx.translate(width / 2, middle);
+    ctx.scale(zoom, zoom);
+    ctx.translate(-centerX, -centerY);
+    ctx.drawImage(far, 0, 0, MAP_WIDTH, MAP_HEIGHT);
+    ctx.beginPath();
+    ctx.arc(homeX, homeY, homeSize, 0, Math.PI * 2);
+    ctx.fillStyle = oldPaper;
+    ctx.fill();
+    ctx.lineWidth = 2.5 / zoom;
+    ctx.strokeStyle = COLORS.blue;
+    ctx.stroke();
+    ctx.clip();
+    const inside = homeSize / radius;
+    ctx.drawImage(old, homeX - (MAP_WIDTH / 2) * inside, homeY - (MAP_HEIGHT / 2) * inside, MAP_WIDTH * inside, MAP_HEIGHT * inside);
+    ctx.restore();
+
+    const frame = wobbleFrame(now, still);
+    const seen = smooth(between(t, ZOOM_TO, GREETED));
+    if (seen > 0) {
+      // "You were here", with an arrow. It used to be everything.
+      const x = width / 2 + (homeX - centerX) * zoom;
+      const y = middle + (homeY - centerY) * zoom;
+      ctx.globalAlpha = seen;
+      sprites.draw(ctx, HERE, x, y - homeSize * zoom - 4, height / 800, frame);
+      ctx.globalAlpha = 1;
+    }
+    const up = smooth(between(t, GREETED, GREETED + 0.09));
+    if (up > 0) sprites.draw(ctx, greeter, width * 0.87, height + (1 - up) * height * 0.3, height / 420, frame, { flip: true, turn: still ? 0 : Math.sin(now / 420) * 0.03 });
+    const come = smooth(between(t, GUY_COMES, 0.98));
+    if (come > 0) {
+      const bob = still ? 0 : Math.sin(now / 900) * height * 0.012;
+      sprites.draw(ctx, guyArt(looks, 'idle', true), mix(-width * 0.1, width * 0.73, come), mix(height * 1.1, height * 0.94, come) + bob, height / 360, frame, { turn: (1 - come) * -1.5 + (still ? 0 : Math.sin(now / 1300) * 0.07) });
+    }
+    scene.say(lines, t);
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+}
+const HERE = doodle((p) => p.curve([26, -62, 34, -36, 4, -8], { width: 4 }).line([4, -26, 2, -6, 20, -12], { width: 4 }), 'red');

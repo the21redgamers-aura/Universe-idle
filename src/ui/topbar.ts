@@ -5,6 +5,7 @@ import { openLevels } from '../engine/travel.ts';
 import { levelOf } from '../engine/state.ts';
 import { formatTime } from '../engine/num.ts';
 import { icon } from './art/icons.ts';
+import { lookOf } from './art/looks.ts';
 import { toSvg } from './art/pen.ts';
 import { withCard } from './cards.ts';
 import { button, el, setHidden, setHtml, setText } from './dom.ts';
@@ -27,8 +28,9 @@ export function createTopbar(ui: Ui): Part {
   // The other level, small and far away. It runs itself.
   const elsewhere = button('elsewhere', () => ui.openTravel());
   withCard(elsewhere, () => {
-    const other = otherLevel(ui);
-    return other ? { title: other.name, lines: ['It runs itself while you are here, just like when the game is closed. Click to visit.'] } : null;
+    const others = otherLevels(ui);
+    if (others.length === 0) return null;
+    return { title: others.length === 1 ? others[0].name : 'Your other places', lines: [`${others.length === 1 ? 'It runs itself' : `${others.map((o) => o.name).join(', ')}: they run themselves`} while you are here, just like when the game is closed. Click to visit.`] };
   }, false);
   const root = el('header', 'topbar', lootBox, mightBox, medals, elsewhere, mute);
 
@@ -78,11 +80,11 @@ export function createTopbar(ui: Ui): Part {
       setText(mightNumber, number(state, might(state)));
       setText(rate, `+${number(state, lootPerSec(state))} loot/s`);
       setHidden(medals, progress.prestiges === 0);
-      setHtml(medals, `${toSvg(icon(state.levelId === 'earth' ? 'medal' : 'moonMedal'))}<span>${number(state, medalsToSpend(state))}</span>`);
-      const other = otherLevel(ui);
+      setHtml(medals, `${toSvg(icon(lookOf(state.levelId).medal))}<span>${number(state, medalsToSpend(state))}</span>`);
+      const other = otherLevels(ui).pop();
       setHidden(elsewhere, !other);
       if (other) {
-        setHtml(elsewhere, toSvg(icon(other.id === 'earth' ? 'earth' : 'solar')));
+        setHtml(elsewhere, toSvg(icon(lookOf(other.id).icon)));
         elsewhere.setAttribute('aria-label', `Visit ${other.name}`);
       }
       setHidden(mute, !unlocked.shop);
@@ -92,9 +94,8 @@ export function createTopbar(ui: Ui): Part {
   };
 }
 
-/** The level next door, once you have been to both. */
-function otherLevel(ui: Ui): { id: string; name: string } | null {
+/** Every other level you have been to. */
+function otherLevels(ui: Ui): { id: string; name: string }[] {
   const { state } = ui.game;
-  const id = openLevels(state).find((level) => level !== state.levelId && state.parked[level]);
-  return id ? levelOf({ levelId: id }) : null;
+  return openLevels(state).filter((level) => level !== state.levelId && state.parked[level]).map((id) => levelOf({ levelId: id }));
 }

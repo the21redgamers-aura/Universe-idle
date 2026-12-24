@@ -8,18 +8,20 @@ import { levelOf, newGame, UNLOCKS, type GameState } from '../src/engine/state.t
 const laptop: LessonContext = { keyboard: true, tab: 'army' };
 const phone: LessonContext = { keyboard: false, tab: 'army' };
 
-/** A game in which everything has happened, on Earth or in space. */
-function everything(level: 'earth' | 'solar' = 'earth'): GameState {
+/** A game in which everything has happened, on any level. */
+function everything(level = 'earth'): GameState {
   const state = newGame(1);
-  if (level === 'solar') {
+  while (state.levelId !== level) {
     state.progress.unlocked.world = true;
-    travel(state, 'solar', 0);
-    state.progress.notesDone = {};
+    travel(state, levelOf(state).next!, 0);
+  }
+  if (levelOf(state).invaders) {
     state.run.stance = 'loot';
     state.run.landingLeft = 20;
     state.run.landingOn = 1;
     state.run.lost = 0;
   }
+  state.progress.notesDone = {};
   for (const id of UNLOCKS) state.progress.unlocked[id] = true;
   state.run.owned = levelOf(state).weapons.map(() => 30);
   state.run.earned = 1e30;
@@ -41,7 +43,7 @@ function everything(level: 'earth' | 'solar' = 'earth'): GameState {
 }
 
 /** Everything a player can meet on one level. Between them they have to cover every lesson. */
-const LEVELS_DONE = [everything('earth'), everything('solar')];
+const LEVELS_DONE = Object.keys(LEVELS).map((id) => everything(id));
 const lessonsOn = (state: GameState): Lesson[] => LESSONS.filter((lesson) => lesson.exists?.(state) ?? true);
 
 describe('the tutorial', () => {
@@ -96,7 +98,7 @@ describe('the tutorial', () => {
     expect(nextLesson(state, 'shop', laptop)!.id).toBe('upgrades');
   });
 
-  it.each(['earth', 'solar'] as const)('gets through all of them, one at a time, and then stays quiet, on %s', (level) => {
+  it.each(Object.keys(LEVELS))('gets through all of them, one at a time, and then stays quiet, on %s', (level) => {
     const state = everything(level);
     const seen: string[] = [];
     for (let i = 0; i < 100; i++) {

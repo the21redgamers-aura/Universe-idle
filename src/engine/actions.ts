@@ -4,8 +4,8 @@ import { doFeat } from './achievements.ts';
 import { RULES } from '../data/rules.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import {
-  atCapital, bonkValue, buyCount, canPrestige, chanceHelps, conquestOrder, conquestMult, crateMult, currentTarget, feverMult, fullWall, landingGift, landingTarget,
-  levelIsDone, lootPerSec, medalsFor, medalsToSpend, might, moveReady, nukeReady, offers, perkTotals, retakeHealth, siegeSeconds, special, stanceOf, trainingCost, unitGains, weaponCost, weaponCostMult,
+  atCapital, bonkValue, buyCount, canPrestige, chanceHelps, conquestOrder, conquestMult, crateMult, currentTarget, feverMult, fullWall, ideasLeft, landingGift, landingTarget,
+  levelIsDone, lootPerSec, medalsFor, medalsToSpend, might, moveReady, nextTopic, nukeReady, offers, perkTotals, retakeHealth, siegeSeconds, special, stanceOf, trainingCost, unitGains, weaponCost, weaponCostMult,
   weakSpotDamage, weaponUnlocked, type BuyMode, type Offer,
 } from './formulas.ts';
 import { between, type Rng } from './rng.ts';
@@ -331,7 +331,8 @@ export function useMove(state: GameState, i: number, power: number, rng: Rng, em
   const move = levelOf(state).moves[i];
   const { hitSeconds, lootSeconds, frenzySeconds, feverSeconds, drop } = move.effect;
   // A supply drop can't be twice as big, so a good press makes the wait shorter instead.
-  run.moves[i] = drop ? move.cooldown / power : move.cooldown;
+  const rest = move.cooldown * perkTotals(state).moveRestMult;
+  run.moves[i] = drop ? rest / power : rest;
   stats.movesUsed += 1;
   if (power >= RULES.moves.perfectPower) stats.perfectMoves += 1;
   emit({ type: 'moveUsed', move: i, power });
@@ -367,6 +368,46 @@ export function scorePostcard(state: GameState, i: number, stars: number): numbe
   const loot = RULES.postcards.paySeconds * stars * lootPerSec(state);
   gainLoot(state, loot);
   return loot;
+}
+
+// ---------------------------------------------------------------- friends and the Lab
+
+/** Everyone from the places you took joins you. The first one is the star until you choose. */
+export function meetFriends(state: GameState, emit: EventSink = ignoreEvents): void {
+  const { friends } = levelOf(state);
+  const { run, progress } = state;
+  if (!friends) return;
+  for (let position = 0; position < run.conquered; position++) {
+    const { place } = friends[position];
+    if (progress.friends.includes(place)) continue;
+    progress.friends.push(place);
+    if (!progress.starFriend) progress.starFriend = place;
+    emit({ type: 'friendJoined', friend: position });
+  }
+}
+
+/** The star walks next to Guy, and their bonus counts twice. */
+export function chooseStar(state: GameState, place: string): boolean {
+  if (!state.progress.friends.includes(place)) return false;
+  state.progress.starFriend = place;
+  return true;
+}
+
+/** Study the next topic of a branch. */
+export function study(state: GameState, branch: number, emit: EventSink = ignoreEvents): boolean {
+  if (!state.progress.unlocked.research) return false;
+  const topic = nextTopic(state, branch);
+  if (!topic || topic.cost > ideasLeft(state)) return false;
+  state.run.research = [...state.run.research, topic.id];
+  emit({ type: 'studied', topic: topic.id });
+  return true;
+}
+
+/** Wipe the blackboard: every Idea comes back, except during a siege. */
+export function forgetAll(state: GameState): boolean {
+  if (state.run.research.length === 0 || state.run.siege) return false;
+  state.run.research = [];
+  return true;
 }
 
 // ---------------------------------------------------------------- prestige and perks

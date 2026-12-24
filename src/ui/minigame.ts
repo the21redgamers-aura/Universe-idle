@@ -244,6 +244,9 @@ export interface PlaySheet {
   stop(): void;
 }
 
+/** "spaceRock" is "Space rock" on its button. */
+const ammoName = (name: string): string => (name === 'moonBall' ? 'Moon' : name[0].toUpperCase() + name.slice(1).replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`));
+
 export function createPlaySheet(card: PostcardDef, rng: Rng, sound: Sound, still: () => boolean, over: (stars: number) => void): PlaySheet {
   const stage = new Stage();
   const { canvas, ctx } = stage;
@@ -258,7 +261,7 @@ export function createPlaySheet(card: PostcardDef, rng: Rng, sound: Sound, still
 
   const ammo = el('div', 'modes');
   const ammoButtons = card.kind === 'throw' && card.good!.length > 1
-    ? card.good!.map((name, i) => button('mode', () => { if (play instanceof ThrowPlay) play.choose(i); showAmmo(); }, name === 'moonBall' ? 'Moon' : name === 'spaceRock' ? 'Space rock' : name[0].toUpperCase() + name.slice(1)))
+    ? card.good!.map((name, i) => button('mode', () => { if (play instanceof ThrowPlay) play.choose(i); showAmmo(); }, ammoName(name)))
     : [];
   ammo.append(...ammoButtons);
   const showAmmo = (): void => ammoButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(play instanceof ThrowPlay && play.ammo === i)));
