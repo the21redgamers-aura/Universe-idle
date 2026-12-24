@@ -320,6 +320,8 @@ export interface GameState {
   stickers: StickerId[];
   /** Best stars in the showdown of every level, in the order of the list. For good, on every level. */
   showdowns: number[];
+  /** Golden weapons, as 'earth-0'. For good, on every level. */
+  golden: string[];
   /** Challenges won, by id. */
   trophies: string[];
   /** The other levels, by id. */
@@ -524,6 +526,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
     hats: [],
     stickers: [],
     showdowns: SHOWDOWNS.map(() => 0),
+    golden: [],
     trophies: [],
     parked: {},
   };

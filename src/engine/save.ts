@@ -4,6 +4,7 @@
  *  - Every save gets its own new key. Older good ones are only removed after the new one is written.
  *  - The last few good saves are kept, plus one from the last prestige, plus one from before anything risky.
  */
+import { goldenId } from './golden.ts';
 import { cleanMarks, isTime } from './marks.ts';
 import { CHALLENGES } from '../data/challenges.ts';
 import { checkOrder } from './specialties.ts';
@@ -182,6 +183,8 @@ function checked(raw: RawSave): GameState {
   state.hats = HATS.map(({ id }) => id).filter((id) => state.hats.includes(id));
   state.stickers = STICKERS.map(({ id }) => id).filter((id) => state.stickers.includes(id));
   for (const { progress } of [state, ...Object.values(state.parked)]) progress.stuck = progress.stuck.map((weapon, i) => (state.stickers.includes(STICKERS[i].id) ? weapon : -1));
+  const gold = Object.values(LEVELS).flatMap(({ id, weapons }) => weapons.map((_, i) => goldenId(id, i)));
+  state.golden = gold.filter((id) => state.golden.includes(id));
   state.showdowns = state.showdowns.slice(0, SHOWDOWNS.length).map((stars) => (Number.isInteger(stars) ? Math.min(3, Math.max(0, stars)) : 0));
   if (!state.hats.includes(state.settings.hat)) state.settings.hat = '';
   const { newsSeen = 0 } = source.settings;

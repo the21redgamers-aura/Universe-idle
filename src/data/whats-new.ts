@@ -1,6 +1,6 @@
 /** What was added to the game, oldest first. New ones go at the end: a save remembers how many it has seen. */
 export interface NewsDef {
-  id: 'raid' | 'souvenirs' | 'garage' | 'letters' | 'choose' | 'weather' | 'captains' | 'hats' | 'gadgets' | 'flag' | 'hide' | 'stickers' | 'showdown' | 'builds' | 'race';
+  id: 'raid' | 'souvenirs' | 'garage' | 'letters' | 'choose' | 'weather' | 'captains' | 'hats' | 'gadgets' | 'flag' | 'hide' | 'stickers' | 'showdown' | 'builds' | 'race' | 'golden';
   title: string;
   text: string;
 }
@@ -20,6 +20,7 @@ export const WHATS_NEW: NewsDef[] = [
   { id: 'showdown', title: 'Showdowns', text: 'Every level you finished has one last round against its boss. Press the button by the fight.' },
   { id: 'builds', title: 'Big Builds', text: 'A giant machine for every level in space. Build it piece by piece, then fire it at a wall.' },
   { id: 'race', title: 'Race the last Guy', text: 'He stands on the map where he was at this moment of his own run. Get ahead, and he gives you a high five.' },
+  { id: 'golden', title: 'Golden weapons', text: 'Own 250 of a weapon and it turns golden, forever. Every one of them helps on every level.' },
 ];
 /** More than this at once is homework. The newest ones win. */
 export const NEWS_AT_ONCE = 6;

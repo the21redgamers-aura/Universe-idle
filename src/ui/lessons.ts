@@ -107,7 +107,7 @@ export const LESSONS: Lesson[] = [
   },
   {
     id: 'upgrades', title: 'Upgrades',
-    ready: (s) => has(s, 'upgrades'), used: (s) => s.progress.collection.length > 0, point: ['.offer.ready', '.offers', '.tab-army'], stays: true,
+    ready: (s) => has(s, 'upgrades'), used: (s) => s.progress.collection.length > 0, point: ['.offer.ready:not(.goal-chip)', '.offers', '.tab-army'], stays: true,
     note: (_, c) => `Upgrades make you stronger right away. ${c.keyboard ? 'Point at one to see what it does, and click a yellow one to buy it.' : 'Tap one to see what it does.'}`,
     more: (s) => `Owning ${levelOf(s).numbers.upgradeAt.slice(0, 3).join(', ')} and more of a weapon unlocks an upgrade that doubles it. The bar on each weapon shows how close the next one is.`,
   },

@@ -1,5 +1,5 @@
 import { specialtyMult } from '../src/engine/specialties.ts';
-import { goals } from '../src/engine/formulas.ts';
+import { goals, isNewWeapon } from '../src/engine/formulas.ts';
 import { describe, expect, it } from 'vitest';
 import {
   autoBuy, bonk, buyAllOffers, buyOffer, buyPerk, buyWeapon, capture, claimDrop, crateLoot, gainLoot, hitChance, nuke, prestige, spawnDrop, startSiege,
@@ -637,5 +637,18 @@ describe('what is close to an upgrade', () => {
     const state = newGame(1);
     state.run.owned = state.run.owned.map(() => 1000);
     expect(goals(state)).toEqual([]);
+  });
+});
+
+describe('the first of a new weapon', () => {
+  it('is only the first one, and only once in the family', () => {
+    const state = newGame(1);
+    state.run.owned[3] = 1;
+    expect(isNewWeapon(state, 3, 1)).toBe(true);
+    state.run.owned[3] = 2;
+    expect(isNewWeapon(state, 3, 1)).toBe(false);
+    expect(isNewWeapon(state, 3, 2)).toBe(true);
+    state.progress.collection.push('weapon-3-0');
+    expect(isNewWeapon(state, 3, 2)).toBe(false);
   });
 });

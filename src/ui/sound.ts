@@ -3,7 +3,7 @@
 import { Band } from './music.ts';
 
 export type SoundName =
-  | 'bonk' | 'weak' | 'buy' | 'upgrade' | 'paper' | 'fanfare' | 'goose' | 'drop' | 'claim' | 'lose' | 'poof' | 'siege' | 'return';
+  | 'bonk' | 'weak' | 'buy' | 'upgrade' | 'paper' | 'fanfare' | 'goose' | 'drop' | 'claim' | 'lose' | 'poof' | 'siege' | 'return' | 'unveil';
 
 /** Shortest time between two of the same sound, so nothing turns into a buzz. */
 const GAP_MS: Partial<Record<SoundName, number>> = { bonk: 45, weak: 45, buy: 60, paper: 200, fanfare: 600 };
@@ -147,6 +147,12 @@ export class Sound {
         break;
       case 'claim':
         [659, 784, 988, 1319].forEach((pitch, i) => this.tone('triangle', pitch, pitch, i * 0.06, 0.16, 0.22));
+        break;
+      case 'unveil':
+        // It lands, and then everybody goes "ooh".
+        this.tone('sine', 150, 48, 0, 0.3, 0.6);
+        this.hiss(500, 0.7, 0, 0.12, 0.3);
+        [523, 659, 784, 1047].forEach((pitch, i) => this.kazoo(pitch, 0.16 + i * 0.08, i === 3 ? 0.34 : 0.09));
         break;
       case 'siege':
         [196, 262, 330].forEach((pitch, i) => this.kazoo(pitch, i * 0.12, 0.14));

@@ -2,6 +2,7 @@
 import { can3D } from './three/stage.ts';
 import { CLOTHS, HATS, SIGNS } from '../data/hats.ts';
 import { RULES } from '../data/rules.ts';
+import { goldenMult } from '../engine/golden.ts';
 import { buildDone } from '../engine/builds.ts';
 import { globalMult, might, moraleMult, weaponMight } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
@@ -245,6 +246,7 @@ function statRows(state: GameState): [string, string][] {
       [`Most ${placeWord[1]} in one run`, ofAll(state, Math.max(progress.recordTerritories, run.conquered))]);
   }
   if (invaders && unlocked.stance) rows.push([`${invaders.name} sent home`, n(stats.landingsBlocked)], [`${capitalized(placeWord[1])} taken back`, n(stats.worldsRetaken)]);
+  if (state.golden.length > 0) rows.push(['Golden weapons', `${state.golden.length} (+${formatPercent(goldenMult(state) - 1)} loot and might)`]);
   if (state.progress.fastest > 0) rows.push([`Fastest ${levelOf(state).name}`, formatTime(state.progress.fastest)]);
   return rows;
 }

@@ -1,4 +1,5 @@
 /** Everything that lies on top of the battlefield canvas: the target, the siege, notes and messages. */
+import { createUnveil } from './unveil.ts';
 import { toPicture } from './sprites.ts';
 import { garageHasWork, garageLines } from './machine-words.ts';
 import { SHOWDOWN } from '../data/showdown.ts';
@@ -46,6 +47,8 @@ const STANCES: Stance[] = ['attack', 'defend', 'loot'];
 export interface Field extends Part {
   say(text: string, kind?: 'good' | 'bad'): void;
   clearMessages(): void;
+  /** The first of a new weapon, or one that turned golden, in big. */
+  unveil(weapon: number, golden?: boolean): void;
   /** Stops the needle of a Move, if one is swinging. */
   stopNeedle(): boolean;
   /** The R key: kick the pantry open. */
@@ -129,6 +132,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   const bag = el('div', 'bag', letterButton, things);
   let bagKey = '';
   const raidBoard = el('div', 'raid-board');
+  const unveil = createUnveil();
   const target = el('div', 'target', name, bar.root, status, duel, el('div', 'target-buttons', souvenirButton, fireButton, raidButton, redButton));
 
   // ---- notes and messages, top left
@@ -305,7 +309,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   roadBox.setAttribute('aria-label', 'Which road to take');
 
   const strip = el('div', 'strip', el('div', 'choices', stanceBox, roadBox, handBox), el('div', 'strip-start', moves.root), bonkButton, el('div', 'strip-end', tools));
-  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, bag, buffs, protest, dare, raidBoard, moves.needle), strip);
+  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, bag, buffs, protest, dare, raidBoard, unveil.root, moves.needle), strip);
   root.setAttribute('aria-label', 'Battlefield');
 
   const waiting: { text: string; kind: string }[] = [];
@@ -327,6 +331,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   return {
     root,
     stopNeedle: () => moves.stop(),
+    unveil: (weapon, golden) => unveil.show(ui.game.state, weapon, golden),
     raid,
     pressMove: (index) => moves.press(index),
     say(text, kind = 'good') {

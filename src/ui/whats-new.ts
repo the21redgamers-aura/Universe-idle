@@ -4,7 +4,7 @@ import { WHATS_NEW, type NewsDef } from '../data/whats-new.ts';
 import type { GameState } from '../engine/state.ts';
 import { freshNews } from '../engine/whats-new.ts';
 import { icon } from './art/icons.ts';
-import { captainOnFoot, lookOf } from './art/looks.ts';
+import { captainOnFoot, lookOf, weaponArt } from './art/looks.ts';
 import { partArt, wholeMachine } from './art/machine.ts';
 import type { Doodle } from './art/pen.ts';
 import { stickerArt } from './art/stickers.ts';
@@ -19,6 +19,7 @@ const ART: Record<NewsDef['id'], (state: GameState) => Doodle> = {
   stickers: () => stickerArt('star'),
   showdown: (s) => lookOf(s.levelId).boss(),
   builds: (s) => buildArt(s.levelId, 5),
+  golden: (s) => weaponArt(s.levelId, 0, 'item'),
   race: () => portraitArt({ hair: 1, hat: 1 }, 13),
   souvenirs: () => icon('snowGlobe'),
   garage: (s) => wholeMachine(s.garage),

@@ -1,4 +1,5 @@
 /** The Army tab: buy amounts, the upgrade row, and one card per weapon. */
+import { isGolden } from '../engine/golden.ts';
 import { buyAllOffers, buyOffer, buyWeaponMode } from '../engine/actions.ts';
 import { RULES } from '../data/rules.ts';
 import { BUILD } from '../data/builds.ts';
@@ -327,11 +328,12 @@ class WeaponCard {
     setText(this.buyGain, state.progress.unlocked.rates ? `+${number(state, mightGain(state, i, count))} might` : '');
     setOff(this.buy, price > run.loot);
 
+    setClass(this.root, 'golden', isGolden(state, i));
     const next = nextMilestone(state, i);
     const { upgradeAt, captainAt } = levelOf(state).numbers;
-    const before = Math.max(0, ...[...upgradeAt, captainAt].filter((at) => at <= owned));
+    const before = Math.max(0, ...[...upgradeAt, captainAt, RULES.golden.at].filter((at) => at <= owned));
     this.bar.set(next === null ? 1 : (owned - before) / (next - before));
-    setText(this.barText, next === null ? 'all unlocked' : `${owned} / ${next}`);
+    setText(this.barText, next === null ? 'golden' : `${owned} / ${next}`);
 
     setHidden(this.captain, !run.captains[i]);
     const working = run.captainOn[i] && state.settings.captainsOn;
@@ -405,7 +407,7 @@ class GoalRow {
       const { name } = levelOf(state).weapons[index];
       return {
         title: `${name}: ${missing} to go`,
-        lines: [`Recruit ${missing} more, and something new is for sale.`, priceLine(state, price)],
+        lines: [state.run.owned[index] + missing === RULES.golden.at ? `Recruit ${missing} more, and it turns golden.` : `Recruit ${missing} more, and something new is for sale.`, priceLine(state, price)],
         action: { label: `Recruit ${missing}`, ready: state.run.loot >= price, run: buy },
       };
     });

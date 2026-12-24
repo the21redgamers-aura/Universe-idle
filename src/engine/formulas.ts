@@ -1,4 +1,5 @@
 /** Every formula from section 4. Pure functions: nothing in here changes the state. */
+import { goldenMult, isGolden } from './golden.ts';
 import { gearMult } from './souvenirs.ts';
 import { stuckOn, wallHelp } from './stickers.ts';
 import { STICKER } from '../data/stickers.ts';
@@ -338,7 +339,8 @@ export type BuyMode = 1 | 10 | 100 | 'max' | 'next';
 /** The next owned count that unlocks something for weapon `i`, or null after the last one. */
 export function nextMilestone(state: GameState, i: number): number | null {
   const { upgradeAt, captainAt } = levelOf(state).numbers;
-  const milestones = [...upgradeAt, captainAt].filter((count) => count > state.run.owned[i]);
+  const gold = isGolden(state, i) ? [] : [RULES.golden.at];
+  const milestones = [...upgradeAt, captainAt, ...gold].filter((count) => count > state.run.owned[i]);
   return milestones.length > 0 ? Math.min(...milestones) : null;
 }
 
@@ -347,6 +349,11 @@ export function buyCount(state: GameState, i: number, mode: BuyMode): number {
   if (mode === 'max') return Math.max(1, weaponAffordable(state, i));
   if (mode === 'next') return (nextMilestone(state, i) ?? state.run.owned[i] + 1) - state.run.owned[i];
   return mode;
+}
+
+/** Is this purchase the very first one of that weapon in the family? The Collection remembers the others. */
+export function isNewWeapon({ run, progress }: GameState, weapon: number, count: number): boolean {
+  return run.owned[weapon] === count && !progress.hiredEver[weapon] && !progress.collection.some((id) => id.startsWith(`weapon-${weapon}-`));
 }
 
 export interface Goal {
@@ -442,6 +449,7 @@ export function globalMult(state: GameState, run: RunState = state.run): number 
     moraleMult(state) *
     postcardMult(state) *
     showdownMult(state) *
+    goldenMult(state) *
     kindsMult(state, run) *
     pagesMult(state) *
     rulerMult(state) *

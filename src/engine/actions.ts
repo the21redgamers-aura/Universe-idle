@@ -1,4 +1,5 @@
 /** Everything a player (or a captain) can do. Each action returns false or 0 if it was not possible. */
+import { turnGolden } from './golden.ts';
 import { cleanMarks } from './marks.ts';
 import { STICKER } from '../data/stickers.ts';
 import { stuckOn } from './stickers.ts';
@@ -350,6 +351,7 @@ export function buyWeapon(
   state.run.loot -= cost;
   state.run.owned[i] += count;
   emit({ type: 'bought', weapon: i, count, by });
+  turnGolden(state, emit);
   return true;
 }
 
@@ -610,7 +612,7 @@ export function ruleNotebook(state: GameState): boolean {
   return true;
 }
 
-/** Everything from the start with a new pen. What stays: achievements, hats, stickers, showdowns, settings, endings, and one more turned page. */
+/** Everything from the start with a new pen. What stays: achievements, hats, stickers, showdowns, golden weapons, settings, endings, and one more turned page. */
 export function turnedPage(state: GameState, seed: number, now: number, pen: string): GameState {
   const old = state.levelId === 'earth' ? state.progress : state.parked.earth?.progress;
   const next = newGame(seed, now);
@@ -623,6 +625,7 @@ export function turnedPage(state: GameState, seed: number, now: number, pen: str
   next.hats = state.hats;
   next.stickers = state.stickers;
   next.showdowns = state.showdowns;
+  next.golden = state.golden;
   // They know how all of it works by now.
   next.progress.notesDone = { ...old?.notesDone, world: false };
   next.progress.firstCapitalDone = true;

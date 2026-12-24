@@ -1,4 +1,5 @@
 import { specialtyMult } from '../src/engine/specialties.ts';
+import { RULES } from '../src/data/rules.ts';
 import { describe, expect, it } from 'vitest';
 import {
   armySiegeShare, bonkValue, buyCount, conquestOrder, globalMult, isGoodTimeToRetire, lootPerSec, medalsFor, might,
@@ -38,7 +39,7 @@ describe('costs', () => {
     expect(weaponCost(s, 0, max + 1)).toBeGreaterThan(1000);
     s.run.loot = 0;
     expect(buyCount(s, 0, 'max')).toBe(1);
-    s.run.owned[0] = 200;
+    s.run.owned[0] = RULES.golden.at;
     expect(buyCount(s, 0, 'next')).toBe(1);
   });
 });

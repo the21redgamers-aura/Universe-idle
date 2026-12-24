@@ -342,6 +342,19 @@ b { font-weight: 400; color: var(--blue); }
 .part-art { width: 74px; height: 46px; }
 .part-art svg, .part-art img { width: 100%; height: 100%; object-fit: contain; }
 @media (max-width: 700px) { .garage-top { grid-template-columns: 1fr; } .garage-parts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* The first of a new weapon. It never catches a click. */
+.unveil { position: absolute; left: 47%; top: 6%; translate: -50%; z-index: 4; width: min(270px, 52%); aspect-ratio: 1; display: grid; justify-items: center; align-content: center; pointer-events: none; animation: unveil-out 2.3s ease-in both; }
+.unveil[hidden] { display: none; }
+.unveil-rays { position: absolute; inset: 0; animation: unveil-turn 2.3s linear both; -webkit-mask: radial-gradient(#000 25%, transparent 70%); mask: radial-gradient(#000 25%, transparent 70%); }
+.unveil-rays path { fill: var(--yellow); opacity: 0.6; }
+.unveil-art { position: relative; width: 56%; aspect-ratio: 1; animation: unveil-drop 0.55s cubic-bezier(.3, 1.5, .5, 1) both; }
+.unveil-art svg, .unveil-art img { display: block; width: 100%; height: 100%; }
+.unveil-text { position: relative; margin-top: -4px; padding: 1px 16px 3px; text-align: center; white-space: nowrap; line-height: 1.1; color: var(--note-ink); background: var(--note); border: 2px solid var(--gray); border-radius: var(--wonky); font-size: 17px; animation: unveil-drop 0.45s 0.18s cubic-bezier(.3, 1.5, .5, 1) both; }
+.unveil-name { display: block; font-size: 27px; }
+@keyframes unveil-drop { from { transform: translateY(-60%) scale(0.3); opacity: 0; } }
+@keyframes unveil-turn { from { rotate: 0deg; } to { rotate: 40deg; } }
+@keyframes unveil-out { 0%, 86% { opacity: 1; } 100% { opacity: 0; } }
+.still :is(.unveil, .unveil-rays, .unveil-art, .unveil-text) { animation: none; }
 .raid-board { position: absolute; left: 50%; bottom: 0; translate: -50%; z-index: 5; padding: 2px 16px; font-size: 22px; white-space: nowrap; color: var(--note-ink); background: var(--note); border: 2px solid var(--gray); border-radius: var(--wonky); font-variant-numeric: tabular-nums; pointer-events: none; }
 .target-name { color: var(--red); font-size: 19px; line-height: 1.1; }
 .target .bar { margin: 3px 0 2px auto; }
@@ -459,6 +472,11 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .weapon-icon { flex: none; width: 54px; height: 54px; }
 .weapon-icon svg { width: 100%; height: 100%; }
 .weapon-info { min-width: 0; }
+/* Any drawing turns to gold with this, in every look. */
+.weapon.golden .weapon-icon, .unveil.golden .unveil-art { filter: sepia(1) saturate(4.5) hue-rotate(4deg) brightness(1.08); }
+.weapon.golden { border-color: #d9a520; box-shadow: inset 0 0 0 1px #d9a52066; }
+.weapon.golden .bar-text { color: #a87608; }
+:is(.dark, .space, .look-real) .weapon.golden .bar-text { color: #f0c552; }
 .build-card { margin-bottom: 10px; }
 .build-both { flex: none; position: relative; width: 84px; height: 84px; }
 .build-art { position: absolute; inset: 0; }

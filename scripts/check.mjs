@@ -1027,6 +1027,26 @@ const CHECKS = {
     await page.locator('.offer:not(.goal-chip):visible').first().waitFor();
     is(await page.locator('.goal-chip:visible').count() === 0, 'both rows at once');
   }],
+  'the first of a new weapon drops onto the fight, and never catches a click': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.settings.tutorial = false;
+    s.settings.newsSeen = 99;
+    s.run.loot = 1e12;
+    s.run.owned[8] = 0;
+    s.progress.collection = s.progress.collection.filter((id) => !id.startsWith('weapon-8-'));
+    return s;
+  }, async (page) => {
+    const reveal = page.locator('.unveil');
+    is(await reveal.isHidden(), 'it shows before anything was bought');
+    await page.locator('#buy-8').click();
+    await reveal.waitFor();
+    is(/War Elephant/.test(await reveal.innerText()), await reveal.innerText());
+    is(await reveal.evaluate((node) => getComputedStyle(node).pointerEvents) === 'none', 'it catches clicks');
+    await reveal.waitFor({ state: 'hidden' });
+    await page.locator('#buy-8').click();
+    await page.waitForTimeout(300);
+    is(await reveal.isHidden(), 'the second one is news too');
+  }],
   'the race: the last Guy stands on the map, and gives a high five to whoever is ahead': [WIDE, () => {
     const s = MOMENTS.middle.state();
     s.settings.tutorial = false;

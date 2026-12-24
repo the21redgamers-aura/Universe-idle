@@ -38,6 +38,8 @@ export const RULES = {
 
   /** The shop marks the best deal once there are this many weapons to choose from. */
   bestDealFrom: 3,
+  /** A weapon you own this many of turns golden for good, and makes loot and might this much bigger on every level. */
+  golden: { at: 250, bonus: 0.01 },
   /** With no upgrade for sale, the shop shows this many weapons that are close to one. */
   goalsShown: 6,
 

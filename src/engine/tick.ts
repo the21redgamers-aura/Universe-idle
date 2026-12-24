@@ -1,3 +1,4 @@
+import { turnGolden } from './golden.ts';
 import { RULES } from '../data/rules.ts';
 import { autoBuy, claimDrop, dealDamage, dropWait, endRebellion, findPostcards, findRelics, gainLoot, land, meetFriends, scoutLeaves, sendScout, spawnDrop, startRebellion, startSiege, strike, warnOfLanding, winChallenge } from './actions.ts';
 import { tickLetters } from './letters.ts';
@@ -74,6 +75,7 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
     checkAchievements(state, emit);
     findHats(state, emit);
     findStickers(state, emit);
+    turnGolden(state, emit);
   }
 }
 

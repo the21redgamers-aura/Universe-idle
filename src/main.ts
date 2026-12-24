@@ -9,7 +9,7 @@ import { bonk, buyAllOffers, buyWeaponMode, claimDrop, returnLunch, hitChance, h
 import { PENS } from './data/pens.ts';
 import type { Ending } from './data/types.ts';
 import { LEVELS } from './data/levels/index.ts';
-import { bestDeal, conquestOrder, isGoodTimeToRetire, levelIsDone, medalsToSpend, ownBonks, ruleOf } from './engine/formulas.ts';
+import { bestDeal, conquestOrder, isGoodTimeToRetire, isNewWeapon, levelIsDone, medalsToSpend, ownBonks, ruleOf } from './engine/formulas.ts';
 import { formatPercent, formatTime, guyName } from './engine/num.ts';
 import { generationOf, levelOf, LOOKS, wholeFamily, type GameState } from './engine/state.ts';
 import { newLevelWaiting } from './engine/travel.ts';
@@ -431,7 +431,10 @@ game.onEvent((event) => {
   const { state } = game;
   switch (event.type) {
     case 'bought':
-      if (event.by === 'player') sound.play('buy');
+      if (isNewWeapon(state, event.weapon, event.count)) {
+        field.unveil(event.weapon);
+        sound.play('unveil');
+      } else if (event.by === 'player') sound.play('buy');
       break;
     case 'upgraded': {
       if (event.by === 'player') sound.play('upgrade');
@@ -455,6 +458,11 @@ game.onEvent((event) => {
       ui.say(buildDone(state) ? def.done : `${def.pieces[event.piece].name}: done! Everything takes ${formatPercent(BUILD.damage * state.progress.build)} more damage here.`);
       break;
     }
+    case 'golden':
+      field.unveil(event.weapon, true);
+      sound.play('fanfare');
+      ui.say(`Golden ${levelOf(state).weapons[event.weapon].plural}! +${formatPercent(RULES.golden.bonus)} loot and might on every level, forever.`);
+      break;
     case 'highFive':
       sound.play('claim');
       ui.say(`High five! ${number(state, event.loot)} loot. "${RACE.lines[(state.run.fives - 1) % RACE.lines.length]}"`);

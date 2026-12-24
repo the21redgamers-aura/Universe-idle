@@ -1,4 +1,5 @@
 /** Turns game state into sentences with real numbers. No DOM, so it can be tested in Node. */
+import { isGolden } from '../engine/golden.ts';
 import { SPECIALTIES, SPECIALTY_BONUS } from '../data/specialties.ts';
 import type { AchievementDef, Bonus, Hand, PerkDef, RoadDef, TrainingDef } from '../data/types.ts';
 import { hasAchievement, isSpoiler } from '../engine/achievements.ts';
@@ -166,9 +167,11 @@ export function weaponLines(state: GameState, i: number, count: number): string[
     const tier = numbers.upgradeAt.indexOf(at);
     const things: string[] = [];
     if (tier >= 0) things.push(`the upgrade "${weapon.upgrades[tier]}"`);
+    if (at === RULES.golden.at) things.push(`it turns golden: +${formatPercent(RULES.golden.bonus)} loot and might on every level, forever`);
     if (at === numbers.captainAt && !run.captains[i] && state.progress.unlocked.captains) things.push(`the captain ${weapon.captain}`);
     lines.push(`At ${at} owned: ${things.join(' and ') || 'something new'}.`);
   }
+  if (isGolden(state, i)) lines.push(`${bold('Golden:')} +${formatPercent(RULES.golden.bonus)} loot and might on every level, forever.`);
   if (weapon.special) lines.push(`${bold(`${weapon.special.name}:`)} ${weapon.special.text}`);
   if (bestDeal(state) === i) lines.push('Best deal: right now, nothing else gives you more might for your loot. The B key buys one.');
   lines.push(priceLine(state, weaponCost(state, i, count)));
