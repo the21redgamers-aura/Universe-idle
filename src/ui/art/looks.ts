@@ -6,7 +6,7 @@ import { SPACE_CAPTAINS } from './space.ts';
 import { crackerWithRock, SPACE_SHOTS, SPACE_WEAPONS, STRAIGHT_SHOTS } from './space-weapons.ts';
 import { ORBITS, SPACE_BACKDROP, SPACE_DETAILS, SPACE_LANDS, WORLD_SPOTS } from './space-map.ts';
 import { robot, WEAPON_ART, type WeaponArt } from './weapons.ts';
-import { COASTLINES, FLAG_SPOTS, LANDS } from './world.ts';
+import { COASTLINES, FLAG_SPOTS, LANDS, LAND_DETAILS, LAND_MARKS, SEA_MARKS } from './world.ts';
 
 type Draw = (p: Pen) => void;
 
@@ -70,9 +70,13 @@ const LOOKS: Record<string, LevelLook> = {
     party: [2, 5, 6],
     map: {
       title: 'Map of the world',
-      backdrop: COASTLINES.map((points) => ({ draw: (p) => p.blob(points), look: 'coast' })),
+      backdrop: [
+        { draw: SEA_MARKS, look: 'sea' },
+        ...COASTLINES.map((points) => ({ draw: (p: Pen) => void p.blob(points), look: 'coast' })),
+        { draw: LAND_MARKS, look: 'marks' },
+      ],
       lands: each(LANDS, (points): Draw => (p) => p.blob(points)),
-      details: {},
+      details: LAND_DETAILS,
       flags: each(LANDS, (points, id) => FLAG_SPOTS[id] ?? middle(points)),
     },
   },

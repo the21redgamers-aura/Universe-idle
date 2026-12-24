@@ -86,7 +86,7 @@ In this order. Tick off here when it was used in a real browser.
 - [x] Card text never covered or cut once a captain is hired
 - [x] Bought upgrades move away faster
 - [x] Grammar of all text (`tests/texts.test.ts` keeps it that way)
-- [ ] Maps with a little more detail
+- [x] Maps with a little more detail
 - [ ] Weapon abilities you press
 - [ ] Notebook minigames, with an idea per country
 - [ ] The Galaxy
