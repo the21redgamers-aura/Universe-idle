@@ -120,7 +120,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   });
   withCard(fireButton, () => {
     const def = buildOf(ui.game.state);
-    return def ? { title: def.name, lines: [`Breaks <b>${formatPercent(BUILD.wallShare)}</b> of the whole wall, once in every siege.`, 'The F key works too.'] } : null;
+    return def ? { title: def.name, lines: [`Breaks <b>${formatPercent(BUILD.wallShare)}</b> of the whole wall, once in every siege.`, 'The X key works too.'] } : null;
   }, false);
   const souvenirButton = button('mode souvenir-button ready', () => ui.openSouvenirs(), 'Pick a souvenir!');
   const letterButton = button('letter-button', () => ui.openLetter());

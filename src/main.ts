@@ -4,11 +4,11 @@ import './ui/looks.css';
 import { DARES } from './data/dares.ts';
 import { RULES } from './data/rules.ts';
 import { raidCatch } from './engine/raids.ts';
-import { bonk, claimDrop, returnLunch, hitChance, hitSaucer, ruleNotebook, endChallenge, startChallenge, wantsToRetire } from './engine/actions.ts';
+import { bonk, buyAllOffers, buyWeaponMode, claimDrop, returnLunch, hitChance, hitSaucer, ruleNotebook, endChallenge, startChallenge, wantsToRetire } from './engine/actions.ts';
 import { PENS } from './data/pens.ts';
 import type { Ending } from './data/types.ts';
 import { LEVELS } from './data/levels/index.ts';
-import { conquestOrder, isGoodTimeToRetire, levelIsDone, medalsToSpend, ownBonks, ruleOf } from './engine/formulas.ts';
+import { bestDeal, conquestOrder, isGoodTimeToRetire, levelIsDone, medalsToSpend, ownBonks, ruleOf } from './engine/formulas.ts';
 import { formatPercent, formatTime, guyName } from './engine/num.ts';
 import { generationOf, levelOf, LOOKS, wholeFamily, type GameState } from './engine/state.ts';
 import { newLevelWaiting } from './engine/travel.ts';
@@ -702,6 +702,10 @@ window.addEventListener('keydown', (event) => {
     holdingSpace = true;
     nextHold = performance.now() + 1000 / RULES.bonk.holdPerSecond;
     battlefield.bonk();
+  } else if (event.key.toLowerCase() === 'b' && game.state.progress.unlocked.shop) {
+    // Held down, it keeps buying as fast as the keyboard repeats.
+    const best = bestDeal(game.state);
+    if (best >= 0 && buyWeaponMode(game.state, best, 1, game.emit)) ui.refresh();
   } else if (event.repeat) {
     return;
   } else if (event.key === 'Enter' && focus === canvas) {
@@ -710,8 +714,10 @@ window.addEventListener('keydown', (event) => {
     claim();
   } else if (event.key.toLowerCase() === 'r') {
     field.raid();
-  } else if (event.key.toLowerCase() === 'f') {
+  } else if (event.key.toLowerCase() === 'x') {
     if (fireBuild(game.state, game.emit)) ui.refresh();
+  } else if (event.key.toLowerCase() === 'u' && game.state.progress.unlocked.upgrades) {
+    if (buyAllOffers(game.state, game.emit) > 0) ui.refresh();
   } else if (/^[1-9]$/.test(event.key)) {
     field.pressMove(Number(event.key) - 1);
   } else if (event.key.toUpperCase() === battlefield.weakKey()) {

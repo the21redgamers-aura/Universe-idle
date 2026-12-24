@@ -85,4 +85,6 @@ export const EARTH_ACHIEVEMENTS: AchievementDef[] = [
   { id: 'wrenchGuy', name: 'Guy With a Wrench', text: 'Build a machine in the Garage.', need: { machineParts: 3 } },
   { id: 'overEngineered', name: 'Over-Engineered', text: 'Get the parts of your machine to 25 levels together.', need: { machineLevels: 25 } },
   { id: 'noRoomForACar', name: 'No Room for a Car', text: 'Own all 15 parts in the Garage.', need: { machineParts: 15 } },
+  { id: 'gregoryTalk', name: 'Ice Breaker', text: 'Win the showdown with Emperor Gregory.', need: { showdownStars: 1 } },
+  { id: 'gregoryStars', name: 'No Fish Landed', text: 'Win the showdown with Emperor Gregory without getting hit.', need: { showdownStars: 3 } },
 ];

@@ -3,6 +3,8 @@ import type { AchievementDef, Feat } from '../data/types.ts';
 import type { EventSink } from './events.ts';
 import { ignoreEvents } from './events.ts';
 import { conquestOrder, ideasLeft, lootPerSec, nextTopic, postcardStars, weaponUnlocked } from './formulas.ts';
+import { buildOpen } from './builds.ts';
+import { showdownOpen, showdownStars } from './showdown.ts';
 import { levelOf, type GameState } from './state.ts';
 
 export const hasAchievement = (state: GameState, id: string): boolean => state.achievements.includes(id);
@@ -66,6 +68,8 @@ export function isEarned(state: GameState, { need }: AchievementDef): boolean {
     && (!need.postcardStars || postcardStars(state) >= need.postcardStars)
     && state.garage.levels.reduce((sum, level) => sum + level, 0) >= (need.machineLevels ?? 0)
     && state.garage.levels.filter(Boolean).length >= (need.machineParts ?? 0)
+    && progress.build >= (need.buildPieces ?? 0)
+    && (!need.showdownStars || showdownStars(state) >= need.showdownStars)
     && (!need.count || stats[need.count[0]] >= need.count[1])
     && (!need.savedSeconds || (Boolean(progress.unlocked.rates) && run.loot >= lootPerSec(state) * need.savedSeconds));
 }
@@ -77,8 +81,10 @@ export function checkAchievements(state: GameState, emit: EventSink = ignoreEven
   }
 }
 
-/** An achievement about a weapon the player has never seen would give the surprise away. */
+/** An achievement about something the player has never seen would give the surprise away. */
 export function isSpoiler(state: GameState, { need }: AchievementDef): boolean {
+  if (need.buildPieces) return state.progress.build === 0 && !buildOpen(state);
+  if (need.showdownStars) return showdownStars(state) === 0 && !showdownOpen(state);
   if (!need.weapon) return false;
   const [i] = need.weapon;
   return !weaponUnlocked(state, i) && !state.progress.collection.some((id) => id.startsWith(`weapon-${i}-`));

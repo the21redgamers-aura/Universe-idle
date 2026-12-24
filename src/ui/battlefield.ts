@@ -33,6 +33,7 @@ const GROUND = 0.88;
 const WORDS = ['BONK', 'THWACK', 'BOP'];
 const WEAK_WORDS = ['CRACK', 'BONK!', 'CRUNCH'];
 /** Letters that hit the weak spot from the keyboard. C is taken by supply drops. */
+/** Not B, C, R, U or X: those keys do something else. */
 const WEAK_KEYS = 'FJDKSLAG';
 /** Bonk words come at most this often. */
 const WORD_GAP_MS = 420;

@@ -90,6 +90,9 @@ const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'starMedals', name: 'Star Student', text: 'Earn 1,000 Star Medals.', need: { taken: 'nextDoor', medals: 1000 } },
   { id: 'fullPotOfIdeas', name: 'Too Many Thoughts', text: '???', hint: 'Think of everything. Study nothing.', need: { unusedIdeas: 10 } },
   { id: 'fastLane', name: 'Fast Lane', text: '???', hint: 'Some traffic jams take minutes. Be quicker.', need: { taken: 'trafficJam', within: 120 } },
+  { id: 'discoReady', name: 'Turn It Up', text: 'Finish the Disco Cannon.', need: { buildPieces: 5 } },
+  { id: 'mauriceTalk', name: 'Five More Minutes', text: 'Win the showdown with Maurice.', need: { showdownStars: 1 } },
+  { id: 'mauriceStars', name: 'Not a Single Pillow', text: 'Win the showdown with Maurice without getting hit.', need: { showdownStars: 3 } },
 ];
 
 const NEWS: NewsDef[] = [

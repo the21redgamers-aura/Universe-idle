@@ -451,6 +451,9 @@ export interface AchievementNeed {
   /** Levels of all parts in the Garage together, and how many different parts. */
   machineLevels?: number;
   machineParts?: number;
+  /** Pieces of this level's giant machine, and the best stars in its showdown. */
+  buildPieces?: number;
+  showdownStars?: number;
   /** Stars in this level's Scrapbook. */
   postcardStars?: number;
   /** Loot in hand, in seconds of income. */

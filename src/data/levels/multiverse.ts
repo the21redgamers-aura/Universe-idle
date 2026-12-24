@@ -43,6 +43,9 @@ const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'dayOff', name: 'Everyone Gets the Day Off', text: 'Free the notebook.', need: { ending: 'free' } },
   { id: 'freshPage', name: 'A Fresh Page', text: 'Turn the page.', need: { ending: 'turn' } },
   { id: 'pageHundred', name: 'Running Out of Paper', text: '???', hint: 'Rulers keep going. Twice around the notebook, at least.', need: { ending: 'rule', taken: 'blankPage', conquered: 24 } },
+  { id: 'copierReady', name: 'Two of Everything', text: 'Finish the Copy Machine.', need: { buildPieces: 5 } },
+  { id: 'mirrorTalk', name: 'Good Talk With Myself', text: 'Win the showdown with the other Guy.', need: { showdownStars: 1 } },
+  { id: 'mirrorStars', name: 'Better Than Me', text: 'Win the showdown with the other Guy without getting hit.', need: { showdownStars: 3 } },
 ];
 
 const NEWS: NewsDef[] = [

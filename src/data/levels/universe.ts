@@ -59,6 +59,9 @@ const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'cosmicMedals', name: 'Heavy Decoration', text: 'Earn 1,000 Cosmic Medals.', need: { taken: 'bigEmpty', medals: 1000 } },
   { id: 'emptyPockets', name: 'Nothing Up My Sleeve', text: '???', hint: 'Pockets are for people who need things.', need: { taken: 'lastTuesday', relics: 5, carriedAtMost: 0 } },
   { id: 'noAppointment', name: 'No Appointment', text: '???', hint: 'The Front Desk says it takes hours. Prove them wrong.', need: { taken: 'frontDesk', within: 120 } },
+  { id: 'openerReady', name: 'Lid Off', text: 'Finish the Cosmic Can Opener.', need: { buildPieces: 5 } },
+  { id: 'landlordTalk', name: 'The Deposit Is Back', text: 'Win the showdown with the Landlord.', need: { showdownStars: 1 } },
+  { id: 'landlordStars', name: 'No Scratches', text: 'Win the showdown with the Landlord without getting hit.', need: { showdownStars: 3 } },
 ];
 
 const NEWS: NewsDef[] = [

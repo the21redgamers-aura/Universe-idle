@@ -32,7 +32,7 @@ export interface OfferId {
 export function achievementLines(state: GameState, def: AchievementDef): { name: string; text: string; done: boolean } {
   if (hasAchievement(state, def.id)) return { name: def.name, text: def.text, done: true };
   if (def.hint) return { name: '???', text: `Secret. ${def.hint}`, done: false };
-  if (isSpoiler(state, def)) return { name: '???', text: 'About a weapon you have not met yet.', done: false };
+  if (isSpoiler(state, def)) return { name: '???', text: `About ${def.need.weapon ? 'a weapon' : 'something'} you have not met yet.`, done: false };
   return { name: def.name, text: def.text, done: false };
 }
 
@@ -170,7 +170,7 @@ export function weaponLines(state: GameState, i: number, count: number): string[
     lines.push(`At ${at} owned: ${things.join(' and ') || 'something new'}.`);
   }
   if (weapon.special) lines.push(`${bold(`${weapon.special.name}:`)} ${weapon.special.text}`);
-  if (bestDeal(state) === i) lines.push('Best deal: right now, nothing else gives you more might for your loot.');
+  if (bestDeal(state) === i) lines.push('Best deal: right now, nothing else gives you more might for your loot. The B key buys one.');
   lines.push(priceLine(state, weaponCost(state, i, count)));
   return lines;
 }

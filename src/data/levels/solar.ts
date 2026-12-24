@@ -105,6 +105,9 @@ const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'spaceBoard', name: 'Corkboard in a Vacuum', text: 'Own 10 space perks.', need: { taken: 'moon', perks: 10 } },
   { id: 'politeSociety', name: 'Polite Society', text: '???', hint: 'The Blorbs keep trying. Keep saying no.', need: { landingsBlocked: 25 } },
   { id: 'savingsPlanet', name: 'Savings Planet', text: '???', hint: 'What if you just did not spend it?', need: { taken: 'venus', savedSeconds: 1800 } },
+  { id: 'slingshotReady', name: 'Moon on a String', text: 'Finish the Moon Slingshot.', need: { buildPieces: 5 } },
+  { id: 'plutoTalk', name: 'Small Planet, Big Feelings', text: 'Win the showdown with Pluto.', need: { showdownStars: 1 } },
+  { id: 'plutoStars', name: 'Not Even Cold', text: 'Win the showdown with Pluto without getting hit.', need: { showdownStars: 3 } },
 ];
 
 const NEWS: NewsDef[] = [

@@ -2,6 +2,7 @@
 import { can3D } from './three/stage.ts';
 import { CLOTHS, HATS, SIGNS } from '../data/hats.ts';
 import { RULES } from '../data/rules.ts';
+import { buildDone } from '../engine/builds.ts';
 import { globalMult, might, moraleMult, weaponMight } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import { wear } from '../engine/hats.ts';
@@ -359,7 +360,7 @@ function createSettings(ui: Ui, applySettings: () => void): Part {
       for (const { look, element } of looks) element.setAttribute('aria-pressed', String(lookNow() === look));
       for (const { style, element } of styles) element.setAttribute('aria-pressed', String(settings.numberStyle === style));
       const { unlocked } = state.progress;
-      setText(keys, `Keys: Space bonks${unlocked.drops ? ', C catches supply drops' : ''}${state.stats.movesUsed > 0 ? ', the numbers start your Moves' : ''}${state.stats.raids > 0 ? ', R raids the pantry' : ''}${unlocked.siege ? ', and in a siege the letter on the glowing spot hits it' : ''}.`);
+      setText(keys, `Keys: Space bonks${unlocked.rates ? ', B recruits the best deal' : ''}${unlocked.upgrades ? ', U buys all upgrades you can pay for' : ''}${unlocked.drops ? ', C catches supply drops' : ''}${state.stats.movesUsed > 0 ? ', the numbers start your Moves' : ''}${state.stats.raids > 0 ? ', R raids the pantry' : ''}${buildDone(state) ? ', X fires your giant machine' : ''}${unlocked.siege ? ', and in a siege the letter on the glowing spot hits it' : ''}.`);
       const ago = Math.max(0, (Date.now() - state.savedAt) / 1000);
       setText(savedAt, ui.game.notices.has('blocked') || ui.game.notices.has('full')
         ? 'This browser is not letting the game save. Copy a backup code before you go.'

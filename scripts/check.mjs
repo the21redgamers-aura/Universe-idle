@@ -408,7 +408,7 @@ const CHECKS = {
     await tab(page, 'More');
     await page.getByRole('button', { name: 'Achievements' }).click();
     await wait(200);
-    is(await page.locator('.achievements li').count() === 75, 'there are not 75 achievements');
+    is(await page.locator('.achievements li').count() === 77, 'there are not 77 achievements');
     const before = await page.locator('.achievements .done').count();
     is(before > 0 && (await page.locator('.morale-words').innerText()).includes(`+${before}% loot`), 'Morale does not match');
     is((await page.locator('.achievements').innerText()).includes('Some doodles look nice in chalk.'), 'a secret has no hint');
@@ -983,6 +983,27 @@ const CHECKS = {
     await page.locator('.dare').getByRole('button', { name: 'Go!' }).click();
     for (let i = 0; i < 6; i++) await page.getByRole('button', { name: /^News/ }).click();
     await page.getByText('You did it! Pick a prize:').waitFor();
+  }],
+  'the keyboard shops too: B recruits the best deal, U buys the upgrades': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.settings.tutorial = false;
+    s.settings.newsSeen = 99;
+    s.run.loot = 1e12;
+    // They would unlock new upgrades while we count.
+    s.settings.captainsOn = false;
+    return s;
+  }, async (page) => {
+    const owned = () => page.locator('.weapon:has(.best-deal:not([hidden])) .owned').innerText().then((text) => parseInt(text, 10));
+    const before = await owned();
+    const name = await page.locator('.weapon:has(.best-deal:not([hidden])) .weapon-name').innerText();
+    await page.keyboard.press('b');
+    const after = parseInt(await page.locator('.weapon', { hasText: name }).first().locator('.owned').innerText(), 10);
+    is(after >= before + 1, `${name}: ${before} and then ${after}`);
+    const ready = () => page.locator('.offer.ready').count();
+    is(await ready() > 2, 'nothing to buy');
+    await page.keyboard.press('u');
+    await page.waitForTimeout(400);
+    is(await ready() === 0, `${await ready()} upgrades left`);
   }],
   'the giant machine: hidden at first, built piece by piece, and fired once in a siege': [WIDE, () => {
     const s = MOMENTS.spaceLate.state();

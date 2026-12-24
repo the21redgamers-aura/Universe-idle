@@ -8,7 +8,8 @@ import { conquestOrder, fullWall, moraleMult, might, secondsToCapture } from '..
 import { catchUp } from '../src/engine/offline.ts';
 import { rngFor } from '../src/engine/rng.ts';
 import { fromCode, toCode } from '../src/engine/save.ts';
-import { newGame, type GameState } from '../src/engine/state.ts';
+import { scoreShowdown } from '../src/engine/showdown.ts';
+import { levelOf, newGame, type GameState } from '../src/engine/state.ts';
 import { tick } from '../src/engine/tick.ts';
 
 const def = (id: string) => EARTH.achievements.find((a) => a.id === id)!;
@@ -23,11 +24,11 @@ function atWall(): GameState {
 }
 
 describe('the list', () => {
-  it('has 75, of which 10 are secret, all different', () => {
-    expect(EARTH.achievements).toHaveLength(75);
+  it('has 77, of which 10 are secret, all different', () => {
+    expect(EARTH.achievements).toHaveLength(77);
     expect(EARTH.achievements.filter((a) => a.hint)).toHaveLength(10);
-    expect(new Set(EARTH.achievements.map((a) => a.id)).size).toBe(75);
-    expect(new Set(EARTH.achievements.map((a) => a.name)).size).toBe(75);
+    expect(new Set(EARTH.achievements.map((a) => a.id)).size).toBe(77);
+    expect(new Set(EARTH.achievements.map((a) => a.name)).size).toBe(77);
   });
   it('asks for things that exist, and gives nothing away for free', () => {
     const places = conquestOrder(newGame(1)).map((t) => t.id);
@@ -41,6 +42,21 @@ describe('the list', () => {
 });
 
 describe('earning them', () => {
+  it('notices a finished machine and a won showdown, and keeps both secret before', () => {
+    const state = newGame(1, 0, 'solar');
+    const of = (id: string) => levelOf(state).achievements.find((a) => a.id === id)!;
+    expect(isSpoiler(state, of('slingshotReady'))).toBe(true);
+    expect(isSpoiler(state, of('plutoTalk'))).toBe(true);
+    state.progress.build = 5;
+    state.progress.unlocked.world = true;
+    expect(isSpoiler(state, of('plutoTalk'))).toBe(false);
+    scoreShowdown(state, 1);
+    checkAchievements(state);
+    expect(state.achievements).toEqual(['slingshotReady', 'plutoTalk']);
+    scoreShowdown(state, 3);
+    checkAchievements(state);
+    expect(hasAchievement(state, 'plutoStars')).toBe(true);
+  });
   it('counts each one once, and each makes all loot bigger', () => {
     const state = newGame(1);
     state.run.owned[0] = 100;

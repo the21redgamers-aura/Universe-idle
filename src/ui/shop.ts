@@ -164,8 +164,8 @@ class BuildCard {
   readonly root: HTMLElement;
   private readonly picture = el('div', 'build-art');
   private readonly plan = el('div', 'build-art build-plan');
-  private readonly name = el('div', 'weapon-name');
-  private readonly count = el('span', 'owned');
+  private readonly name = el('div', 'build-name');
+  private readonly count = el('span', 'build-count');
   private readonly next = el('div', 'weapon-share');
   private readonly buy = button('buy', () => {
     if (buyPiece(this.ui.game.state, this.ui.game.emit)) this.ui.refresh();
@@ -177,7 +177,7 @@ class BuildCard {
   constructor(ui: Ui) {
     this.ui = ui;
     this.buy.append(el('span', 'buy-count', 'Build'), this.price, el('span', 'buy-gain', `+${formatPercent(BUILD.damage)} damage`));
-    const about = el('div', 'weapon-about', el('div', 'build-both', this.plan, this.picture), el('div', 'weapon-info', this.name, this.count, this.next));
+    const about = el('div', 'build-about', el('div', 'build-both', this.plan, this.picture), el('div', 'weapon-info', this.name, this.count, this.next));
     about.tabIndex = 0;
     about.setAttribute('role', 'group');
     const card = () => {
@@ -199,7 +199,7 @@ class BuildCard {
     };
     withCard(about, card);
     withCard(this.buy, card, false);
-    this.root = el('div', 'weapon build-card', about, this.buy);
+    this.root = el('div', 'build-card', about, this.buy);
     this.root.hidden = true;
   }
 
@@ -396,7 +396,7 @@ class OfferRow {
     withCard(this.all, () => {
       const { state } = ui.game;
       const payable = offers(state).filter((offer) => offer.cost <= state.run.loot).length;
-      return { title: 'Buy all', lines: [`Buys every upgrade and captain you can pay for, the cheapest first. Right now ${payable === 1 ? 'one is' : `${payable} are`} yellow.`] };
+      return { title: 'Buy all', lines: [`Buys every upgrade and captain you can pay for, the cheapest first. Right now ${payable === 1 ? 'one is' : `${payable} are`} yellow.`, 'The U key works too.'] };
     }, false);
     this.root = el('div', 'offers-box', el('div', 'offers-head', this.heading, this.all, this.more), this.row);
     this.row.addEventListener('pointerenter', (event) => {
