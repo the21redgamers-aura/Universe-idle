@@ -14,8 +14,8 @@ import { glass, painted } from './materials.ts';
 import { modelOf } from './models.ts';
 
 /** Where the ground meets the sky, how far away the camera is, both in heights of the stage. */
-const HORIZON = 0.57;
-const CAMERA = 2.2;
+export const HORIZON = 0.57;
+export const CAMERA = 2.2;
 /** Where the haze begins and where nothing is left to see. */
 const FOG = [3.1, 15];
 /** The land is built for a stage this tall. */

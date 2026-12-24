@@ -18,13 +18,13 @@ import { NOT_SNACKS, RAID, SNACKS } from '../data/raids.ts';
 import type { Catch, Raid, Snack } from '../engine/raids.ts';
 import { saucerArt, visitorArt } from './art/space.ts';
 import { gagArt, wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
-import { finaleArt, lookOf, projectileArt, weaponArt } from './art/looks.ts';
+import { captainOnFoot, finaleArt, lookOf, projectileArt, weaponArt } from './art/looks.ts';
 import { figureCounts, formation, ROW_STEP, type Formation, type Slot } from './formation.ts';
 import { drawDiorama } from './diorama.ts';
 import { sceneryArt } from './art/scenery.ts';
 import { airOf, DRAWN_AIR } from '../data/lands.ts';
 import { FADE_LEVELS, fontNow, lookNow, Sprites } from './sprites.ts';
-import { can3D, Stage, type Pose } from './three/stage.ts';
+import { CAMERA, can3D, HORIZON, Stage, type Pose } from './three/stage.ts';
 
 const TAU = Math.PI * 2;
 const GROUND = 0.88;
@@ -128,6 +128,9 @@ const random = (low: number, high: number): number => low + Math.random() * (hig
 /** Where the gags land on a wall, in parts of its width and height. */
 const GAG_SPOTS: [number, number][] = [[-0.38, 0.3], [0.34, 0.52], [-0.2, 0.68], [0.36, 0.16], [-0.4, 0.5], [0.08, 0.34], [0.2, 0.74]];
 
+/** Captains on foot: how many at most, how big next to a soldier and in the picture, and how long they talk. */
+const CREW = { most: 4, share: 0.95, least: 0.15, tall: 0.25, units: 122, talkMs: 4200, near: 0.055 };
+
 export class Battlefield {
   readonly canvas: HTMLCanvasElement;
   motion: MotionSettings = { still: false, shake: true, words: true };
@@ -155,6 +158,9 @@ export class Battlefield {
   private looks: Looks = { hair: 0, hat: 0 };
   private looksKey = '';
   private hops: number[] = [];
+  /** Who was hired at the last look, and the captain who is talking. */
+  private crew = '';
+  private talk: { who: number; text: string; since: number } | null = null;
 
   private squad: Squad | null = null;
   private leaving: Squad[] = [];
@@ -316,6 +322,8 @@ export class Battlefield {
     }
     const saucer = this.saucers().find((s) => Math.hypot(x - s.x, y - s.y) < s.radius);
     if (saucer) return this.shoot(saucer);
+    const captain = this.captains().find((c) => Math.abs(x - c.x) < c.size * 0.36 && y < c.y && y > c.y - c.size * 1.2);
+    if (captain) this.say(captain.who);
     const weak = this.weakSpot();
     this.bonk(weak !== null && Math.hypot(x - weak.x, y - weak.y) < weak.radius * 1.15);
   }
@@ -434,6 +442,97 @@ export class Battlefield {
     const [toolX, toolY] = toolSpot(garage);
     this.put(machineBase(garage), x, y, scale, frame, { depth, turn: still ? 0 : -go * 0.12 });
     this.put(machineTool(garage), x + toolX * scale, y + toolY * scale, scale, frame, { depth: depth - 2, turn: swing * (this.machineHit.big ? 1.2 : 1) });
+  }
+
+  // ---- captains on foot
+
+  /** The newest ones walk in front, behind the machine if there is one. The others are busy shopping. */
+  private captains(): { who: number; x: number; y: number; size: number }[] {
+    const { run, garage } = this.state;
+    const hired = run.captains.flatMap((on, i) => (on ? [i] : [])).reverse().slice(0, CREW.most);
+    const size = clamp(this.unit * CREW.share, this.height * CREW.least, this.height * CREW.tall);
+    const first = garage.built ? this.machineX() - this.unit * 0.55 : this.guyX - this.guyUnit() * 0.55;
+    return hired.map((who, k) => ({ who, x: first - (k + 0.5) * size * 0.78, y: this.height * (GROUND + CREW.near) + (k % 2) * size * 0.05, size }))
+      .filter(({ x }) => x > size * 0.35);
+  }
+
+  private say(who: number): void {
+    const lines = levelOf(this.state).captainLines[who];
+    const next = this.talk?.who === who ? lines.indexOf(this.talk.text) + 1 : Math.floor(random(0, lines.length));
+    this.talk = { who, text: lines[next % lines.length], since: this.now };
+  }
+
+  private drawCaptains(frame: number): void {
+    const { run, levelId } = this.state;
+    const crew = `${levelId}/${this.state.progress.guySeed}/${run.captains.map(Number).join('')}`;
+    if (crew !== this.crew) {
+      // Somebody new says hello, but only when it is one person and not a whole loaded save.
+      const [before, after] = [this.crew, crew].map((text) => text.split('/').pop()!);
+      const fresh = [...after].flatMap((on, i) => (on === '1' && before[i] === '0' ? [i] : []));
+      if (fresh.length === 1 && crew.startsWith(this.crew.slice(0, -before.length))) this.say(fresh[0]);
+      this.crew = crew;
+    }
+    // In 3D, closer to you is lower on the screen and a bit bigger.
+    const share = 1 + CREW.near / HORIZON;
+    for (const { who, x, y, size } of this.captains()) {
+      const art = captainOnFoot(levelId, who);
+      const talking = this.talk?.who === who && this.now - this.talk.since < 700;
+      const hop = this.motion.still ? 0 : Math.abs(Math.sin(this.now / (talking ? 90 : 420) + who * 1.7)) * size * (talking ? 0.12 : 0.025);
+      const scene = this.scene();
+      if (scene) this.put(art, this.width / 2 + (x - this.width / 2) / share, this.height * GROUND - hop, size / share / CREW.units, frame, { depth: this.height * CAMERA * (1 / share - 1) });
+      else this.put(art, x, y - hop, size / CREW.units, (frame + who) % WOBBLE_FRAMES);
+    }
+  }
+
+  /** What a captain has to say, in a bubble over the head. */
+  private drawTalk(): void {
+    const { ctx, talk } = this;
+    if (!talk) return;
+    const age = this.now - talk.since;
+    const captain = this.captains().find(({ who }) => who === talk.who);
+    if (!captain || age > CREW.talkMs) {
+      this.talk = null;
+      return;
+    }
+    const size = clamp(this.height * 0.042, 15, 24);
+    ctx.save();
+    ctx.font = fontNow(size);
+    const lines = [''];
+    for (const word of talk.text.split(' ')) {
+      const longer = `${lines.at(-1)} ${word}`.trim();
+      if (ctx.measureText(longer).width > size * 13 && lines.at(-1)) lines.push(word);
+      else lines[lines.length - 1] = longer;
+    }
+    const wide = Math.max(...lines.map((line) => ctx.measureText(line).width)) + size * 1.3;
+    const tall = lines.length * size * 1.2 + size * 0.7;
+    const left = clamp(captain.x - wide * 0.3, 6, this.width - wide - 6);
+    const tip = captain.y - captain.size * 1.12;
+    const top = Math.max(4, tip - tall - size * 0.7);
+    ctx.globalAlpha = Math.min(1, age / 120, (CREW.talkMs - age) / 300);
+    ctx.fillStyle = COLORS.paper;
+    ctx.strokeStyle = COLORS.blue;
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.roundRect(left, top, wide, tall, size * 0.5);
+    ctx.fill();
+    ctx.stroke();
+    const at = clamp(captain.x, left + size, left + wide - size);
+    ctx.beginPath();
+    ctx.moveTo(at - size * 0.4, top + tall - 1.5);
+    ctx.lineTo(at, top + tall + size * 0.6);
+    ctx.lineTo(at + size * 0.4, top + tall - 1.5);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(at - size * 0.4, top + tall);
+    ctx.lineTo(at, top + tall + size * 0.6);
+    ctx.lineTo(at + size * 0.4, top + tall);
+    ctx.stroke();
+    ctx.fillStyle = COLORS.blue;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    lines.forEach((line, i) => ctx.fillText(line, left + size * 0.65, top + size * 0.35 + (i + 0.5) * size * 1.2));
+    ctx.restore();
   }
 
   // ---- the ruler throws lunch
@@ -729,6 +828,7 @@ export class Battlefield {
     if (started) this.drawEnemies(frame);
     this.drawArmy(frame);
     if (this.now - this.stampede < 1700) this.drawStampede(frame);
+    if (started) this.drawCaptains(frame);
     if (started) this.drawMachine(frame);
     this.drawGuy(frame);
     if (started) this.drawShots(frame);
@@ -737,6 +837,7 @@ export class Battlefield {
     this.drawDrop(frame);
     this.drawRaid(frame, dt);
     this.drawEffects(frame, dt);
+    if (started) this.drawTalk();
     ctx.restore();
     if (scene) {
       scene.canvas.style.transform = this.shaken ? `translate(${this.shaken}px, ${-this.shaken * 0.6}px)` : '';

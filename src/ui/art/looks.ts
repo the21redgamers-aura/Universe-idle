@@ -199,6 +199,13 @@ export const weaponArt = (levelId: string, i: number, kind: 'item' | 'troop'): D
 export const captainArt = (levelId: string, i: number): Doodle =>
   keep(`${levelId}-captain-${i}`, () => doodle(LOOKS[levelId].captains[i]));
 
+/** The same captain on foot: mostly head. The feet are at 0,0. */
+export const captainOnFoot = (levelId: string, i: number): Doodle =>
+  keep(`${levelId}-captain-${i}-foot`, () => doodle((p) => {
+    p.line([-11, -26, -13, -3]).line([13, -26, 15, -3]).line([-13, -3, -4, -2], { width: 6 }).line([15, -3, 24, -2], { width: 6 });
+    p.at(0, -80, () => LOOKS[levelId].captains[i](p));
+  }));
+
 export const finaleArt = (levelId: string): Doodle => keep(`${levelId}-finale`, () => doodle(LOOKS[levelId].finale));
 
 export function projectileArt(levelId: string, weapon: number): Doodle {
