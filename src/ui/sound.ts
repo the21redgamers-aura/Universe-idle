@@ -3,12 +3,14 @@
 import { Band } from './music.ts';
 
 export type SoundName =
-  | 'bonk' | 'weak' | 'buy' | 'upgrade' | 'paper' | 'fanfare' | 'goose' | 'drop' | 'claim' | 'lose' | 'poof' | 'siege' | 'return' | 'unveil' | 'mega';
+  | 'bonk' | 'weak' | 'buy' | 'upgrade' | 'paper' | 'fanfare' | 'goose' | 'drop' | 'claim' | 'lose' | 'poof' | 'siege' | 'return' | 'unveil' | 'mega' | 'thud' | 'tap';
 
 /** Shortest time between two of the same sound, so nothing turns into a buzz. */
 const GAP_MS: Partial<Record<SoundName, number>> = { bonk: 45, weak: 45, buy: 60, paper: 200, fanfare: 600 };
 
 const LOUDEST = 1.4;
+/** Bonks without a break climb up these notes, one step every few bonks, until the big one lands. */
+const CLIMB = [262, 294, 330, 392, 440, 523, 587, 659, 784, 880];
 
 export class Sound {
   private context: AudioContext | null = null;
@@ -104,7 +106,8 @@ export class Sound {
     this.tone('square', pitch * 1.006, pitch * 0.995, at, length, 0.08);
   }
 
-  play(name: SoundName): void {
+  /** `climb` is how far a combo is, from 0 to 1. Only bonks sing along. */
+  play(name: SoundName, climb = 0): void {
     if (!this.on || this.volume === 0 || !this.context || this.context.state !== 'running') return;
     const now = performance.now();
     if (now - (this.lastPlayed.get(name) ?? -1e9) < (GAP_MS[name] ?? 90)) return;
@@ -116,6 +119,10 @@ export class Sound {
         this.tone('sine', 430 * shift, 170 * shift, 0, 0.12, 0.5);
         this.tone('triangle', 820 * shift, 340 * shift, 0, 0.05, 0.22);
         this.hiss(1900 * shift, 1.2, 0, 0.03, 0.25);
+        if (climb > 0) {
+          const pitch = CLIMB[Math.min(CLIMB.length - 1, Math.floor(climb * CLIMB.length))];
+          this.tone('triangle', pitch, pitch, 0.01, 0.16, 0.12 + climb * 0.1);
+        }
         break;
       case 'weak':
         this.tone('sine', 640 * shift, 210 * shift, 0, 0.16, 0.5);
@@ -160,6 +167,17 @@ export class Sound {
         this.tone('sine', 150, 48, 0, 0.3, 0.6);
         this.hiss(500, 0.7, 0, 0.12, 0.3);
         [523, 659, 784, 1047].forEach((pitch, i) => this.kazoo(pitch, 0.16 + i * 0.08, i === 3 ? 0.34 : 0.09));
+        break;
+      case 'thud':
+        // A big rock that found somebody.
+        this.tone('sine', 150 * shift, 46, 0, 0.26, 0.42);
+        this.tone('triangle', 420 * shift, 120, 0, 0.08, 0.3);
+        this.hiss(520, 0.7, 0, 0.12, 0.35);
+        break;
+      case 'tap':
+        // The same rock, and only grass.
+        this.tone('sine', 110 * shift, 50, 0, 0.14, 0.2);
+        this.hiss(380, 0.7, 0, 0.07, 0.14);
         break;
       case 'siege':
         [196, 262, 330].forEach((pitch, i) => this.kazoo(pitch, i * 0.12, 0.14));

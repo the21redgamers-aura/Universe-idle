@@ -73,11 +73,47 @@ describe('raids', () => {
     expect(raid.snacks.length).toBeLessThan(2);
   });
 
-  it('takes turns: every second time they hide behind boxes', () => {
+  it('takes turns: snacks in the air, then boxes, then a big rock', () => {
     const s = slow();
-    expect(nextRaid(s)).toBe('throw');
-    startRaid(s);
-    expect(nextRaid(s)).toBe('hide');
+    const kinds = [0, 1, 2, 3].map((raids) => {
+      s.stats.raids = raids;
+      return nextRaid(s);
+    });
+    expect(kinds).toEqual(['throw', 'hide', 'rock', 'throw']);
+  });
+
+  const rockRaid = (steer: (raid: Raid) => void, seed = 7): Raid => {
+    const raid = new Raid(['pie'], rngFor({ seed }), 'rock');
+    while (!raid.done) {
+      steer(raid);
+      raid.step(1 / 60);
+    }
+    return raid;
+  };
+  it('pays about as much under the rock as with snacks in the air, and steering is what counts', () => {
+    const seeds = [1, 2, 3, 4, 5, 6, 7, 8];
+    const points = (steer: (raid: Raid) => void): number => seeds.reduce((sum, seed) => sum + rockRaid(steer, seed).points, 0) / seeds.length;
+    const good = points((raid) => raid.aimAtCrowd());
+    const lazy = points(() => {});
+    expect(good).toBeGreaterThan(30);
+    expect(good).toBeLessThan(70);
+    expect(lazy).toBeLessThan(good * 0.6);
+  });
+
+  it('grows with every snack, and the goose makes the rock small again', () => {
+    const raid = new Raid(['pie'], rngFor({ seed: 7 }), 'rock');
+    const land = (kind: 'good' | 'bad') => {
+      raid.snacks.length = 0;
+      raid.snacks.push({ ref: 'pie', kind, age: 1, flight: 1e9, from: raid.rockX, to: raid.rockX, peak: 0, turn: 1 });
+      raid.slamIn = 0.001;
+      raid.step(0.01);
+      return raid.landed()[0].caught[0].points;
+    };
+    expect(land('good')).toBe(1);
+    expect(land('good')).toBe(1);
+    expect(raid.reach).toBeCloseTo(RAID.rock.reach + 2 * RAID.rock.grows);
+    expect(land('bad')).toBe(0);
+    expect(raid.reach).toBe(RAID.rock.reach);
   });
 
   it('shows about as many people behind boxes as snacks in the air, one per box', () => {

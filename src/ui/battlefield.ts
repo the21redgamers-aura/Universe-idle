@@ -18,7 +18,7 @@ import { handArt } from './art/icons.ts';
 import { bitArt } from './art/bits.ts';
 import { machineBase, machineTool, toolSpot } from './art/machine.ts';
 import { NOT_SNACKS, RAID, SNACKS } from '../data/raids.ts';
-import type { Catch, Raid, Snack } from '../engine/raids.ts';
+import type { Catch, Raid, Slam, Snack } from '../engine/raids.ts';
 import { saucerArt, visitorArt } from './art/space.ts';
 import { gagArt, wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
 import { captainOnFoot, finaleArt, lookOf, projectileArt, goldenArt, weaponArt } from './art/looks.ts';
@@ -129,6 +129,8 @@ export interface BattlefieldHooks {
   /** Something was caught in a raid. Returns the loot. */
   caught(points: number): number;
   raidOver(raid: Raid): void;
+  /** The big rock of a raid came down on this many. */
+  slam(count: number): void;
   /** False if it did not count. */
   hitSaucer(i: number): boolean;
 }
@@ -221,8 +223,11 @@ export class Battlefield {
       this.press(this.held.x, this.held.y);
     });
     canvas.addEventListener('pointermove', (event) => {
-      if (this.held?.id !== event.pointerId) return;
+      const rock = this.raid?.kind === 'rock';
+      if (this.held?.id !== event.pointerId && !rock) return;
       const box = canvas.getBoundingClientRect();
+      if (rock) this.steer(event.clientX - box.left);
+      if (this.held?.id !== event.pointerId) return;
       this.held.x = event.clientX - box.left;
       this.held.y = event.clientY - box.top;
     });
@@ -336,6 +341,10 @@ export class Battlefield {
     if (this.raid) {
       // One click, one snack. Holding the button down is for bonking.
       this.held = null;
+      if (this.raid.kind === 'rock') {
+        this.steer(x);
+        return this.bonk();
+      }
       const room = this.raidRoom();
       const got = this.raid.grab((snack) => {
         const at = this.snackPlace(snack, room);
@@ -353,11 +362,85 @@ export class Battlefield {
 
   /** The keyboard's way to catch: the lowest one. False when there was nothing to catch. */
   grabLowest(): boolean {
+    if (this.raid?.kind === 'rock') {
+      this.raid.aimAtCrowd();
+      return true;
+    }
     const got = this.raid?.grabLowest();
     if (!got) return false;
     const { x, y } = this.snackPlace(got.snack, this.raidRoom());
     this.showCatch(got, x, y);
     return true;
+  }
+
+  /** The big rock goes where the mouse is. They all run in front of the army, so the scene shows them a bit wider. */
+  private steer(x: number): void {
+    const { unit, depth } = this.hideout();
+    const y = this.height * GROUND - unit * 0.4;
+    const [left] = this.scene()?.project(0, y, depth) ?? [0];
+    const [right] = this.scene()?.project(this.width, y, depth) ?? [this.width];
+    this.raid!.aim = clamp((x - left) / (right - left), 0, 1);
+  }
+
+  private drawRock(raid: Raid, frame: number): void {
+    const territory = currentTarget(this.state);
+    if (!territory) return;
+    const { rock } = RAID;
+    const { unit, depth } = this.hideout();
+    const { ctx, width } = this;
+    const ground = this.height * GROUND;
+    const seen = (x: number, y: number): [number, number] => this.scene()?.project(x, y, depth) ?? [x, y];
+    // Its shadow says where it lands, and how much of the ground it covers.
+    const high = raid.slamIn > rock.fall ? 1 : raid.slamIn / rock.fall;
+    const [shadowX, shadowY] = seen(raid.rockX * width, ground + unit * 0.06);
+    ctx.save();
+    ctx.globalAlpha = 0.34 - 0.16 * high;
+    ctx.fillStyle = COLORS.red;
+    ctx.beginPath();
+    ctx.ellipse(shadowX, shadowY, raid.reach * width, unit * 0.13, 0, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = COLORS.red;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+    const art = this.enemyArt(territory);
+    raid.snacks.forEach((snack, i) => {
+      const at = raid.place(snack).x * width;
+      if (at < -unit || at > width + unit) return;
+      const goose = snack.kind === 'bad';
+      const scale = (unit / (goose ? 88 : 100)) * 0.8;
+      const feet = ground - (this.motion.still ? 0 : Math.abs(Math.sin(snack.age * 11 + i)) * unit * 0.1);
+      const left = snack.turn < 0;
+      this.put(goose ? plainGooseArt() : art, at, feet, scale, (frame + i) % WOBBLE_FRAMES, { flip: goose ? !left : left, depth, stride: this.motion.still ? 0 : Math.sin(snack.age * 14 + i) });
+      if (goose) return;
+      const bit = bitArt(snack.ref);
+      const [boxLeft, top, right, bottom] = bit.box;
+      const fit = (unit * (snack.kind === 'gold' ? 0.46 : 0.36)) / Math.max(right - boxLeft, bottom - top);
+      // Right on top of their heads, however tall they are.
+      this.put(bit, at - ((boxLeft + right) / 2) * fit, feet + Math.max(art.box[1], -112) * scale - unit * 0.02 - bottom * fit, fit, frame, { depth });
+    });
+    // Up in a hurry, a moment in the air, and down.
+    const since = rock.slam - raid.slamIn;
+    const up = since < 0.2 ? easeOut(since / 0.2) : 1;
+    const lift = (raid.slamIn < rock.fall ? 1 - (1 - high) ** 2 : up) * this.height * 0.4;
+    const stone = weaponArt(this.state.levelId, 0, 'item');
+    const [boxLeft, , boxRight, bottom] = stone.box;
+    const fit = (raid.reach * width * 2) / (boxRight - boxLeft);
+    this.put(stone, raid.rockX * width - ((boxLeft + boxRight) / 2) * fit, ground - lift - bottom * fit + unit * 0.05, fit, frame, { depth: depth - unit * 0.1 });
+  }
+
+  /** Everybody under it lets go of their snack. */
+  private showSlam({ x, reach, caught }: Slam): void {
+    const { unit, depth } = this.hideout();
+    const [at, ground] = this.scene()?.project(x * this.width, this.height * GROUND, depth) ?? [x * this.width, this.height * GROUND];
+    for (const side of [-1, 1]) this.add({ kind: 'poof', x: at + side * reach * this.width, y: ground - unit * 0.1, vx: side * 80, vy: -12, size: unit * (caught.length > 0 ? 0.32 : 0.2), turn: 0, life: 420 });
+    this.hooks.slam(caught.length);
+    if (caught.length === 0) return;
+    const points = caught.reduce((sum, one) => sum + one.points, 0);
+    if (points > 2) this.landed = this.now;
+    caught.forEach((one, i) => this.showCatch(one, at + (i - (caught.length - 1) / 2) * unit * 0.45, ground - unit * (0.9 + (i % 2) * 0.35)));
+    if (caught.length > 2) this.add({ kind: 'word', text: `${caught.length} at once!`, x: at, y: ground - unit * 1.9, vx: 0, vy: -26, size: clamp(this.height * 0.09, 22, 44), turn: random(-0.08, 0.08), life: 800, color: COLORS.red });
   }
 
   private raidRoom(): number {
@@ -417,12 +500,14 @@ export class Battlefield {
     const { raid, ctx } = this;
     if (!raid) return;
     raid.step(dt);
+    for (const slam of raid.landed()) this.showSlam(slam);
     if (raid.done) {
       this.raid = null;
       this.hooks.raidOver(raid);
       return;
     }
     if (raid.kind === 'hide') return this.drawHideout(raid, frame);
+    if (raid.kind === 'rock') return this.drawRock(raid, frame);
     const room = this.raidRoom();
     for (const snack of raid.snacks) {
       const { x, y } = this.snackPlace(snack, room);
@@ -1334,7 +1419,7 @@ export class Battlefield {
     for (const squad of this.leaving) this.drawSquad(squad, frame);
     if (!this.squad) return this.drawParty(frame);
     // Whoever lives here is behind the boxes right now.
-    const hidden = this.raid?.kind === 'hide';
+    const hidden = this.raid !== null && this.raid.kind !== 'throw';
     if (this.squad.territory.capital) this.drawWall(this.squad.territory, frame);
     else if (!hidden) this.drawSquad(this.squad, frame);
     if (!hidden) this.drawHand(frame);

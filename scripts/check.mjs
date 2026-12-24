@@ -891,6 +891,24 @@ const CHECKS = {
     is(await points() > 0, 'bonking them brought no points');
     await page.getByText(/Raid over: \d+ snack/).waitFor({ timeout: 20000 });
   }],
+  'the third raid: a big rock follows the mouse and lands by itself': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.run.owned = s.run.owned.map((count) => Math.ceil(count / 9));
+    s.settings.tutorial = false;
+    s.stats.raids = 2;
+    return s;
+  }, async (page) => {
+    await page.locator('.raid-button').click();
+    await page.getByText('Move the rock!').waitFor();
+    const { x, y, width, height } = await page.locator('.battlefield').boundingBox();
+    const points = async () => Number(/(\d+) point/.exec(await page.locator('.raid-board').innerText())[1]);
+    for (let i = 0; i < 60 && !(await points()); i++) {
+      await page.mouse.move(x + width * (0.5 + 0.35 * Math.sin(i / 3)), y + height * 0.5);
+      await wait(100);
+    }
+    is(await points() > 0, 'the rock landed on nobody');
+    await page.getByText(/Raid over: \d+ snack/).waitFor({ timeout: 20000 });
+  }],
   'a souvenir after a capital, and it is still there after a reload': [WIDE, () => {
     const s = MOMENTS.late.state();
     s.settings.tutorial = false;
@@ -1087,8 +1105,8 @@ const CHECKS = {
     s.settings.tutorial = false;
     s.settings.newsSeen = 99;
     s.run.territoryDamage = 0;
-    // Strong enough to see it move within seconds.
-    s.run.owned = s.run.owned.map((count, i) => (i < 8 ? 60 : count));
+    // A place that takes them minutes: they walk all the time, and nobody gets to a wall meanwhile.
+    s.run.conquered = 8;
     return s;
   }, async (page) => {
     const army = page.locator('.campaign-army');

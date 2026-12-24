@@ -11,6 +11,7 @@ import type { GameState } from './state.ts';
 const MET: Record<NewsDef['id'], (state: GameState) => boolean> = {
   raid: (s) => s.stats.territoriesEver > 1,
   hide: (s) => s.stats.raids > 0,
+  rock: (s) => s.stats.raids > 0,
   stickers: (s) => s.stickers.length > 0,
   showdown: showdownOpen,
   builds: buildOpen,

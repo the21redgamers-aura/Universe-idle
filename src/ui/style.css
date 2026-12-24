@@ -294,7 +294,7 @@ b { font-weight: 400; color: var(--blue); }
 .bag { position: absolute; left: 0; bottom: 2px; display: flex; gap: 2px; }
 .bag { align-items: center; }
 .bag-things { display: flex; gap: 2px; }
-.letter-button { display: flex; align-items: center; gap: 4px; min-height: 34px; padding: 1px 8px 1px 4px; background: var(--note); color: var(--note-ink); border: 2px solid var(--gray); border-radius: 9px; cursor: pointer; font-weight: 600; }
+.letter-button, .postcard-button { display: flex; align-items: center; gap: 4px; min-height: 34px; padding: 1px 8px 1px 4px; background: var(--note); color: var(--note-ink); border: 2px solid var(--gray); border-radius: 9px; cursor: pointer; font-weight: 600; }
 .letter-button svg, .letter-button img { width: 32px; height: 28px; }
 .postcard-button { animation: card-lands 0.5s ease-out; line-height: 1.05; text-align: left; }
 .postcard-pic { width: 36px; height: 32px; }

@@ -23,9 +23,10 @@ export function startRaid(state: GameState): boolean {
   return true;
 }
 
-/** Snacks in the air, or snack owners behind boxes. They take turns. */
-export type RaidKind = 'throw' | 'hide';
-export const nextRaid = (state: GameState): RaidKind => (state.stats.raids % 2 === 0 ? 'throw' : 'hide');
+/** Snacks in the air, snack owners behind boxes, or all of them on the run under a big rock. They take turns. */
+export type RaidKind = 'throw' | 'hide' | 'rock';
+const TURNS: RaidKind[] = ['throw', 'hide', 'rock'];
+export const nextRaid = (state: GameState): RaidKind => TURNS[state.stats.raids % TURNS.length];
 
 /** War Frenzy does not count, so nobody has to wait for it. */
 export const raidGift = (state: GameState, points = 1): number => points * RAID.pointSeconds * might(state) * gearMult(state, 'raid');
@@ -65,6 +66,12 @@ export interface Snack {
 }
 
 export type Catch = { snack: Snack; points: number };
+/** The big rock came down here, on all of these. */
+export interface Slam {
+  x: number;
+  reach: number;
+  caught: Catch[];
+}
 
 /** One raid. Places are parts of the width, heights parts of the room above the ground. */
 export class Raid {
@@ -74,6 +81,12 @@ export class Raid {
   points = 0;
   streak = 0;
   private wait = 0;
+  /** The big rock: where it hangs, where it should go, how far it reaches, and seconds until it lands. */
+  rockX = 0.7;
+  aim = 0.7;
+  reach: number = RAID.rock.reach;
+  slamIn: number = RAID.rock.slam;
+  private slams: Slam[] = [];
   private readonly foods: string[];
   private readonly rng: Rng;
   readonly kind: RaidKind;
@@ -91,6 +104,8 @@ export class Raid {
     return this.time >= RAID.seconds;
   }
   get mult(): number {
+    // A rock that grows is enough of a prize.
+    if (this.kind === 'rock') return 1;
     return 1 + RAID.streaks.filter((count) => this.streak >= count).length;
   }
 
@@ -98,6 +113,7 @@ export class Raid {
     this.time += dt;
     for (const snack of this.snacks) snack.age += dt;
     for (let i = this.snacks.length - 1; i >= 0; i--) if (this.snacks[i].age >= this.snacks[i].flight) this.snacks.splice(i, 1);
+    if (this.kind === 'rock') return this.stepRock(dt);
     this.wait -= dt;
     // The last ones still have time to come down.
     const hides = this.kind === 'hide';
@@ -106,10 +122,7 @@ export class Raid {
     const ease = ([slow, fast]: readonly [number, number]): number => slow + (fast - slow) * part;
     this.wait = ease(hides ? RAID.hide.every : RAID.every);
     const { rng } = this;
-    const luck = rng.next();
-    const kind = luck < RAID.bad ? 'bad' : luck < RAID.bad + RAID.gold ? 'gold' : 'good';
-    const pick = (list: readonly string[]): string => list[Math.floor(rng.next() * list.length)];
-    const ref = kind === 'gold' ? GOLD_SNACK : pick(kind === 'bad' ? NOT_SNACKS : this.foods);
+    const { kind, ref } = this.anyone();
     if (hides) {
       const free = RAID.hide.boxes.filter((x) => !this.snacks.some((snack) => snack.from === x));
       const x = free[Math.floor(rng.next() * free.length)];
@@ -123,9 +136,71 @@ export class Raid {
     });
   }
 
+  private stepRock(dt: number): void {
+    const { rock } = RAID;
+    this.rockX += (this.aim - this.rockX) * Math.min(1, dt * rock.follow);
+    this.slamIn -= dt;
+    if (this.slamIn <= 0) {
+      this.slamIn += rock.slam;
+      this.slam();
+    }
+    this.wait -= dt;
+    if (this.wait > 0 || this.left < rock.last) return;
+    const part = this.time / RAID.seconds;
+    const ease = ([slow, fast]: readonly [number, number]): number => slow + (fast - slow) * part;
+    this.wait = ease(rock.every);
+    const { rng } = this;
+    const flight = ease(rock.run) * between(rng, 0.9, 1.1);
+    const right = rng.next() < 0.5;
+    const count = rock.group[0] + Math.floor(rng.next() * (rock.group[1] - rock.group[0] + 1));
+    for (let i = 0; i < count; i++) {
+      const start = 0.04 + i * rock.gap;
+      this.snacks.push({ ...this.anyone(), age: 0, flight, peak: 0, from: right ? 1 + start : -start, to: right ? start - 0.25 : 1.25 - start, turn: right ? -1 : 1 });
+    }
+  }
+
+  private slam(): void {
+    const caught: Catch[] = [];
+    const { x, reach } = { x: this.rockX, reach: this.reach };
+    const geese = this.snacks.some((snack) => snack.kind === 'bad' && Math.abs(this.place(snack).x - x) <= reach);
+    for (const snack of [...this.snacks]) if (Math.abs(this.place(snack).x - x) <= reach) caught.push(this.take(snack));
+    this.reach = geese ? RAID.rock.reach : Math.min(RAID.rock.most, this.reach + RAID.rock.grows * caught.length);
+    this.slams.push({ x, reach, caught });
+  }
+
+  /** Where the rock came down since the last look. */
+  landed(): Slam[] {
+    return this.slams.splice(0);
+  }
+
+  /** For the keyboard: send the rock where most of them are, but not where the goose is. */
+  aimAtCrowd(): void {
+    const soon = this.slamIn;
+    const at = this.snacks.map((snack) => ({ snack, x: this.place(snack).x + ((snack.to - snack.from) / snack.flight) * soon }));
+    let most = 0;
+    for (const { x } of at) {
+      if (x < 0 || x > 1) continue;
+      const near = at.filter((other) => Math.abs(other.x - x) <= this.reach);
+      const worth = near.some(({ snack }) => snack.kind === 'bad') ? 0 : near.reduce((sum, { snack }) => sum + (snack.kind === 'gold' ? RAID.goldPoints : 1), 0);
+      if (worth <= most) continue;
+      most = worth;
+      this.aim = x;
+    }
+  }
+
+  /** A snack, a golden one, or something nobody wants. */
+  private anyone(): Pick<Snack, 'ref' | 'kind'> {
+    const { rng } = this;
+    const luck = rng.next();
+    const kind = luck < RAID.bad ? 'bad' : luck < RAID.bad + RAID.gold ? 'gold' : 'good';
+    const pick = (list: readonly string[]): string => list[Math.floor(rng.next() * list.length)];
+    return { kind, ref: kind === 'gold' ? GOLD_SNACK : pick(kind === 'bad' ? NOT_SNACKS : this.foods) };
+  }
+
   /** For somebody behind a box, `y` says how much of them is up. */
   place(snack: Snack): { x: number; y: number } {
     const part = snack.age / snack.flight;
+    if (this.kind === 'rock') return { x: snack.from + (snack.to - snack.from) * part, y: 0 };
     if (this.kind === 'hide') return { x: snack.from, y: Math.min(1, part / RAID.hide.rise, (1 - part) / RAID.hide.rise) };
     return { x: snack.from + (snack.to - snack.from) * part, y: 4 * snack.peak * part * (1 - part) };
   }

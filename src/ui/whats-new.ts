@@ -16,6 +16,7 @@ import { toPicture } from './sprites.ts';
 const ART: Record<NewsDef['id'], (state: GameState) => Doodle> = {
   raid: () => icon('lunchbox'),
   hide: () => boxArt(),
+  rock: () => rockArt(),
   stickers: () => stickerArt('star'),
   showdown: (s) => lookOf(s.levelId).boss(),
   builds: (s) => buildArt(s.levelId, 5),

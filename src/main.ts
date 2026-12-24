@@ -77,7 +77,8 @@ const battlefield = new Battlefield(el('canvas', 'battlefield'), {
   bonk(weakSpot) {
     if (ruleOf(game.state).noBonking) return null;
     if (!limiter.allow(performance.now())) return null;
-    sound.play(weakSpot ? 'weak' : 'bonk');
+    const { combo } = game.state.run;
+    sound.play(weakSpot ? 'weak' : 'bonk', combo >= RULES.combo.showFrom ? combo / RULES.combo.every : 0);
     if (weakSpot) hitChance(game.state, game.emit);
     return bonk(game.state, weakSpot, game.emit);
   },
@@ -92,6 +93,7 @@ const battlefield = new Battlefield(el('canvas', 'battlefield'), {
     sound.play(points === 0 ? 'goose' : points > 2 ? 'upgrade' : 'buy');
     return raidCatch(game.state, points, game.emit);
   },
+  slam: (count) => sound.play(count > 0 ? 'thud' : 'tap'),
   raidOver(raid) {
     const { stats } = game.state;
     const best = raid.points > stats.bestRaid;
@@ -99,7 +101,7 @@ const battlefield = new Battlefield(el('canvas', 'battlefield'), {
     addScrap(game.state, pieces);
     stats.bestRaid = Math.max(stats.bestRaid, raid.points);
     sound.play(best ? 'fanfare' : 'paper');
-    ui.say(raid.points === 0 ? 'The pantry is safe. This time.' : `Raid over: ${raid.caught} ${raid.caught === 1 ? 'snack' : 'snacks'}, ${raid.points} points${pieces > 0 && garageOpen(game.state) ? ` and ${pieces} scrap` : ''}.${best ? ' Your best one yet!' : ''}`);
+    ui.say(raid.points === 0 ? 'The pantry is safe. This time.' : `Raid over: ${raid.caught} ${raid.caught === 1 ? 'snack' : 'snacks'}, ${raid.points} ${raid.points === 1 ? 'point' : 'points'}${pieces > 0 && garageOpen(game.state) ? ` and ${pieces} scrap` : ''}.${best ? ' Your best one yet!' : ''}`);
     refresh();
   },
   hitSaucer(i) {

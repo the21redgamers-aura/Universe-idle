@@ -113,12 +113,14 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   withCard(raidButton, () => {
     const { state } = ui.game;
     return {
-      title: nextRaid(state) === 'hide' ? 'They hide their snacks' : 'Raid the pantry',
+      title: { throw: 'Raid the pantry', hide: 'They hide their snacks', rock: 'They run for it' }[nextRaid(state)],
       lines: [
-        nextRaid(state) === 'hide'
-          ? `For ${RAID.seconds} seconds they peek out from behind boxes. Bonk them and the snack is yours, or press Space for whoever has been up the longest. Not the goose!`
-          : `Snacks fly out for ${RAID.seconds} seconds. Click them, or press Space for the lowest one. Not the boots!`,
-        `Each one pays <b>${number(state, raidGift(state))}</b> loot and ${atCapital(state) ? `breaks ${formatPercent(RAID.wallShare)} of the wall` : 'hits just as hard'}. ${RAID.streaks[0]} in a row count 2x, ${RAID.streaks[1]} in a row 3x.`,
+        {
+          throw: `Snacks fly out for ${RAID.seconds} seconds. Click them, or press Space for the lowest one. Not the boots!`,
+          hide: `For ${RAID.seconds} seconds they peek out from behind boxes. Bonk them and the snack is yours, or press Space for whoever has been up the longest. Not the goose!`,
+          rock: `They run off with everything. For ${RAID.seconds} seconds a huge rock follows your mouse and lands by itself, or press Space to send it to the biggest crowd. Every snack makes it bigger. The goose makes it small again.`,
+        }[nextRaid(state)],
+        `Each one pays <b>${number(state, raidGift(state))}</b> loot and ${atCapital(state) ? `breaks ${formatPercent(RAID.wallShare)} of the wall` : 'hits just as hard'}.${nextRaid(state) === 'rock' ? '' : ` ${RAID.streaks[0]} in a row count 2x, ${RAID.streaks[1]} in a row 3x.`}`,
         state.run.raidIn > 0 ? `The pantry is full again in ${formatTime(state.run.raidIn)}.` : 'The R key works too.',
       ],
     };
@@ -136,7 +138,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   // The place you just took sends its postcard: click it, and you play its small game.
   let card = -1;
   let cardUntil = 0;
-  const cardButton = button('letter-button postcard-button', () => {
+  const cardButton = button('postcard-button', () => {
     const which = card;
     card = -1;
     ui.openPostcard(which);
@@ -483,9 +485,9 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       setHidden(raidButton, skyIsFull || !unlocked.map || !raidPossible(state));
       setClass(raidButton, 'ready', run.raidIn === 0);
       setOff(raidButton, run.raidIn > 0);
-      setText(raidButton, going ? (going.kind === 'hide' ? 'Bonk them!' : 'Catch!') : run.raidIn > 0 ? `Raid in ${formatTime(run.raidIn)}` : 'Raid!');
+      setText(raidButton, going ? ({ throw: 'Catch!', hide: 'Bonk them!', rock: 'Move the rock!' }[going.kind]) : run.raidIn > 0 ? `Raid in ${formatTime(run.raidIn)}` : 'Raid!');
       setHidden(raidBoard, !going);
-      if (going) setText(raidBoard, `${Math.ceil(going.left)} s, ${going.points} points${going.mult > 1 ? `, ${going.mult}x!` : ''}`);
+      if (going) setText(raidBoard, `${Math.ceil(going.left)} s, ${going.points} ${going.points === 1 ? 'point' : 'points'}${going.mult > 1 ? `, ${going.mult}x!` : ''}`);
       const { dare: open, dareStage } = run;
       const def = DARES.find(({ id }) => id === open);
       setHidden(dare, !def || battlefield.raid !== null || run.rebels >= 0 || run.siege !== null);
