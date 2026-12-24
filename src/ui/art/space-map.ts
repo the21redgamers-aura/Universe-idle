@@ -13,8 +13,43 @@ export const WORLD_SPOTS: Record<string, [number, number, number]> = {
 const EARTH = [305, 178, 30] as const;
 
 /** Orbits, the sun, and home. Nothing here can be taken: it is all yours already. */
+/** Loose dots, always in the same places, and never on a world. */
+const stars: Draw = (p) => {
+  for (let i = 1; i <= 90; i++) {
+    const x = (i * 377.7) % 1000;
+    const y = (i * i * 53.3 + i * 91) % 620;
+    if (Math.hypot(x - SUN[0], y - SUN[1]) < 200 || Object.values(WORLD_SPOTS).some(([wx, wy, r]) => Math.hypot(x - wx, y - wy) < r * 1.9 + 8)) continue;
+    p.circle(x, y, i % 9 === 0 ? 2.6 : 1.4);
+  }
+};
+/** Star pictures: a spoon, and of course a goose. */
+const constellations: Draw = (p) => {
+  p.line([600, 40, 638, 52, 672, 48, 694, 30, 720, 36, 718, 58, 694, 66, 672, 48]);
+  p.line([660, 568, 702, 590, 750, 586, 766, 564, 750, 528, 764, 512, 784, 520]).line([660, 568, 712, 556, 766, 564]);
+  for (const [x, y] of [[600, 40], [638, 52], [672, 48], [694, 30], [720, 36], [718, 58], [694, 66], [660, 568], [702, 590], [750, 586], [766, 564], [750, 528], [764, 512], [784, 520], [712, 556]]) p.circle(x, y, 3.4);
+};
+/** Things that float around because nobody tidied up. */
+const lostThings: Draw = (p) => {
+  // A comet, a satellite that listens, a sock, and a rocket that took a wrong turn.
+  p.circle(640, 214, 7).curve([633, 210, 606, 196, 574, 190]).curve([634, 216, 604, 212, 570, 214]).curve([637, 220, 610, 226, 584, 238]);
+  p.rect(318, 552, 18, 14).rect(292, 554, 20, 10).rect(342, 554, 20, 10).line([327, 552, 327, 540]).arc(327, 534, 9, 20, 160);
+  p.shape([608, 516, 622, 514, 625, 536, 642, 546, 638, 556, 620, 554, 610, 542]).line([609, 523, 623, 521]);
+  p.shape([446, 158, 472, 150, 482, 156, 474, 164, 448, 168]).line([446, 158, 438, 152, 442, 164, 436, 172, 448, 168]).circle(468, 157, 2.6);
+};
+const sunglasses: Draw = (p) => {
+  p.rect(-38, 268, 36, 24).rect(8, 268, 34, 24).line([-2, 276, 8, 276]).line([42, 274, 62, 268]);
+};
+const sunSmile: Draw = (p) => { p.curve([-32, 332, -12, 352, 16, 350, 34, 326]); };
+const jupiterMoons: Draw = (p) => { p.circle(742, 330, 5).circle(756, 398, 6).circle(560, 420, 4.5).circle(610, 474, 5); };
+
 export const SPACE_BACKDROP: { draw: Draw; look: string }[] = [
+  { look: 'space-dots', draw: stars },
+  { look: 'space-lines', draw: constellations },
+  { look: 'space-things', draw: lostThings },
+  { look: 'space-things', draw: jupiterMoons },
   { look: 'sun', draw: (p) => p.circle(SUN[0], SUN[1], 165) },
+  { look: 'sun-glasses', draw: sunglasses },
+  { look: 'sun-smile', draw: sunSmile },
   { look: 'home', draw: (p) => p.circle(EARTH[0], EARTH[1], EARTH[2]) },
   { look: 'home-land', draw: (p) => p.blob([285, 168, 299, 153, 313, 162, 304, 178, 292, 182]).blob([310, 188, 326, 178, 332, 190, 316, 204]) },
 ];

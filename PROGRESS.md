@@ -135,7 +135,7 @@ In this order. Tick off here when it was used in a real browser.
 - [x] Rebellions from the plan (protests with tiny signs)
 - [x] Endless pages that take off ("don't be afraid to use like 20e54 loot")
 - [x] Ceres is a big jump: measured, and it is simply the place where the first retirement comes (8 minutes, like on every level), so the plan's numbers stay
-- [ ] The space map is a bit empty
+- [x] The space map is a bit empty: stars, two constellations, a comet, a lost sock and a sun with sunglasses
 - [x] Only after all that: a setting for another graphics style (3D)
 
 ## Decisions
