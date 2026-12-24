@@ -32,7 +32,6 @@ const ICONS = {
     for (const x of [-8, 6, 20]) p.circle(x, 8, 5).line([x, 13, x, 22]).line([x, 22, x - 4, 29]).line([x, 22, x + 4, 29]);
   },
   nuke: (p: Pen) => { p.blob([-30, 20, -26, 2, 26, 2, 30, 20, 0, 26]).blob([-19, 4, -17, -14, 0, -20, 17, -14, 19, 4, 0, 9], { fill: 'red' }).curve([-9, -10, -3, -14, 4, -14], { ink: 'paper' }); },
-  siege: (p: Pen) => { p.at(-3, 6, () => WEAPON_ART[1].item(p), 45, 0.9).at(3, 6, () => WEAPON_ART[7].item(p), -45, 0.75); },
 
   rockCollection: (p: Pen) => { for (const [x, y, s] of [[-15, 10, 1], [15, 11, 0.95], [0, -12, 1.05]]) p.at(x, y, () => WEAPON_ART[0].item(p), 0, s); },
   familyBusiness: (p: Pen) => { p.at(-15, 28, () => stickman(p, { front: [18, -50], face: 'happy' }, { hat: () => p.at(3, -87, () => hats.topHat(p)) }), 0, 0.52).at(16, 28, () => stickman(p, { front: [16, -46], face: 'happy' }), 0, 0.36); },

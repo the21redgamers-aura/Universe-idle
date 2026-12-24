@@ -1,5 +1,6 @@
 /** The Army tab: buy amounts, the upgrade row, and one card per weapon. */
 import { buyOffer, buyWeaponMode } from '../engine/actions.ts';
+import { RULES } from '../data/rules.ts';
 import {
   buyCount, globalMult, mightGain, might, nextMilestone, offers, perkTotals, weaponCost, weaponMight, weaponUnlocked,
   type BuyMode, type Offer,
@@ -52,6 +53,9 @@ export function createShop(ui: Ui): Part {
   modes.setAttribute('role', 'group');
   modes.setAttribute('aria-label', 'How many to buy');
 
+  const { numbers } = levelOf(ui.game.state);
+  const stronger = formatPercent(numbers.captainMult - 1);
+  const limit = formatPercent(RULES.autoBuy.maxShareOfLoot);
   const switchButton = (label: string, key: 'captainsOn' | 'quartermasterOn', card: string[]): HTMLButtonElement => {
     const element = button('switch', () => {
       const { settings } = ui.game.state;
@@ -62,10 +66,10 @@ export function createShop(ui: Ui): Part {
     return element;
   };
   const captainsSwitch = switchButton('Captains', 'captainsOn', [
-    'Turns all captains on or off at once. While they are off, nobody shops for you. The 25% strength they give stays.',
+    `Turns all captains on or off at once. While they are off, nobody shops for you. The ${stronger} strength they give stays.`,
   ]);
   const quartermasterSwitch = switchButton('Quartermaster', 'quartermasterOn', [
-    'Buys upgrades, team-ups and captains for you when they cost 25% or less of your loot.',
+    `Buys upgrades, team-ups and captains for you when they cost ${limit} or less of your loot.`,
   ]);
   const switches = el('div', 'switches', captainsSwitch, quartermasterSwitch);
 
@@ -164,7 +168,7 @@ class WeaponCard {
       title: weapon.captain,
       lines: [
         weapon.captainNote ? `(${weapon.captainNote})` : '',
-        `Makes ${weapon.plural} 25% stronger and buys them for you, even while you are away.`,
+        `Makes ${weapon.plural} ${formatPercent(levelOf(ui.game.state).numbers.captainMult - 1)} stronger and buys them for you, even while you are away.`,
         `Click to turn the shopping ${ui.game.state.run.captainOn[i] ? 'off' : 'on'}. The strength stays either way.`,
       ],
     }), false);
@@ -264,7 +268,9 @@ class OfferRow {
       if (event.pointerType === 'mouse') this.pointing = true;
     });
     this.row.addEventListener('pointerleave', () => (this.pointing = false));
-    this.row.addEventListener('pointerdown', () => (this.restUntil = performance.now() + TOUCH_REST_MS));
+    this.row.addEventListener('pointerdown', (event) => {
+      if (event.pointerType !== 'mouse') this.restUntil = performance.now() + TOUCH_REST_MS;
+    });
   }
 
   private frozen(): boolean {

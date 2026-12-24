@@ -6,6 +6,7 @@ import { conquestOrder, medalsToSpend } from './engine/formulas.ts';
 import { formatTime, guyName } from './engine/num.ts';
 import { levelOf, type GameState } from './engine/state.ts';
 import { Game, type Notice } from './game.ts';
+import { wobbleFrame } from './ui/art/pen.ts';
 import { Battlefield } from './ui/battlefield.ts';
 import { hideCard, mountCards, refreshCard } from './ui/cards.ts';
 import { dialogOpen, mountDialogs, openDialog } from './ui/dialog.ts';
@@ -153,6 +154,7 @@ function refresh(): void {
     // Another game was swapped in: restore, erase, or the first draw.
     shownState = state;
     battlefield.reset();
+    field.clearMessages();
     applySettings();
     closed.clear();
   }
@@ -191,7 +193,7 @@ function openVictory(): void {
   const { state } = game;
   sound.play('fanfare');
   openDialog(`${levelOf(state).name} is yours`, [
-    el('p', '', 'All 25 territories. One guy, one rock, and a very long list of helpers.'),
+    el('p', '', `All ${conquestOrder(state).length} territories. One guy, one rock, and a very long list of helpers.`),
     el('ul', 'facts',
       el('li', '', `Play time: ${formatTime(state.stats.playTime)}.`),
       el('li', '', `This run: ${formatTime(state.run.time)}.`),
@@ -262,6 +264,7 @@ function retire(start: string): void {
   sunset.hidden = false;
   setTimeout(() => (sunset.hidden = true), RETIRE_MS);
   battlefield.reset();
+  field.clearMessages();
   const { perks } = game.state.progress;
   const cheapest = Math.min(...levelOf(game.state).perks.filter((p) => !perks.includes(p.id)).map((p) => p.cost));
   ui.openTab(medalsToSpend(game.state) >= cheapest ? 'legends' : 'army');
@@ -311,6 +314,7 @@ document.addEventListener('click', (event) => {
 // ---------------------------------------------------------------- the loop
 
 let lastRefresh = 0;
+let wobble = -1;
 function loop(now: number): void {
   game.frame();
   if (!game.handedOver) {
@@ -319,6 +323,11 @@ function loop(now: number): void {
       battlefield.bonk();
     }
     battlefield.draw(game.state, now);
+  }
+  const frame = wobbleFrame(now, battlefield.motion.still);
+  if (frame !== wobble) {
+    wobble = frame;
+    document.documentElement.dataset.wobble = String(frame);
   }
   if (now - lastRefresh >= REFRESH_MS) {
     lastRefresh = now;

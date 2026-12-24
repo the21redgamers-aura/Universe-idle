@@ -5,7 +5,7 @@ import { atCapital, conquestOrder, currentTarget, might, type Territory } from '
 import { format } from '../engine/num.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
 import { defenderArt, gregoryArt } from './art/defenders.ts';
-import { COLORS, WOBBLE_FRAMES, type Doodle } from './art/pen.ts';
+import { COLORS, WOBBLE_FRAMES, wobbleFrame, type Doodle } from './art/pen.ts';
 import {
   burstArt, crateArt, flagArt, gooseArt, guyArt, looksOf, poofArt, projectileArt, robotWithRockArt, spoonGuyArt,
   starArt, type GuyPose, type Looks,
@@ -310,7 +310,7 @@ export class Battlefield {
     this.arrange(state, dt);
 
     const { ctx } = this;
-    const frame = this.motion.still ? 0 : Math.floor(now / 250) % WOBBLE_FRAMES;
+    const frame = wobbleFrame(now, this.motion.still);
     ctx.clearRect(0, 0, this.width, this.height);
     ctx.save();
     const sinceBonk = now - this.lastBonk;

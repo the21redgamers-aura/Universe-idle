@@ -30,6 +30,12 @@ export interface PathPart {
 }
 
 export const WOBBLE_FRAMES = 3;
+const WOBBLE_MS = 250;
+
+/** Which version of every drawing to show right now. Reduced motion always shows the first. */
+export function wobbleFrame(now: number, still: boolean): number {
+  return still ? 0 : Math.floor(now / WOBBLE_MS) % WOBBLE_FRAMES;
+}
 
 export class Pen {
   readonly shapes: Shape[] = [];
@@ -238,7 +244,7 @@ export function paint(ctx: CanvasRenderingContext2D, drawing: Doodle, frame: num
   }
 }
 
-/** Inline SVG with all wobble frames. CSS shows them one after another. */
+/** Inline SVG with all wobble frames. The page shows them one after another. */
 export function toSvg(drawing: Doodle, className = '', padding = 2): string {
   const [left, top, right, bottom] = drawing.box;
   const view = [left - padding, top - padding, right - left + padding * 2, bottom - top + padding * 2];

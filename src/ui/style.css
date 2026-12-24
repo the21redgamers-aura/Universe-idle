@@ -58,7 +58,7 @@ b { font-weight: 400; color: var(--blue); }
 .tag { padding: 2px 12px; background: var(--yellow); border: 2px solid var(--gray); border-radius: var(--wonky); color: #333; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .top-medals { display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 21px; color: var(--blue); }
 .top-medals svg { width: 30px; height: 34px; }
-.mute { margin-left: auto; width: 44px; height: 44px; padding: 8px; background: none; border: 0; cursor: pointer; }
+.mute { flex: none; margin-left: auto; width: 44px; height: 44px; padding: 8px; background: none; border: 0; cursor: pointer; }
 .top-medals:not([hidden]) + .mute { margin-left: 0; }
 .mute svg { width: 100%; height: 100%; }
 
@@ -340,15 +340,9 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 
 /* ---------------------------------------------------------------- motion */
 
-/* Wobble: three versions of each drawing take turns, about 4 a second. */
-.wob { visibility: hidden; animation: wobble 0.75s steps(1) infinite; }
-.wob0 { visibility: visible; }
-.wob1 { animation-delay: -0.5s; }
-.wob2 { animation-delay: -0.25s; }
-@keyframes wobble {
-  0% { visibility: visible; }
-  33.4%, 100% { visibility: hidden; }
-}
+/* Wobble: three versions of each drawing take turns, about 4 a second. main.ts picks the one to show. */
+.wob { visibility: hidden; }
+:root:not([data-wobble]) .wob0, [data-wobble='0'] .wob0, [data-wobble='1'] .wob1, [data-wobble='2'] .wob2 { visibility: inherit; }
 .still *, .still *::before, .still *::after { animation: none !important; transition: none !important; }
 
 /* Gallery page, dev only */

@@ -13,6 +13,7 @@ Progress, decisions and known problems live in PROGRESS.md. If you lose track, r
 - `npm run sim` fake players and a pacing report
 - `npm run build` makes the single file `dist/index.html`
 - `npm run preview` serves the built file on port 4173
+- `node scripts/check.mjs` uses the built game in a browser (needs `CHROME_PATH`). More checks are listed in PROGRESS.md
 
 ## Rules that always apply (GAME_PLAN.md section 2)
 1. Never lose a save. This matters more than any feature.

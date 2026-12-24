@@ -17,7 +17,7 @@ export async function startWith(page, state) {
       setItem: (k, v) => data.set(k, v),
       removeItem: (k) => data.delete(k),
     });
-    folder.save(state, Date.now());
+    folder.save(state, state.savedAt);
     await page.evaluate((all) => {
       localStorage.clear();
       for (const [key, value] of all) localStorage.setItem(key, value);

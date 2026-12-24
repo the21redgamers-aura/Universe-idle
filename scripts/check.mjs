@@ -1,0 +1,315 @@
+/** Uses the built game like a careful player would, and fails loudly when something is off: node scripts/check.mjs [part of a name] */
+import { resolve } from 'node:path';
+import { openChrome, servePreview, URL_BUILT, watchErrors } from './browser.mjs';
+import { codeFor, moment, startWith } from './moments.mjs';
+
+const EARLY = { weapons: [12, 4], conquered: 1, loot: 2000 };
+const MIDDLE = { weapons: [60, 52, 45, 38, 30, 22, 12, 3], conquered: 6, loot: 5e6, captains: 4, upgrades: 2 };
+const LATE = {
+  weapons: [210, 200, 190, 180, 170, 160, 150, 140, 130, 120, 110, 100, 90, 80, 70, 60, 45, 32, 12, 2], conquered: 21, loot: 4e19,
+  captains: 16, upgrades: 4, prestiges: 8, medals: 900, perks: ['rockCollection', 'loyalCaptains'],
+};
+const WIDE = { viewport: { width: 1366, height: 768 } };
+const PHONE = { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true };
+
+const is = (value, message) => {
+  if (!value) throw new Error(message);
+};
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+/** The game exactly as it is now, read back from its own newest save. */
+const saved = (page) => page.evaluate(() => {
+  document.dispatchEvent(new Event('visibilitychange'));
+  const keys = Object.keys(localStorage).filter((k) => /\/(auto|prestige)\/\d+$/.test(k)).sort((a, b) => Number(b.split('/').pop()) - Number(a.split('/').pop()));
+  const text = localStorage.getItem(keys[0]);
+  return JSON.parse(text.slice(text.indexOf(':') + 1));
+});
+const hideThen = async (page) => { // Saving happens when the tab is hidden, so pretend it is for a moment.
+  await page.evaluate(() => Object.defineProperty(document, 'hidden', { value: true, configurable: true }));
+  const state = await saved(page);
+  await page.evaluate(() => delete document.hidden);
+  return state;
+};
+const tab = (page, name) => page.getByRole('navigation').getByRole('button', { name }).click();
+const settings = async (page) => {
+  await tab(page, 'More');
+  await page.getByRole('button', { name: 'Settings' }).click();
+};
+
+const CHECKS = {
+  'keyboard only: bonk, recruit, open a card': [WIDE, null, async (page) => {
+    is((await page.locator('.page').innerText()).trim() === 'Bonk.', 'the first page shows more than the button');
+    for (let i = 0; i < 12; i++) { await page.keyboard.press('Space'); await wait(75); }
+    await page.waitForSelector('.has-shop');
+    await page.keyboard.press('Tab');
+    for (let i = 0; i < 12 && !(await page.locator('#buy-0').evaluate((e) => e === document.activeElement)); i++) await page.keyboard.press('Tab');
+    is(await page.locator('#card').isVisible(), 'focusing the buy button shows no card');
+    is((await page.locator('#buy-0').evaluate((e) => getComputedStyle(e).outlineStyle)) === 'solid', 'no focus ring');
+    await page.keyboard.press('Space');
+    await wait(150);
+    is(/^2 owned/.test(await page.locator('.owned').first().innerText()), 'Space on a focused button did not press it');
+  }],
+  'after a mouse click Space still bonks': [WIDE, EARLY, async (page) => {
+    await page.locator('#buy-0').click();
+    const before = await hideThen(page);
+    await page.keyboard.press('Space');
+    await wait(150);
+    const after = await hideThen(page);
+    is(after.stats.bonks === before.stats.bonks + 1, 'Space did not bonk');
+    is(after.run.owned[0] === before.run.owned[0], 'Space bought something');
+  }],
+  'holding bonks 5 times a second, 15 at most': [WIDE, EARLY, async (page) => {
+    const before = await hideThen(page);
+    await page.mouse.move(300, 300);
+    await page.mouse.down();
+    await wait(2000);
+    await page.mouse.up();
+    const held = (await hideThen(page)).stats.bonks - before.stats.bonks;
+    is(held >= 9 && held <= 12, `held for 2 seconds: ${held} bonks`);
+    await wait(1100);
+    const start = await hideThen(page);
+    await page.evaluate(() => { for (let i = 0; i < 60; i++) for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { key: ' ' })); });
+    is((await hideThen(page)).stats.bonks - start.stats.bonks === 15, 'more than 15 bonks in a second');
+  }],
+  'hold to buy, and buy amounts': [WIDE, { ...EARLY, loot: 1e6 }, async (page) => {
+    const box = await page.locator('#buy-0').boundingBox();
+    await page.mouse.move(box.x + 20, box.y + 20);
+    await page.mouse.down();
+    await wait(1500);
+    await page.mouse.up();
+    await wait(150);
+    const many = (await hideThen(page)).run.owned[0];
+    is(many > 18, `holding bought only up to ${many}`);
+    await wait(300);
+    is((await hideThen(page)).run.owned[0] === many, 'it kept buying after letting go');
+    await page.getByRole('button', { name: 'To next upgrade' }).click();
+    await page.locator('#buy-1').click();
+    await wait(150);
+    is((await hideThen(page)).run.owned[1] === 10, '"To next upgrade" did not buy up to 10');
+    is(!(await page.getByRole('button', { name: '100', exact: true }).isVisible()), '100 shows before the first prestige');
+  }],
+  'the upgrade row stays still under the mouse': [WIDE, { ...MIDDLE, loot: 6e6 }, async (page) => {
+    const chips = page.locator('.offer:not(.gone)');
+    const first = await chips.nth(0).getAttribute('id');
+    const second = await chips.nth(1).getAttribute('id');
+    const at = await chips.nth(1).boundingBox();
+    await page.mouse.move(400, 100);
+    await chips.nth(0).hover();
+    is(/2x stronger.*One bonk/s.test(await page.locator('#card').innerText()), 'the card has no real numbers');
+    await chips.nth(0).click();
+    await wait(300);
+    const now = await page.locator(`#${second}`).boundingBox();
+    is(Math.abs(now.x - at.x) < 2, 'the next upgrade slid under the cursor');
+    is(await page.locator(`#${first}`).evaluate((e) => getComputedStyle(e).visibility === 'hidden'), 'the bought upgrade is still there');
+    await page.mouse.move(200, 300);
+    await wait(300);
+    is((await page.locator(`#${first}`).count()) === 0, 'the gap never closed');
+    await tab(page, 'More');
+    await page.getByRole('button', { name: 'Collection' }).click();
+    is((await page.locator('.collection li').first().innerText()).startsWith('Firm Grip'), 'Firm Grip is not in the Collection');
+  }],
+  'by finger: a tap opens a card, its button buys': [PHONE, { ...MIDDLE, loot: 6e6 }, async (page) => {
+    await page.locator('.offer').first().tap();
+    is(await page.locator('.card.sheet').isVisible(), 'no card');
+    is((await hideThen(page)).run.bonkUpgrades === 0, 'the first tap already bought it');
+    await page.locator('.card-action').tap();
+    await wait(200);
+    is((await hideThen(page)).run.bonkUpgrades === 1, 'the Buy button did nothing');
+    await page.locator('.weapon-about').first().tap();
+    is(/It's a rock/.test(await page.locator('#card').innerText()), 'no weapon card');
+    await page.locator('.card-close').tap();
+    is(!(await page.locator('#card').isVisible()), 'the card does not close');
+  }],
+  'captain switches': [WIDE, MIDDLE, async (page) => {
+    await page.locator('.captain').first().click();
+    await page.getByRole('button', { name: 'Captains: on' }).click();
+    const state = await hideThen(page);
+    is(state.run.captainOn[0] === false && state.settings.captainsOn === false, 'the switches did nothing');
+  }],
+  'losing a siege costs nothing': [WIDE, { weapons: [60, 40, 10, 2], conquered: 7, loot: 10 }, async (page) => {
+    is(/Your army can do [\d.]+% alone/.test(await page.locator('.siege-estimate').innerText()), 'no honest estimate');
+    const before = await hideThen(page);
+    await page.locator('.siege-button').click();
+    await wait(300);
+    is(!(await page.locator('.siege-button').isVisible()), 'the siege button is still there');
+    await page.waitForSelector('.message.bad', { timeout: 32_000 });
+    is(/lost/i.test(await page.locator('.message.bad').innerText()), 'it does not say how close it was');
+    const after = await hideThen(page);
+    is(after.stats.siegesLost === 1 && after.run.loot > before.run.loot && after.run.conquered === 7, 'losing took something');
+  }],
+  'winning a siege by hitting the weak spot': [WIDE, () => { const s = moment({ weapons: [60, 20], conquered: 3, loot: 0 }); s.progress.notesDone.siege = false; return s; }, async (page) => {
+    is(/press Siege!/.test(await page.locator('.note').innerText()), 'the first capital explains nothing');
+    await page.locator('.siege-button').click();
+    // Press every letter. Only the one on the glowing spot counts.
+    await page.evaluate(() => (window.keys = setInterval(() => {
+      for (const key of 'fjdkslag') window.dispatchEvent(new KeyboardEvent('keydown', { key }));
+    }, 90)));
+    await page.waitForSelector('#land-france.taken', { timeout: 25_000 });
+    await page.evaluate(() => clearInterval(window.keys));
+    const { stats } = await hideThen(page);
+    is(stats.siegesWon === 1, 'the win was not counted');
+  }],
+  'supply drops by mouse and by key': [WIDE, { ...MIDDLE, drop: 'goose' }, async (page) => {
+    for (let i = 0; i < 3; i++) { await page.keyboard.press('c'); await wait(80); }
+    const state = await hideThen(page);
+    is(state.stats.geeseCaught === 1, 'three presses of C did not catch the goose');
+  }],
+  'Big Red Button': [WIDE, LATE, async (page) => {
+    await page.locator('.red-button').click();
+    await wait(200);
+    const state = await hideThen(page);
+    is(state.run.conquered === 22 && state.run.nukeCooldown > 590, 'the Big Red Button did nothing');
+    is(/yours!/.test(await page.locator('.message').first().innerText()), 'no capture line');
+  }],
+  'War Report after a break': [WIDE, () => { const s = moment(MIDDLE); s.savedAt -= 2 * 3600 * 1000; return s; }, async (page) => {
+    const text = await page.locator('.dialog').innerText();
+    is(/War Report/.test(text) && /away for 2h 00m/.test(text) && /Loot earned/.test(text), `odd report: ${text}`);
+    is((await page.locator('.quote').count()) >= 2, 'fewer than 2 lines');
+    await page.keyboard.press('Escape');
+    is(!(await page.locator('.dialog').isVisible()), 'Escape does not close it');
+  }],
+  'no War Report after a short break': [WIDE, () => { const s = moment(MIDDLE); s.savedAt -= 30_000; return s; }, async (page) => {
+    is(!(await page.locator('.dialog').isVisible()), 'a report after 30 seconds');
+  }],
+  'backup code: copy, erase, restore': [WIDE, LATE, async (page) => {
+    await settings(page);
+    await page.getByRole('button', { name: 'Copy a backup code' }).click();
+    const code = await page.locator('.code').inputValue();
+    is(code.startsWith('GUY1.'), 'no code');
+    await page.getByRole('button', { name: 'Copy it' }).click();
+    await page.waitForFunction(() => /Copied/.test(document.querySelector('.result').textContent));
+    await page.getByRole('button', { name: 'Done' }).click();
+
+    await page.getByRole('button', { name: 'Erase everything' }).click();
+    await page.getByRole('button', { name: 'Erase', exact: true }).click();
+    is(/Type the word/.test(await page.locator('.result').innerText()), 'erased without the word');
+    await page.locator('.erase-word').fill('ERASE');
+    await page.getByRole('button', { name: 'Erase', exact: true }).click();
+    await wait(300);
+    is((await page.locator('.page').innerText()).trim() === 'Bonk.', 'not back at the first page');
+    await page.reload();
+    await wait(300);
+    is((await page.locator('.page').innerText()).trim() === 'Bonk.', 'the old game came back after erasing');
+
+    for (let i = 0; i < 12; i++) { await page.keyboard.press('Space'); await wait(75); }
+    await settings(page);
+    await page.getByRole('button', { name: 'See saves' }).click();
+    is(/Kept from before/.test(await page.locator('.saves').innerText()), 'erasing kept no backup');
+    await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+    await page.getByRole('button', { name: 'Restore from a code' }).click();
+    await page.locator('.code').fill(code.slice(0, -40));
+    await page.getByRole('button', { name: 'Check it' }).click();
+    is(/does not work/.test(await page.locator('.result').innerText()), 'a cut off code was accepted');
+    await page.locator('.code').fill(code);
+    await page.getByRole('button', { name: 'Check it' }).click();
+    await page.getByRole('button', { name: 'Restore it' }).click();
+    await wait(300);
+    is((await hideThen(page)).progress.prestiges === 8, 'the code did not bring the game back');
+  }],
+  'open an older save from the list': [WIDE, MIDDLE, async (page) => {
+    await settings(page);
+    await page.getByRole('button', { name: 'See saves' }).click();
+    await page.locator('.saves button').first().click();
+    is(/kept as a backup/.test(await page.locator('.dialog').innerText()), 'it does not ask first');
+    await page.getByRole('button', { name: 'Restore it' }).click();
+    await wait(200);
+    is((await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('/keep/')).length)) === 1, 'the old game was not kept');
+  }],
+  'a damaged save falls back and says so': [WIDE, MIDDLE, async (page) => {
+    await page.evaluate(() => localStorage.setItem(`one-guy-one-rock/auto/${Date.now() + 1e6}`, 'zz:{"version":1,"run":'));
+    // Leave without saving, the way a crash would.
+    await page.evaluate(() => (Storage.prototype.setItem = () => { throw new Error('off'); }));
+    await page.reload();
+    await wait(300);
+    is(/damaged/.test(await page.locator('.banner').innerText()), 'it does not say anything');
+    is((await page.evaluate(() => Object.values(localStorage).filter((v) => v.startsWith('zz:')).length)) === 1, 'the damaged save was touched');
+    is((await hideThen(page)).run.owned[0] >= 60, 'the older save did not load');
+  }],
+  'blocked storage is said out loud, and the game still runs': [WIDE, null, async (page) => {
+    is(/blocking saves/.test(await page.locator('.banner').innerText()), 'no warning');
+    await page.locator('#bonk').click();
+    await wait(200);
+    is(await page.locator('.top-loot').isVisible(), 'it does not play');
+  }, { init: () => Object.defineProperty(window, 'localStorage', { get() { throw new Error('denied'); } }) }],
+  'a second tab takes over': [WIDE, MIDDLE, async (page, context) => {
+    const other = await context.newPage();
+    await other.goto(URL_BUILT);
+    await wait(400);
+    is(/another tab/.test(await page.locator('.handed-over').innerText()), 'the first tab keeps playing');
+    await other.close();
+    await page.getByRole('button', { name: 'Play here instead' }).click();
+    await wait(400);
+    is((await page.locator('.handed-over').count()) === 0 && (await page.locator('.weapon').count()) > 5, 'can not play on');
+  }],
+  'reduced motion stops everything that moves': [WIDE, LATE, async (page) => {
+    is(await page.evaluate(() => document.getAnimations().length === 0), 'something is still animated');
+  }, { context: { reducedMotion: 'reduce' } }],
+  'settings do what they say': [WIDE, LATE, async (page) => {
+    await settings(page);
+    await page.getByRole('button', { name: '1.23e6' }).click();
+    is(/e\d+/.test(await page.locator('.big-number').innerText()), 'number style did not change');
+    for (const name of ['Sound', 'Reduced motion', 'Screen shake', 'Bonk words', 'Auto-siege']) await page.locator('.setting').getByRole('button', { name, exact: true }).click();
+    const { settings: now } = await hideThen(page);
+    is(!now.sound && now.reducedMotion && !now.screenShake && !now.bonkWords && !now.autoSiege, 'a switch did nothing');
+    is(await page.evaluate(() => document.documentElement.classList.contains('still')), 'reduced motion is not used');
+  }],
+  'opened from a file, with a double click': [WIDE, null, async (page) => {
+    const requests = [];
+    page.on('request', (request) => !/^(file|data|blob):/.test(request.url()) && requests.push(request.url()));
+    await page.goto(`file://${resolve('dist/index.html')}`);
+    for (let i = 0; i < 12; i++) { await page.keyboard.press('Space'); await wait(75); }
+    is(await page.locator('.has-shop').count(), 'it does not play');
+    is(await page.evaluate(() => document.fonts.check("17px 'Patrick Hand'") && [...document.fonts].some((f) => f.status === 'loaded')), 'the font is missing');
+    await page.reload();
+    await wait(300);
+    is(await page.locator('.has-shop').count(), 'it does not save');
+    is(requests.length === 0, `it uses the network: ${requests}`);
+  }],
+  'text and button sizes on a phone': [PHONE, LATE, async (page) => {
+    for (const name of ['Army', 'Map', 'Legends', 'More']) {
+      await tab(page, name);
+      await wait(150);
+      const bad = await page.evaluate(() => {
+        const found = [];
+        for (const e of document.querySelectorAll('.page *')) {
+          if (e.closest('svg') || !e.getClientRects().length) continue;
+          const box = e.getBoundingClientRect();
+          if ([...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 15) found.push(`small text: ${e.className}`);
+          if (e.tagName === 'BUTTON' && (box.height < 43.5 || box.width < 43.5)) found.push(`small button: ${e.className} ${box.width | 0}x${box.height | 0}`);
+        }
+        return [...new Set(found)];
+      });
+      is(bad.length === 0, `${name}: ${bad.join(', ')}`);
+    }
+  }],
+};
+
+const only = process.argv[2];
+const stop = await servePreview();
+const browser = await openChrome();
+const queue = Object.entries(CHECKS).filter(([name]) => !only || name.includes(only));
+let failed = 0;
+await Promise.all(Array.from({ length: 4 }, async () => {
+  for (let job = queue.shift(); job; job = queue.shift()) {
+    const [name, [view, state, run, extra = {}]] = job;
+    const context = await browser.newContext({ ...view, ...extra.context, permissions: ['clipboard-read', 'clipboard-write'] });
+    const page = await context.newPage();
+    const errors = watchErrors(page);
+    try {
+      if (extra.init) await page.addInitScript(extra.init);
+      if (extra.init) await page.goto(URL_BUILT);
+      else await startWith(page, typeof state === 'function' ? state() : state ? moment(state) : null);
+      await wait(400);
+      await run(page, context);
+      is(errors.length === 0, `errors on the page: ${errors}`);
+      console.log(`ok    ${name}`);
+    } catch (error) {
+      failed += 1;
+      console.log(`FAIL  ${name}\n      ${String(error.message).split('\n').slice(0, 4).join('\n      ')}`);
+    }
+    await context.close();
+  }
+}));
+await browser.close();
+stop();
+console.log(failed ? `${failed} failed` : 'everything works');
+process.exit(failed ? 1 : 0);

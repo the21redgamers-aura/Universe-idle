@@ -5,7 +5,7 @@ import {
   armySiegeShare, atCapital, currentTarget, nukeReady, secondsToCapture, special,
 } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
-import { UNLOCKS, type GameState, type UnlockId } from '../engine/state.ts';
+import { levelOf, UNLOCKS, type GameState, type UnlockId } from '../engine/state.ts';
 import { icon } from './art/icons.ts';
 import { toSvg } from './art/pen.ts';
 import type { Battlefield } from './battlefield.ts';
@@ -35,7 +35,7 @@ const NOTES: Record<Exclude<UnlockId, 'world'>, Note> = {
   rates: { text: () => 'Your army now earns loot by itself, but bonking anywhere here still helps.', used: () => false },
   upgrades: { text: () => 'Upgrades sit above your weapons, and the yellow ones are the ones you can afford.', used: (s) => s.progress.collection.length > 0, stays: true },
   map: { text: () => 'You took a whole country, so here is a map of all the other ones.', used: (_, ui) => ui.currentTab() === 'map' },
-  captains: { text: () => 'Own 25 of a weapon and you can hire its captain, who does the shopping for you.', used: (s) => s.run.captains.some(Boolean), stays: true },
+  captains: { text: (s) => `Own ${levelOf(s).numbers.captainAt} of a weapon and you can hire its captain, who does the shopping for you.`, used: (s) => s.run.captains.some(Boolean), stays: true },
   siege: { text: (_, keyboard) => `Capitals have a wall: press Siege!, then hit the glowing spot for ${RULES.bonk.weakSpotMult}x damage${keyboard ? ' (or press its letter)' : ''}.`, used: (s) => s.progress.firstCapitalDone, stays: true },
   drops: { text: (_, keyboard) => `A supply drop! Catch it before it floats away${keyboard ? ', or press C' : ''}.`, used: (s) => !s.run.drop, stays: true },
   legends: { text: () => 'Guy can now retire as a Legend, and his kid starts over much stronger.', used: (s, ui) => s.progress.prestiges > 0 || ui.currentTab() === 'legends', stays: true },
@@ -44,6 +44,7 @@ const NOTES: Record<Exclude<UnlockId, 'world'>, Note> = {
 
 export interface Field extends Part {
   say(text: string, kind?: 'good' | 'bad'): void;
+  clearMessages(): void;
 }
 
 export function createField(ui: Ui, battlefield: Battlefield, startBonk: () => void): Field {
@@ -126,9 +127,10 @@ export function createField(ui: Ui, battlefield: Battlefield, startBonk: () => v
     say(text, kind = 'good') {
       const message = el('div', `message ${kind}`, text);
       messages.append(message);
-      while (messages.children.length > 2) messages.firstElementChild!.remove();
+      while (messages.children.length > (root.clientWidth < 480 ? 1 : 2)) messages.firstElementChild!.remove();
       setTimeout(() => message.remove(), MESSAGE_MS);
     },
+    clearMessages: () => messages.replaceChildren(),
     update() {
       const { state } = ui.game;
       const { run, progress } = state;
@@ -174,10 +176,4 @@ export function createField(ui: Ui, battlefield: Battlefield, startBonk: () => v
       updateNotes();
     },
   };
-}
-
-/** The bonk button's label for people who can not see the canvas. */
-export function describeTarget(state: GameState): string {
-  const target = currentTarget(state);
-  return target ? `Bonk ${target.name}` : 'Bonk';
 }

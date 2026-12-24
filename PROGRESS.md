@@ -24,23 +24,23 @@
 ## Phase 2: the real game
 | Feature | Status |
 |---|---|
-| Five weapon specials, pacing re-checked | failing |
-| Hand-drawn art system: wobbly pen for canvas and SVG | failing |
-| Drawings: 20 weapons and troops, 20 captains, 25 defenders, 7 walls, plus a gallery page | failing |
-| Battlefield: Guy, army, defenders, sieges, drops, bonk feel | failing |
-| Shop: weapon cards, silhouettes, buy amounts, hold to buy | failing |
-| Upgrade row, team-ups, captains, Collection page | failing |
-| Hover and tap cards with real numbers | failing |
-| Map of the world, capture lines, current target | failing |
-| Siege screen: weak spot, estimate, close-call message | failing |
-| Legends: retire dialog, choosing a start, perk corkboard | failing |
-| Unlock order and taped notes (section 14) | failing |
-| War Report | failing |
-| Stats and settings (section 17), backup codes, erase | failing |
-| Sound | failing |
-| Layout at 360, 768 and 1366 wide, keyboard use, reduced motion | failing |
-| 60fps with 150 figures | failing |
-| Single file build that works when double-clicked | failing |
+| Five weapon specials, pacing re-checked | passing |
+| Hand-drawn art system: wobbly pen for canvas and SVG | passing |
+| Drawings: 20 weapons and troops, 20 captains, 25 defenders, 7 walls, plus a gallery page | passing |
+| Battlefield: Guy, army, defenders, sieges, drops, bonk feel | passing |
+| Shop: weapon cards, silhouettes, buy amounts, hold to buy | passing |
+| Upgrade row, team-ups, captains, Collection page | passing |
+| Hover and tap cards with real numbers | passing |
+| Map of the world, capture lines, current target | passing |
+| Siege screen: weak spot, estimate, close-call message | passing |
+| Legends: retire dialog, choosing a start, perk corkboard | passing |
+| Unlock order and taped notes (section 14) | passing |
+| War Report | passing |
+| Stats and settings (section 17), backup codes, erase | passing |
+| Sound | passing |
+| Layout at 360, 768 and 1366 wide, keyboard use, reduced motion | passing |
+| 60fps with 150 figures | passing |
+| Single file build that works when double-clicked | passing |
 
 ## Decisions
 - **Captains cooperate (change from the plan).** The plan says each captain buys its weapon whenever one costs 25% or
@@ -65,7 +65,36 @@
 - A second open tab takes over and the first one stops, so two tabs can not overwrite each other's saves.
 - Offline runs at most 3,600 steps, so up to 4 seconds each for 4 hours. Tested within 2% of playing live.
 
+
+Phase 2:
+- Kept for Phase 3, as the build order says: news ticker, captain lines, wall gags, the 6 second prestige scene (now a
+  plain 1 second one), the family wall page (its data is already saved), dark mode, extra polish on the weapon drawings.
+- There is no music and so no music slider. Music comes last in the plan, and a slider that does nothing is a stub.
+- Taking the last territory opens a "The world is yours" dialog. The Telescope is Phase 5 and is not hinted at.
+- A Stick needs one recruited Rock first. Guy's own rock does not count, so the first shop shows one card, as section 14
+  asks. The simulator results did not change.
+- On wide screens the map is always in view, so the Map tab only exists on phones. "More" holds Collection, Stats and
+  Settings and shows up with the shop.
+- The upgrade row is one line high with a "Show all" link. While you point at it nothing moves: a bought upgrade leaves a
+  gap that closes when you leave the row.
+- With a finger there is no hover, so tapping an upgrade or perk opens its card and the button on the card buys it.
+- The siege weak spot shows a letter for keyboard players.
+- Notes that only inform leave after 22 seconds. Notes about something to do stay until it is done or closed.
+- Wobbling is three drawn versions of each picture, switched 4 times a second for the whole page at once.
+
+## How it is checked in a browser
+Set `CHROME_PATH`, run `npm run build`, then:
+- `node scripts/check.mjs` uses the built game: keyboard, touch, holding, sieges, drops, saves, codes, erase, two tabs,
+  blocked storage, reduced motion, opening the file directly, text and button sizes.
+- `node scripts/playthrough.mjs 1366` (or 768, 360) plays from the first bonk to the first retirement at 40x speed.
+- `node scripts/shots.mjs .shots` takes screenshots of 18 moments at 360, 768 and 1366 wide.
+- `node scripts/fps.mjs` measures the frame rate with a full army.
+- `node scripts/gallery.mjs .shots/gallery.png` takes a picture of every drawing. `gallery.html` shows them in dev.
+
 ## Known problems
+- Frame rate was measured without a graphics chip: 60 fps at normal speed, about 30 with the processor slowed down 4x.
+  A real phone has not been tried.
+- Sounds were checked for errors but nobody has listened to them yet.
 
 ## Next step
-Phase 2: the real game.
+Phase 3 (juice), once the user says so.
