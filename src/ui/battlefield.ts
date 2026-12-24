@@ -8,7 +8,7 @@ import { generationOf, levelOf, type GameState } from '../engine/state.ts';
 import { defenderArt, friendArt, guardArt } from './art/defenders.ts';
 import { COLORS, WOBBLE_FRAMES, wobbleFrame, type Doodle } from './art/pen.ts';
 import {
-  burstArt, crateArt, flagArt, gooseArt, guyArt, looksOf, ourFlagArt, poofArt, spoonGuyArt,
+  boxArt, burstArt, crateArt, flagArt, gooseArt, guyArt, looksOf, ourFlagArt, plainGooseArt, poofArt, spoonGuyArt,
   starArt, type GuyPose, type Looks,
 } from './art/scene.ts';
 import { handArt } from './art/icons.ts';
@@ -350,6 +350,12 @@ export class Battlefield {
   }
   private snackPlace(snack: Snack, room: number): { x: number; y: number } {
     const { x, y } = this.raid!.place(snack);
+    if (this.raid!.kind === 'hide') {
+      const { unit, depth } = this.hideout();
+      const at: [number, number] = [x * this.width, this.height * GROUND - unit * (0.2 + 0.62 * y)];
+      const [seenX, seenY] = this.scene()?.project(at[0], at[1], depth) ?? at;
+      return { x: seenX, y: seenY };
+    }
     return { x: x * this.width, y: this.height * GROUND - y * room };
   }
 
@@ -363,6 +369,35 @@ export class Battlefield {
     this.add({ kind: 'number', text: `+${format(loot, this.state.settings.numberStyle)}`, x: clamp(x, 30, this.width - 40), y: y - 14, vx: 0, vy: -60, size: clamp(this.height * 0.055, 17, 26) * (snack.kind === 'gold' ? 1.3 : 1), turn: 0, life: 750, color: COLORS.green });
   }
 
+  /** How big they are behind their boxes, and how far in front of everybody else. */
+  private hideout(): { unit: number; depth: number } {
+    const unit = Math.min(this.enemyUnit() * 1.05, this.width * 0.15);
+    return { unit, depth: -unit * 0.7 };
+  }
+
+  private drawHideout(raid: Raid, frame: number): void {
+    const territory = currentTarget(this.state);
+    if (!territory) return;
+    const { unit, depth } = this.hideout();
+    const ground = this.height * GROUND;
+    const art = this.enemyArt(territory);
+    for (const snack of raid.snacks) {
+      const { x, y } = raid.place(snack);
+      const [at, feet] = [x * this.width, ground - unit * 0.52 * y];
+      const goose = snack.kind === 'bad';
+      // Nobody sticks out from behind the box while they are down.
+      const scale = (unit / (goose ? 88 : 100)) * (0.62 + 0.38 * y);
+      this.put(goose ? plainGooseArt() : art, at, feet, scale, frame, { flip: !goose, depth });
+      if (goose) continue;
+      const bit = bitArt(snack.ref);
+      const size = unit * (snack.kind === 'gold' ? 0.5 : 0.42);
+      const [left, top, right, bottom] = bit.box;
+      const fit = size / Math.max(right - left, bottom - top);
+      this.put(bit, at + unit * 0.36 - ((left + right) / 2) * fit, feet - unit * 0.62 - ((top + bottom) / 2) * fit, fit * (0.4 + 0.6 * y), frame, { depth: depth - unit * 0.1 });
+    }
+    for (const x of RAID.hide.boxes) this.put(boxArt(), x * this.width, ground, unit / 62, frame, { depth: depth - unit * 0.34 });
+  }
+
   private drawRaid(frame: number, dt: number): void {
     const { raid, ctx } = this;
     if (!raid) return;
@@ -372,6 +407,7 @@ export class Battlefield {
       this.hooks.raidOver(raid);
       return;
     }
+    if (raid.kind === 'hide') return this.drawHideout(raid, frame);
     const room = this.raidRoom();
     for (const snack of raid.snacks) {
       const { x, y } = this.snackPlace(snack, room);
@@ -1225,10 +1261,13 @@ export class Battlefield {
     this.leaving = this.leaving.filter((squad) => this.now - squad.leftAt < 2300);
     for (const squad of this.leaving) this.drawSquad(squad, frame);
     if (!this.squad) return this.drawParty(frame);
+    // Whoever lives here is behind the boxes right now.
+    const hidden = this.raid?.kind === 'hide';
     if (this.squad.territory.capital) this.drawWall(this.squad.territory, frame);
-    else this.drawSquad(this.squad, frame);
-    this.drawHand(frame);
-    if (!this.state.run.siege) this.drawSpot(frame);
+    else if (!hidden) this.drawSquad(this.squad, frame);
+    if (!hidden) this.drawHand(frame);
+    // During a raid a click is for snacks.
+    if (!this.state.run.siege && !this.raid) this.drawSpot(frame);
   }
 
   /** Everything is taken: the losers wave flags and join the party. */

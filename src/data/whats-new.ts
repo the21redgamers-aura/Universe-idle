@@ -1,6 +1,6 @@
 /** What was added to the game, oldest first. New ones go at the end: a save remembers how many it has seen. */
 export interface NewsDef {
-  id: 'raid' | 'souvenirs' | 'garage' | 'letters' | 'choose' | 'weather' | 'captains' | 'hats' | 'gadgets' | 'flag';
+  id: 'raid' | 'souvenirs' | 'garage' | 'letters' | 'choose' | 'weather' | 'captains' | 'hats' | 'gadgets' | 'flag' | 'hide';
   title: string;
   text: string;
 }
@@ -15,6 +15,7 @@ export const WHATS_NEW: NewsDef[] = [
   { id: 'hats', title: 'Hats', text: 'Fourteen of them, for things you did. Look under More, Dress up.' },
   { id: 'gadgets', title: 'Gadgets', text: 'Your machine has room for one more part, and space sells them.' },
   { id: 'flag', title: 'Your own flag', text: 'It drops on every place you take. Choose it under More, Dress up.' },
+  { id: 'hide', title: 'A second kind of raid', text: 'They hide behind boxes with their snacks. Bonk whoever peeks out.' },
 ];
 /** More than this at once is homework. The newest ones win. */
 export const NEWS_AT_ONCE = 6;

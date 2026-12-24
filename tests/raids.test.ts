@@ -4,7 +4,7 @@ import { LEVELS } from '../src/data/levels/index.ts';
 import { NOT_SNACKS, GOLD_SNACK, RAID, SNACKS } from '../src/data/raids.ts';
 import { arriveAtTarget, returnLunch, startSiege } from '../src/engine/actions.ts';
 import { currentTarget } from '../src/engine/formulas.ts';
-import { Raid, raidCatch, raidGift, raidPossible, snacksOf, startRaid } from '../src/engine/raids.ts';
+import { nextRaid, Raid, raidCatch, raidGift, raidPossible, snacksOf, startRaid } from '../src/engine/raids.ts';
 import { rngFor } from '../src/engine/rng.ts';
 import { fromCode, toCode } from '../src/engine/save.ts';
 import { tick } from '../src/engine/tick.ts';
@@ -71,6 +71,39 @@ describe('raids', () => {
     expect(seen.size).toBeGreaterThan(22);
     expect(seen.size).toBeLessThan(36);
     expect(raid.snacks.length).toBeLessThan(2);
+  });
+
+  it('takes turns: every second time they hide behind boxes', () => {
+    const s = slow();
+    expect(nextRaid(s)).toBe('throw');
+    startRaid(s);
+    expect(nextRaid(s)).toBe('hide');
+  });
+
+  it('shows about as many people behind boxes as snacks in the air, one per box', () => {
+    const raid = new Raid(['pie'], rngFor({ seed: 7 }), 'hide');
+    const seen = new Set();
+    while (!raid.done) {
+      raid.step(0.05);
+      raid.snacks.forEach((snack) => seen.add(snack));
+      expect(new Set(raid.snacks.map(({ from }) => from)).size).toBe(raid.snacks.length);
+      for (const snack of raid.snacks) {
+        const { x, y } = raid.place(snack);
+        expect(RAID.hide.boxes.includes(x as 0.1) && y >= 0 && y <= 1).toBe(true);
+      }
+    }
+    expect(seen.size).toBeGreaterThan(22);
+    expect(seen.size).toBeLessThan(36);
+    expect(raid.snacks.length).toBe(0);
+  });
+
+  it('gives the keyboard whoever has been up the longest', () => {
+    const raid = new Raid(['pie'], rngFor({ seed: 7 }), 'hide');
+    raid.step(0.01);
+    expect(raid.grabLowest()).toBe(null);
+    for (let i = 0; i < 10; i++) raid.step(0.1);
+    const [first] = raid.snacks;
+    expect(raid.grabLowest()!.snack).toBe(first);
   });
 
   it('counts rows: more after some catches, back to one after a boot or a miss', () => {

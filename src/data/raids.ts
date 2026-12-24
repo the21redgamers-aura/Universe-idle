@@ -23,6 +23,17 @@ export const RAID = {
   size: 0.15,
   bad: 0.16,
   gold: 0.09,
+  /** Every second raid the pantry is locked, and they hide behind boxes with their snacks instead. */
+  hide: {
+    boxes: [0.1, 0.29, 0.48, 0.67, 0.86],
+    /** Seconds one stays up, at the start and at the end, and the part of it that goes into getting up or down. */
+    up: [1.5, 0.95],
+    rise: 0.16,
+    /** Seconds between two of them. */
+    every: [0.66, 0.36],
+    /** For the keyboard: too early is a miss. */
+    seen: 0.12,
+  },
 } as const;
 
 /** What a pantry holds, by picture name from ui/art/bits.ts. A place with its own food in the Scrapbook throws that too. */

@@ -98,18 +98,25 @@ export function portraitArt(looks: Looks, seed: number): Doodle {
 const crate = (p: Pen): void => {
   p.rect(-20, -17, 40, 34, { fill: 'yellow' }).line([-20, -17, 20, 17], { width: 2 }).line([20, -17, -20, 17], { width: 2 }).rect(-20, -17, 40, 34, { fill: null });
 };
+/** Something to hide behind. */
+export const boxArt = once(() => doodle((p) => p.at(0, -17, () => crate(p))));
 export const crateArt = once(() => doodle((p) => {
   p.line([-34, -62, -16, -17], { width: 1.8 }).line([34, -62, 16, -17], { width: 1.8 }).line([0, -62, 0, -17], { width: 1.8 });
   p.blob([-44, -58, -38, -86, 0, -100, 38, -86, 44, -58, 30, -66, 15, -58, 0, -66, -15, -58, -30, -66]);
   p.curve([-15, -60, -14, -84, 0, -98], { width: 2 }).curve([15, -60, 14, -84, 0, -98], { width: 2 });
   crate(p);
 }));
-export const gooseArt = once(() => doodle((p) => {
-  p.at(-8, -58, () => crate(p), -8, 0.8);
+const goose = (p: Pen): void => {
   p.line([-8, -14, -14, 0, -6, 0], { ink: 'main' }).line([8, -14, 14, -1, 22, 0], { ink: 'main' });
   p.blob([-36, -30, -44, -42, -26, -40, 4, -44, 26, -34, 22, -16, -4, -10, -28, -16]);
   p.blob([14, -34, 22, -58, 20, -76, 28, -84, 40, -78, 38, -66, 32, -56, 30, -30]);
   p.shape([38, -78, 56, -74, 39, -69], { fill: 'yellow' }).dot(31, -76, 2.2).line([26, -83, 34, -80], { width: 2 }).curve([-22, -30, -6, -24, 8, -30], { width: 2 });
+};
+/** One without luggage. */
+export const plainGooseArt = once(() => doodle(goose));
+export const gooseArt = once(() => doodle((p) => {
+  p.at(-8, -58, () => crate(p), -8, 0.8);
+  goose(p);
 }));
 
 export const starArt = once(() => doodle((p) => {

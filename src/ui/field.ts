@@ -10,7 +10,7 @@ import { letterLines } from './letters.ts';
 import { SOUVENIRS } from '../data/souvenirs.ts';
 import { souvenirsDue } from '../engine/souvenirs.ts';
 import { RAID } from '../data/raids.ts';
-import { Raid, raidGift, raidPossible, snacksOf, startRaid } from '../engine/raids.ts';
+import { nextRaid, Raid, raidGift, raidPossible, snacksOf, startRaid } from '../engine/raids.ts';
 import { RULES } from '../data/rules.ts';
 import { nuke, setStance, startSiege, takeRoad, bribe, crush } from '../engine/actions.ts';
 import { HANDS, type DarePrizeDef, type Stance } from '../data/types.ts';
@@ -90,8 +90,9 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   const duel = el('div', 'duel');
   const raid = (): void => {
     const { state } = ui.game;
+    const kind = nextRaid(state);
     if (battlefield.raid || !startRaid(state)) return;
-    battlefield.raid = new Raid(snacksOf(state), ui.game.rng);
+    battlefield.raid = new Raid(snacksOf(state), ui.game.rng, kind);
     ui.sound.play('siege');
     ui.refresh();
   };
@@ -99,9 +100,11 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   withCard(raidButton, () => {
     const { state } = ui.game;
     return {
-      title: 'Raid the pantry',
+      title: nextRaid(state) === 'hide' ? 'They hide their snacks' : 'Raid the pantry',
       lines: [
-        `Snacks fly out for ${RAID.seconds} seconds. Click them, or press Space for the lowest one. Not the boots!`,
+        nextRaid(state) === 'hide'
+          ? `For ${RAID.seconds} seconds they peek out from behind boxes. Bonk them and the snack is yours, or press Space for whoever has been up the longest. Not the goose!`
+          : `Snacks fly out for ${RAID.seconds} seconds. Click them, or press Space for the lowest one. Not the boots!`,
         `Each one pays <b>${number(state, raidGift(state))}</b> loot and ${atCapital(state) ? `breaks ${formatPercent(RAID.wallShare)} of the wall` : 'hits just as hard'}. ${RAID.streaks[0]} in a row count 2x, ${RAID.streaks[1]} in a row 3x.`,
         state.run.raidIn > 0 ? `The pantry is full again in ${formatTime(state.run.raidIn)}.` : 'The R key works too.',
       ],
@@ -411,7 +414,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       setHidden(raidButton, skyIsFull || !unlocked.map || !raidPossible(state));
       setClass(raidButton, 'ready', run.raidIn === 0);
       setOff(raidButton, run.raidIn > 0);
-      setText(raidButton, going ? 'Catch!' : run.raidIn > 0 ? `Raid in ${formatTime(run.raidIn)}` : 'Raid!');
+      setText(raidButton, going ? (going.kind === 'hide' ? 'Bonk them!' : 'Catch!') : run.raidIn > 0 ? `Raid in ${formatTime(run.raidIn)}` : 'Raid!');
       setHidden(raidBoard, !going);
       if (going) setText(raidBoard, `${Math.ceil(going.left)} s, ${going.points} points${going.mult > 1 ? `, ${going.mult}x!` : ''}`);
       const { dare: open, dareStage } = run;

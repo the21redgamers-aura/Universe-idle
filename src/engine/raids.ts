@@ -23,6 +23,10 @@ export function startRaid(state: GameState): boolean {
   return true;
 }
 
+/** Snacks in the air, or snack owners behind boxes. They take turns. */
+export type RaidKind = 'throw' | 'hide';
+export const nextRaid = (state: GameState): RaidKind => (state.stats.raids % 2 === 0 ? 'throw' : 'hide');
+
 /** War Frenzy does not count, so nobody has to wait for it. */
 export const raidGift = (state: GameState, points = 1): number => points * RAID.pointSeconds * might(state) * gearMult(state, 'raid');
 
@@ -72,8 +76,10 @@ export class Raid {
   private wait = 0;
   private readonly foods: string[];
   private readonly rng: Rng;
+  readonly kind: RaidKind;
 
-  constructor(foods: string[], rng: Rng) {
+  constructor(foods: string[], rng: Rng, kind: RaidKind = 'throw') {
+    this.kind = kind;
     this.foods = foods;
     this.rng = rng;
   }
@@ -94,22 +100,33 @@ export class Raid {
     for (let i = this.snacks.length - 1; i >= 0; i--) if (this.snacks[i].age >= this.snacks[i].flight) this.snacks.splice(i, 1);
     this.wait -= dt;
     // The last ones still have time to come down.
-    if (this.wait > 0 || this.left < RAID.flight[0]) return;
-    const [slow, fast] = RAID.every;
-    this.wait = slow + (fast - slow) * (this.time / RAID.seconds);
+    const hides = this.kind === 'hide';
+    if (this.wait > 0 || this.left < (hides ? RAID.hide.up[1] : RAID.flight[0])) return;
+    const part = this.time / RAID.seconds;
+    const ease = ([slow, fast]: readonly [number, number]): number => slow + (fast - slow) * part;
+    this.wait = ease(hides ? RAID.hide.every : RAID.every);
     const { rng } = this;
     const luck = rng.next();
     const kind = luck < RAID.bad ? 'bad' : luck < RAID.bad + RAID.gold ? 'gold' : 'good';
     const pick = (list: readonly string[]): string => list[Math.floor(rng.next() * list.length)];
+    const ref = kind === 'gold' ? GOLD_SNACK : pick(kind === 'bad' ? NOT_SNACKS : this.foods);
+    if (hides) {
+      const free = RAID.hide.boxes.filter((x) => !this.snacks.some((snack) => snack.from === x));
+      const x = free[Math.floor(rng.next() * free.length)];
+      if (x !== undefined) this.snacks.push({ ref, kind, age: 0, flight: Math.min(this.left, ease(RAID.hide.up)), peak: 1, from: x, to: x, turn: 0 });
+      return;
+    }
     this.snacks.push({
-      ref: kind === 'gold' ? GOLD_SNACK : pick(kind === 'bad' ? NOT_SNACKS : this.foods), kind, age: 0,
+      ref, kind, age: 0,
       flight: between(rng, RAID.flight[0], RAID.flight[1]), peak: between(rng, RAID.peak[0], RAID.peak[1]),
       from: between(rng, 0.62, 0.92), to: between(rng, 0.08, 0.62), turn: between(rng, -4, 4),
     });
   }
 
+  /** For somebody behind a box, `y` says how much of them is up. */
   place(snack: Snack): { x: number; y: number } {
     const part = snack.age / snack.flight;
+    if (this.kind === 'hide') return { x: snack.from, y: Math.min(1, part / RAID.hide.rise, (1 - part) / RAID.hide.rise) };
     return { x: snack.from + (snack.to - snack.from) * part, y: 4 * snack.peak * part * (1 - part) };
   }
 
@@ -122,8 +139,12 @@ export class Raid {
     return null;
   }
 
-  /** For the keyboard: the one that is closest to the ground on its way down. */
+  /** For the keyboard: the one that is closest to the ground on its way down, or whoever has been up the longest. */
   grabLowest(): Catch | null {
+    if (this.kind === 'hide') {
+      const [first] = this.snacks.filter(({ age }) => age > RAID.hide.seen);
+      return first ? this.take(first) : null;
+    }
     const falling = this.snacks.filter(({ age, flight }) => age > flight / 2).sort((a, b) => this.place(a).y - this.place(b).y);
     return falling.length > 0 ? this.take(falling[0]) : null;
   }

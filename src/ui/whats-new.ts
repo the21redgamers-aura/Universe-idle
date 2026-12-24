@@ -6,13 +6,14 @@ import { icon } from './art/icons.ts';
 import { captainOnFoot } from './art/looks.ts';
 import { partArt, wholeMachine } from './art/machine.ts';
 import type { Doodle } from './art/pen.ts';
-import { ourFlagArt, portraitArt } from './art/scene.ts';
+import { boxArt, ourFlagArt, portraitArt } from './art/scene.ts';
 import { openDialog } from './dialog.ts';
 import { el } from './dom.ts';
 import { toPicture } from './sprites.ts';
 
 const ART: Record<NewsDef['id'], (state: GameState) => Doodle> = {
   raid: () => icon('lunchbox'),
+  hide: () => boxArt(),
   souvenirs: () => icon('snowGlobe'),
   garage: (s) => wholeMachine(s.garage),
   letters: () => icon('letter'),

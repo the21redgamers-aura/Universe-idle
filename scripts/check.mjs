@@ -870,6 +870,24 @@ const CHECKS = {
     await page.getByText(/Raid over: \d+ snack/).waitFor({ timeout: 20000 });
     is((await page.locator('.raid-button').getAttribute('aria-disabled')) === 'true', 'the pantry did not rest');
   }],
+  'the other raid: bonk who peeks out from behind a box': [WIDE, () => {
+    const s = MOMENTS.middle.state();
+    s.run.owned = s.run.owned.map((count) => Math.ceil(count / 9));
+    s.settings.tutorial = false;
+    s.stats.raids = 1;
+    return s;
+  }, async (page) => {
+    await page.locator('.raid-button').click();
+    await page.getByText('Bonk them!').waitFor();
+    const { x, y, width, height } = await page.locator('.battlefield').boundingBox();
+    const points = async () => Number(/(\d+) points/.exec(await page.locator('.raid-board').innerText())[1]);
+    for (let i = 0; i < 60 && !(await points()); i++) {
+      await page.mouse.click(x + width * [0.1, 0.29, 0.48, 0.67, 0.86][i % 5], y + height * 0.72);
+      await wait(60);
+    }
+    is(await points() > 0, 'bonking them brought no points');
+    await page.getByText(/Raid over: \d+ snack/).waitFor({ timeout: 20000 });
+  }],
   'a souvenir after a capital, and it is still there after a reload': [WIDE, () => {
     const s = MOMENTS.late.state();
     s.settings.tutorial = false;
