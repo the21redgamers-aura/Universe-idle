@@ -110,6 +110,10 @@ export const RULES = {
     minMedals: 10,
     /** "Good time to retire" needs the total to grow at least this much. */
     goodTimeTotalMult: 2,
+    /** Family training shows up after this many retirements, so perks come first. */
+    trainingFrom: 2,
+    /** The hint only suggests training that takes up to this share of the medals you can spend, while perks are left. */
+    trainingShare: 0.25,
   },
 
   offline: {

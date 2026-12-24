@@ -1,13 +1,13 @@
 /** Fake players from section 21. They play the real engine, so this is how we know the game is not boring. */
 import {
-  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, nuke, prestige, setStance, startSiege,
+  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, hitChance, nuke, prestige, setStance, startSiege, train,
 } from '../src/engine/actions.ts';
 import { LEVELS } from '../src/data/levels/index.ts';
 import type { PerkDef } from '../src/data/types.ts';
 import type { EventSink } from '../src/engine/events.ts';
 import {
   armySiegeDamage, atCapital, bonkValue, canPrestige, conquestMult, isGoodTimeToRetire, levelIsDone,
-  lootPerSec, might, nextMilestone, offers, runWithOffer, siegeSeconds, unitGains, weaponCost, weaponCostMult, weaponUnlocked,
+  lootPerSec, might, nextMilestone, offers, runWithOffer, siegeSeconds, trainingToBuy, unitGains, weaponCost, weaponCostMult, weaponUnlocked,
 } from '../src/engine/formulas.ts';
 import { rngFor } from '../src/engine/rng.ts';
 import { levelOf, newGame, type GameState } from '../src/engine/state.ts';
@@ -179,6 +179,7 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
         for (const perk of levelOf(state).perks) {
           if (inModel(perk)) buyPerk(state, perk.id);
         }
+        for (let skill = trainingToBuy(state); skill !== null; skill = trainingToBuy(state)) train(state, skill);
         continue;
       }
       while (purchasesLeft > 0) {

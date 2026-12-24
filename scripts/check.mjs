@@ -464,6 +464,16 @@ const CHECKS = {
     is(state.settings.captainShare === 0.5 && state.settings.quartermasterShare === 1, 'the shares were not saved');
     is(state.run.captainOn[0] === false, 'Gary still shops');
   }],
+  'family training: spend medals again and again': [WIDE, LATE, async (page) => {
+    await tab(page, 'Legends');
+    const before = (await hideThen(page)).progress;
+    const arms = page.locator('#train-arms');
+    await arms.click(); await arms.click(); await arms.click();
+    is((await page.locator('.skills li').first().innerText()).includes('level 3'), 'the level does not show');
+    await page.locator('.training-box').screenshot({ path: 'shots-training.png' });
+    const after = (await hideThen(page)).progress;
+    is(after.training[0] === 3 && after.medalsSpent - before.medalsSpent === 4 + 6 + 8, `paid ${after.medalsSpent - before.medalsSpent}`);
+  }],
   'Space never retires anyone by accident': [WIDE, LATE, async (page) => {
     await tab(page, 'Legends');
     await page.locator('#retire').click();

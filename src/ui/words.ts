@@ -1,5 +1,5 @@
 /** Turns game state into sentences with real numbers. No DOM, so it can be tested in Node. */
-import type { AchievementDef, PerkDef } from '../data/types.ts';
+import type { AchievementDef, PerkDef, TrainingDef } from '../data/types.ts';
 import { hasAchievement, isSpoiler } from '../engine/achievements.ts';
 import { RULES } from '../data/rules.ts';
 import {
@@ -243,4 +243,12 @@ export function reportLines(state: GameState, report: AwayReport, random: () => 
   const quiet = [...level.quietLines];
   while (lines.length < 2) lines.push(...quiet.splice(Math.floor(random() * quiet.length), 1));
   return lines.slice(0, 3);
+}
+
+/** "Bonks: +25% now, +56% after the next level." */
+export function trainingLine(skill: TrainingDef, count: number): string {
+  const { bonkMult, lootMult, weaponCostMult, spotMult, dropRateMult } = skill.effect;
+  const mult = bonkMult ?? lootMult ?? weaponCostMult ?? spotMult ?? dropRateMult ?? 1;
+  const at = (levels: number): string => `${mult < 1 ? '-' : '+'}${formatPercent(Math.abs(mult ** levels - 1))}`;
+  return `${capitalized(skill.what)}: ${count > 0 ? `${at(count)} now, ` : ''}${at(count + 1)} after the next level.`;
 }

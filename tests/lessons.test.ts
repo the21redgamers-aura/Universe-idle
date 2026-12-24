@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LEVELS } from '../src/data/levels/index.ts';
+import { RULES } from '../src/data/rules.ts';
 import { travel } from '../src/engine/travel.ts';
 import { LESSONS, knownLessons, nextLesson, type Lesson, type LessonContext } from '../src/ui/lessons.ts';
 import { levelOf, newGame, UNLOCKS, type GameState } from '../src/engine/state.ts';
@@ -30,7 +31,7 @@ function everything(level: 'earth' | 'solar' = 'earth'): GameState {
   state.progress.firstCapitalDone = true;
   state.run.frenzy = 10;
   state.achievements = ['geologist'];
-  state.progress.prestiges = 1;
+  state.progress.prestiges = RULES.prestige.trainingFrom;
   state.progress.perks = levelOf(state).perks.filter((perk) => perk.effect.quartermaster).map((perk) => perk.id);
   state.run.siege = { damage: 0, left: 10, total: 30, bonks: 0 };
   state.run.drop = { prize: 'crate', goose: false, clicks: 0, left: 5, age: 1 };

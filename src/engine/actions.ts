@@ -5,7 +5,7 @@ import { RULES } from '../data/rules.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import {
   atCapital, bonkValue, buyCount, canPrestige, chanceHelps, conquestMult, crateMult, currentTarget, feverMult, fullWall, landingGift, landingTarget,
-  levelIsDone, medalsFor, medalsToSpend, might, nukeReady, offers, perkTotals, retakeHealth, siegeSeconds, special, stanceOf, unitGains, weaponCost, weaponCostMult,
+  levelIsDone, medalsFor, medalsToSpend, might, nukeReady, offers, perkTotals, retakeHealth, siegeSeconds, special, stanceOf, trainingCost, unitGains, weaponCost, weaponCostMult,
   weakSpotDamage, weaponUnlocked, type BuyMode, type Offer,
 } from './formulas.ts';
 import { between, type Rng } from './rng.ts';
@@ -357,6 +357,15 @@ export function buyPerk(state: GameState, id: string): boolean {
   state.progress.medalsSpent += perk.cost;
   state.progress.perks.push(id);
   applyStartPerks(state);
+  return true;
+}
+
+/** One more level of a family skill. Works right away and lasts forever, like a perk. */
+export function train(state: GameState, i: number): boolean {
+  const cost = trainingCost(state, i);
+  if (state.progress.prestiges < RULES.prestige.trainingFrom || medalsToSpend(state) < cost) return false;
+  state.progress.medalsSpent += cost;
+  state.progress.training[i] += 1;
   return true;
 }
 

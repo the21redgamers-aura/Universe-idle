@@ -129,6 +129,22 @@ export interface PerkDef {
   replacedBy?: string;
 }
 
+/** A skill the family can train again and again. */
+export interface TrainingDef {
+  id: string;
+  /** The name of a drawing in `ui/art/icons.ts`. */
+  icon: string;
+  name: string;
+  /** What gets better. */
+  what: string;
+  text: string;
+  /** Medals for the first level, and how much more each next one costs. */
+  cost: number;
+  growth: number;
+  /** Multiplied in once per level. */
+  effect: { bonkMult?: number; lootMult?: number; weaponCostMult?: number; spotMult?: number; dropRateMult?: number };
+}
+
 /** A headline for the news ticker. Every condition it has must be true. */
 export interface NewsDef {
   text: string;

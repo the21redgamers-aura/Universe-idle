@@ -1,6 +1,7 @@
 /** Every formula from section 4. Pure functions: nothing in here changes the state. */
 import type { PerkEffect, SpecialDef, SpecialKind, StanceDef, StartDef, TerritoryDef } from '../data/types.ts';
 import { RULES } from '../data/rules.ts';
+import { TRAINING } from '../data/training.ts';
 import { geometricAffordable, geometricCost, pow } from './num.ts';
 import { levelOf, type GameState, type RunState } from './state.ts';
 
@@ -18,17 +19,22 @@ export interface PerkTotals {
   extraDropSeconds: number;
   offlineHours: number;
   autoDefend: boolean;
+  /** Only from training. */
+  bonkMult: number;
+  spotMult: number;
 }
 
-/** Totals only change when a perk is added, so remember them per perk list. */
+/** Totals only change when a perk or a level of training is added, so remember them per perk list. */
 const totalsCache = new WeakMap<string[], { perks: number; totals: PerkTotals }>();
 
 export function perkTotals(state: GameState): PerkTotals {
-  const { perks } = state.progress;
+  const { perks, training } = state.progress;
+  let bought = perks.length;
+  for (const count of training) bought += count;
   const cached = totalsCache.get(perks);
-  if (cached?.perks === perks.length) return cached.totals;
+  if (cached?.perks === bought) return cached.totals;
   const totals = addUpPerks(state);
-  totalsCache.set(perks, { perks: perks.length, totals });
+  totalsCache.set(perks, { perks: bought, totals });
   return totals;
 }
 
@@ -45,6 +51,8 @@ function addUpPerks(state: GameState): PerkTotals {
     extraDropSeconds: 0,
     offlineHours: RULES.offline.baseHours,
     autoDefend: false,
+    bonkMult: 1,
+    spotMult: 1,
   };
   for (const perk of levelOf(state).perks) {
     if (!state.progress.perks.includes(perk.id)) continue;
@@ -63,6 +71,15 @@ function addUpPerks(state: GameState): PerkTotals {
       totals.startOwned[i] = Math.max(totals.startOwned[i] ?? 0, count);
     });
   }
+  TRAINING.forEach(({ effect }, i) => {
+    const count = state.progress.training[i];
+    if (count === 0) return;
+    totals.bonkMult *= pow(effect.bonkMult ?? 1, count);
+    totals.lootMult *= pow(effect.lootMult ?? 1, count);
+    totals.weaponCostMult *= pow(effect.weaponCostMult ?? 1, count);
+    totals.spotMult *= pow(effect.spotMult ?? 1, count);
+    totals.dropRateMult *= pow(effect.dropRateMult ?? 1, count);
+  });
   return totals;
 }
 
@@ -261,7 +278,7 @@ export function bonkValue(state: GameState, run: RunState = state.run): number {
   const { doublingUpgrades, lootShare } = RULES.bonk;
   const doubles = Math.min(run.bonkUpgrades, doublingUpgrades);
   const shares = Math.max(0, run.bonkUpgrades - doublingUpgrades);
-  return pow(2, doubles) * globalMult(state, run) + lootShare * shares * might(state, run) * frenzyMult(state);
+  return (pow(2, doubles) * globalMult(state, run) + lootShare * shares * might(state, run) * frenzyMult(state)) * perkTotals(state).bonkMult;
 }
 
 export function feverMult(state: GameState): number {
@@ -369,7 +386,7 @@ export function armySiegeShare(state: GameState): number {
 /** Damage of one hit on the weak spot in a siege. `fever` makes only the bonk part bigger, not the army's part. */
 export function weakSpotDamage(state: GameState, fever = 1): number {
   const { weakSpotMult, weakSpotArmySeconds } = RULES.bonk;
-  return (bonkValue(state) * weakSpotMult * fever + lootPerSec(state) * weakSpotArmySeconds) * conquestMult(state);
+  return (bonkValue(state) * weakSpotMult * fever + lootPerSec(state) * weakSpotArmySeconds) * conquestMult(state) * perkTotals(state).spotMult;
 }
 
 /** True while there is a wait that a player on the page can shorten by hitting an open spot. */
@@ -487,6 +504,20 @@ export function isGoodTimeToRetire(state: GameState): boolean {
     medalsEarned + medalsFor(state) >= medalsEarned * RULES.prestige.goodTimeTotalMult &&
     state.run.conquered > recordTerritories
   );
+}
+
+/** Medals for the next level of skill `i`. */
+export function trainingCost(state: GameState, i: number): number {
+  const { cost, growth } = TRAINING[i];
+  return Math.round(cost * pow(growth, state.progress.training[i]));
+}
+
+/** The cheapest skill worth training now. While perks are left to save for, only small steps count. */
+export function trainingToBuy(state: GameState): number | null {
+  if (state.progress.prestiges < RULES.prestige.trainingFrom) return null;
+  const cheapest = TRAINING.map((_, i) => i).sort((a, b) => trainingCost(state, a) - trainingCost(state, b))[0];
+  const saving = levelOf(state).perks.some((p) => !state.progress.perks.includes(p.id) && !(p.replacedBy && state.progress.perks.includes(p.replacedBy)));
+  return trainingCost(state, cheapest) <= medalsToSpend(state) * (saving ? RULES.prestige.trainingShare : 1) ? cheapest : null;
 }
 
 export function medalsToSpend(state: GameState): number {

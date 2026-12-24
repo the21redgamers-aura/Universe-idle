@@ -2,6 +2,7 @@ import type { LevelDef, Stance } from '../data/types.ts';
 import type { NumberStyle } from './num.ts';
 import { LEVELS } from '../data/levels/index.ts';
 import { RULES } from '../data/rules.ts';
+import { TRAINING } from '../data/training.ts';
 
 export const SAVE_VERSION = 1;
 
@@ -93,6 +94,8 @@ export interface Progress {
   medalsEarned: number;
   medalsSpent: number;
   perks: string[];
+  /** Levels of each skill in `data/training.ts`. */
+  training: number[];
   hiredEver: boolean[];
   prestiges: number;
   recordTerritories: number;
@@ -253,6 +256,7 @@ export function newProgress(level: LevelDef, guySeed: number): Progress {
     medalsEarned: 0,
     medalsSpent: 0,
     perks: [],
+    training: TRAINING.map(() => 0),
     hiredEver: Array(level.weapons.length).fill(false),
     prestiges: 0,
     recordTerritories: 0,

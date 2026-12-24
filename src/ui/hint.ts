@@ -1,9 +1,10 @@
 /** The Hint button: looks at the whole game and names the best next step. No DOM, so it can be tested in Node. */
 import { RULES } from '../data/rules.ts';
+import { TRAINING } from '../data/training.ts';
 import { canBuyPerk } from '../engine/actions.ts';
 import {
   armySiegeShare, atCapital, canPrestige, currentTarget, isGoodTimeToRetire, levelIsDone, lootPerSec, medalMult, medalsFor, medalsToSpend, might, mightGain,
-  offers, runWithOffer, siegeSeconds, stanceOf, weakSpotDamage, weaponCost, weaponUnlocked,
+  offers, runWithOffer, siegeSeconds, stanceOf, trainingCost, trainingToBuy, weakSpotDamage, weaponCost, weaponUnlocked,
 } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
@@ -56,6 +57,9 @@ export function bestHint(state: GameState): Hint {
 
   const perk = level.perks.find((p) => canBuyPerk(state, p.id));
   if (perk) return { text: `You have ${medals(state, medalsToSpend(state))} to spend. "${perk.name}" costs ${number(state, perk.cost)} and lasts forever.`, point: [`#perk-${perk.id}`, '.tab-legends'] };
+
+  const skill = trainingToBuy(state);
+  if (skill !== null) return { text: `Train "${TRAINING[skill].name}" for ${medals(state, trainingCost(state, skill))}. It makes ${TRAINING[skill].what} better, forever.`, point: [`#train-${TRAINING[skill].id}`, '.tab-legends'] };
 
   if (atCapital(state)) {
     const share = armySiegeShare(state);

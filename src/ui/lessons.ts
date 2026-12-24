@@ -197,6 +197,12 @@ export const LESSONS: Lesson[] = [
     more: () => 'Perks are on the corkboard under Legends. They work right away and last through every retirement. Medals you spend still count for your strength.',
   },
   {
+    id: 'training', title: 'Family training',
+    ready: (s) => s.progress.prestiges >= RULES.prestige.trainingFrom, used: (s) => s.progress.training.some((n) => n > 0), point: ['.training-box', '.tab-legends'],
+    note: () => 'New: family training! Spend medals on a skill as often as you like. Every level lasts forever.',
+    more: () => 'Training is under Legends, below the perks. Perks are bought once. Skills can be trained again and again, and each level costs a bit more.',
+  },
+  {
     id: 'bulk', title: 'Buying lots at once',
     ready: (s) => s.progress.prestiges > 0 && has(s, 'rates') && s.run.owned[1] > 0, point: ['.controls .modes'],
     note: () => 'New: buy 100 at a time, or Max to spend it all.',

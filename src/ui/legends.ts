@@ -1,7 +1,8 @@
 /** Retiring, choosing where the next Guy starts, and the corkboard of perks. */
 import { RULES } from '../data/rules.ts';
-import { buyPerk, canBuyPerk } from '../engine/actions.ts';
-import { canPrestige, isGoodTimeToRetire, medalMult, medalsFor, medalsToSpend } from '../engine/formulas.ts';
+import { TRAINING } from '../data/training.ts';
+import { buyPerk, canBuyPerk, train } from '../engine/actions.ts';
+import { canPrestige, isGoodTimeToRetire, medalMult, medalsFor, medalsToSpend, trainingCost } from '../engine/formulas.ts';
 import { formatPercent, formatTime, guyName } from '../engine/num.ts';
 import { generationOf, levelOf, wholeFamily, type Ancestor, type GameState } from '../engine/state.ts';
 import { hasIcon, icon } from './art/icons.ts';
@@ -11,7 +12,7 @@ import { withCard } from './cards.ts';
 import { openDialog } from './dialog.ts';
 import { button, el, setClass, setHidden, setOff, setText } from './dom.ts';
 import type { Part, Ui } from './ui.ts';
-import { capitalized, medals as medalText, number, perkShort, places } from './words.ts';
+import { capitalized, medals as medalText, number, perkShort, places, trainingLine } from './words.ts';
 
 /** "2.3x", or "4%" when the step is too small to see as a multiplier. */
 function stronger(state: GameState, ratio: number): string {
@@ -41,6 +42,7 @@ export function createLegends(ui: Ui): Part {
     if (canPrestige(ui.game.state)) ui.confirmRetire();
   }, 'Retire as a Legend');
   retire.id = 'retire';
+  const medalMath = el('div', 'retire-hint');
   const purse = el('div', 'purse');
 
   const board = el('div', 'corkboard');
@@ -87,6 +89,28 @@ export function createLegends(ui: Ui): Part {
   });
   const perksBox = el('div', 'perks-box', el('h2', '', 'Family perks'), purse, board);
 
+  // Skills the family can train again and again.
+  const skills = TRAINING.map((skill, i) => {
+    const learn = (): void => {
+      if (!train(ui.game.state, i)) return;
+      ui.sound.play('upgrade');
+      ui.game.save();
+      ui.refresh();
+    };
+    const picture = el('span', 'skill-art');
+    if (hasIcon(skill.icon)) picture.innerHTML = toSvg(icon(skill.icon));
+    const level = el('span', 'skill-level');
+    const now = el('div', 'about');
+    const price = el('span');
+    const buy = button('switch', learn, 'Train', price);
+    buy.id = `train-${skill.id}`;
+    const element = el('li', '', picture, el('div', 'skill-words', el('div', '', el('b', '', skill.name), ' ', level), now), buy);
+    return { i, element, level, now, price, buy };
+  });
+  const trainingBox = el('div', 'training-box', el('h2', '', 'Family training'),
+    el('p', 'about', 'Train as often as you like. Every level lasts forever and costs a bit more than the one before.'),
+    el('ul', 'skills', ...skills.map((s) => s.element)));
+
   const wall = el('ol', 'family');
   const wallBox = el('div', 'family-box', el('h2', '', 'Family wall'), wall);
   let wallShows = '';
@@ -108,7 +132,7 @@ export function createLegends(ui: Ui): Part {
       ...wholeFamily(state).slice(-PORTRAITS).reverse().map((a) => portrait(a.generation, a.seed, familyFact(state, a))));
   };
 
-  const root = el('section', 'panel legends', el('div', 'retire-box', retire, star, retireText, retireHint), perksBox, wallBox);
+  const root = el('section', 'panel legends', el('div', 'retire-box', retire, star, retireText, retireHint, medalMath), perksBox, trainingBox, wallBox);
   root.setAttribute('aria-label', 'Legends');
 
   /** String from pin to pin. Between rows it runs around the outside and along the gap, so it never crosses the text. */
@@ -149,6 +173,20 @@ export function createLegends(ui: Ui): Part {
       setText(retireHint, progress.prestiges > 0
         ? `This run: ${places(state, run.conquered)}. Most in one run so far: ${progress.recordTerritories}. Most ${levelOf(state).medalWord[1]} from one run: ${number(state, Math.max(0, ...progress.family.map((a) => a.medals)))}.`
         : `${capitalized(levelOf(state).medalWord[1])} grow with all the loot you earn in one run.`);
+      const { medalBonus } = levelOf(state).numbers;
+      setText(medalMath, `Every ${levelOf(state).medalWord[0]} you ever earn adds ${formatPercent(medalBonus)}, and the next one adds just as much. ${number(state, progress.medalsEarned)} earned makes everything ${number(state, medalMult(state))}x stronger. Spending them never lowers that.`);
+      setHidden(medalMath, progress.prestiges === 0);
+      setHidden(trainingBox, progress.prestiges < RULES.prestige.trainingFrom);
+      for (const { i, level, now, price, buy } of skills) {
+        const count = progress.training[i];
+        const cost = trainingCost(state, i);
+        const can = medalsToSpend(state) >= cost;
+        setText(level, count > 0 ? `level ${count}` : '');
+        setText(now, trainingLine(TRAINING[i], count));
+        setText(price, medalText(state, cost));
+        setOff(buy, !can);
+        setClass(buy, 'ready', can);
+      }
       setHidden(perksBox, progress.prestiges === 0);
       setHidden(wallBox, progress.prestiges === 0);
       if (progress.prestiges > 0) drawWall(state);

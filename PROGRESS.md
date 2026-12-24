@@ -82,7 +82,7 @@ In this order. Tick off here when it was used in a real browser.
 - [x] Fullscreen for the fight
 - [x] Max buy from the start
 - [x] Clear records for medals and territories
-- [ ] Medals: explain them, and permanent upgrades to spend them on again and again
+- [x] Medals: explain them, and permanent upgrades to spend them on again and again
 - [x] Card text never covered or cut once a captain is hired
 - [x] Bought upgrades move away faster
 - [ ] Grammar of all text
