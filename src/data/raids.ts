@@ -7,7 +7,7 @@ export const RAID = {
   seconds: 15,
   restSeconds: 90,
   /** Every point is worth this many seconds of the whole army: as loot, and as a hit on the place. */
-  pointSeconds: 1.1,
+  pointSeconds: 1,
   /** At a wall there is nothing to hit without a siege, so every point wears it down by this share. */
   wallShare: 0.001,
   goldPoints: 4,

@@ -1,7 +1,7 @@
 /** The race with the last Guy: he stands on the map where he was at this moment of his own run. */
 export const RACE = {
   /** Every so many places you are ahead of him, he gives you a high five. */
-  every: 3,
+  every: 4,
   /** What a high five is worth, in seconds of income. */
   loot: 30,
   /** What he says about it, in turn. */

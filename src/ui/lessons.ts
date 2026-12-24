@@ -209,7 +209,7 @@ export const LESSONS: Lesson[] = [
     id: 'raid', title: 'Raids',
     ready: (s) => s.stats.raids > 0 || (raidPossible(s) && s.run.raidIn === 0), used: (s) => s.stats.raids > 0, point: ['.raid-button'],
     note: (_, c) => `This one takes a while. Raid the pantry! ${c.keyboard ? 'Click' : 'Tap'} the snacks out of the air, but not the boots.`,
-    more: (_, c) => `Kick the pantry open and catch what flies out for ${RAID.seconds} seconds${c.keyboard ? ': click a snack, or press Space for the lowest one' : ''}. Every snack is loot and a hit on the place, both worth ${RAID.pointSeconds} seconds of your army, and a coin counts ${RAID.goldPoints}x. ${RAID.streaks[0]} catches in a row make everything count 2x, ${RAID.streaks[1]} make it 3x. A boot or a miss starts your row again. The pantry needs ${RAID.restSeconds} seconds to fill up. Every second time it is locked: then they hide behind boxes, and you bonk whoever peeks out with a snack. Leave the goose alone.`,
+    more: (_, c) => `Kick the pantry open and catch what flies out for ${RAID.seconds} seconds${c.keyboard ? ': click a snack, or press Space for the lowest one' : ''}. Every snack is loot and a hit on the place, both worth ${formatTime(RAID.pointSeconds)} of your army, and a coin counts ${RAID.goldPoints}x. ${RAID.streaks[0]} catches in a row make everything count 2x, ${RAID.streaks[1]} make it 3x. A boot or a miss starts your row again. The pantry needs ${RAID.restSeconds} seconds to fill up. Every second time it is locked: then they hide behind boxes, and you bonk whoever peeks out with a snack. Leave the goose alone.`,
   },
   {
     id: 'souvenirs', title: 'Souvenirs',
