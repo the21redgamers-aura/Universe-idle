@@ -80,6 +80,15 @@
 | Purple paper, all drawings, spiral map, lessons, Hint | passing |
 | Pacing tests and a whole playthrough in the browser (2h 11m, longest wait 10 min) | passing |
 
+## The Universe
+| Feature | State |
+|---|---|
+| 10 weapons, 12 places, 3 walls, 15 perks, 3 starts, 6 Moves, 13 postcards, achievements and news | passing |
+| Relics: one in every place, kept for good, 3 pockets (a perk adds a 4th), free to swap except in a siege | passing |
+| Hint finds the best relics for the wall or place in front of you | passing |
+| Blueprint paper, a floor plan as the map, all drawings, zoom from the galaxy | passing |
+| Pacing tests and a whole playthrough in the browser | passing |
+
 Earth and solar, simulator with achievements on (average of 5 seeds): active 1.9 to 2.1 h, casual 2.4 to 2.5 h, check-in 4.3 to 4.5 h. First retirement 21 to 33 min. All inside the Phase 4 row of section 21.
 
 ## Player wishes (24 December, after the user played it)
@@ -100,7 +109,7 @@ In this order. Tick off here when it was used in a real browser.
 - [x] Weapon abilities you press (Moves: `src/data/moves.ts`, a needle to stop for 1.5x or 2x)
 - [x] Notebook minigames, with an idea per country (Scrapbook: 8 kinds of games in `src/engine/play.ts`, cards in `src/data/postcards.ts`, drawings in `src/ui/art/bits.ts`)
 - [x] The Galaxy
-- [ ] The Universe
+- [x] The Universe
 - [ ] The Multiverse
 - [ ] Known weak spots: late territories alike, start of space, Ceres, Blorbs without stakes
 - [ ] Only after all that: a setting for another graphics style (3D)
@@ -208,6 +217,12 @@ The Galaxy:
 - `medalScale` is higher and `territoryHealth` partly different from solar. With the plain solar numbers and 1.2x output the level
   was over far too soon, because friends, the Lab and Moves are not in the plan's model.
 - A level can have one page of its own (`extraTab`). `src/ui/extra.ts` picks what is on it.
+
+The Universe:
+- Every relic changes how weapons add up (`RelicEffect`), and the texts are tested against the formulas. None of them makes
+  things cheaper: swapping would be free, so the best play would be to swap before and after every purchase.
+- `territoryHealth` and `medalScale` are far above the solar numbers. Three relics are worth about 3x, and with the plan's
+  1.4x output on top the level took 14 minutes. The output is still the plan's.
 
 ## How it is checked in a browser
 Set `CHROME_PATH`, run `npm run build`, then:

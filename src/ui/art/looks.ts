@@ -5,6 +5,8 @@ import { doodle, type Doodle, type Paper, type Pen } from './pen.ts';
 import { SPACE_CAPTAINS } from './space.ts';
 import { GALAXY_CAPTAINS, GALAXY_SHOTS, GALAXY_STRAIGHT, GALAXY_WEAPONS, lickedWhisk } from './galaxy.ts';
 import { GALAXY_BACKDROP, GALAXY_DETAILS, GALAXY_HOME, GALAXY_LANDS, GALAXY_LINES, GALAXY_SPOTS } from './galaxy-places.ts';
+import { pressedIt, UNIVERSE_CAPTAINS, UNIVERSE_SHOTS, UNIVERSE_STRAIGHT, UNIVERSE_WEAPONS } from './universe.ts';
+import { UNIVERSE_BACKDROP, UNIVERSE_DETAILS, UNIVERSE_FLAGS, UNIVERSE_HOME, UNIVERSE_LANDS, UNIVERSE_LINES } from './universe-places.ts';
 import type { IconName } from './icons.ts';
 import { crackerWithRock, SPACE_SHOTS, SPACE_WEAPONS, STRAIGHT_SHOTS } from './space-weapons.ts';
 import { ORBITS, SPACE_BACKDROP, SPACE_DETAILS, SPACE_LANDS, WORLD_SPOTS } from './space-map.ts';
@@ -133,6 +135,28 @@ const LOOKS: Record<string, LevelLook> = {
       details: GALAXY_DETAILS,
       flags: each(GALAXY_SPOTS, ([x, y]): [number, number] => [x, y]),
       home: GALAXY_HOME,
+    },
+  },
+  universe: {
+    space: true,
+    paper: 'universe',
+    icon: 'universe',
+    medal: 'cosmicMedal',
+    weapons: UNIVERSE_WEAPONS,
+    captains: UNIVERSE_CAPTAINS,
+    shot: (weapon) => UNIVERSE_SHOTS[weapon],
+    straight: UNIVERSE_STRAIGHT,
+    finale: pressedIt,
+    boss: () => defenderArt('landlordOffice'),
+    party: [1, 6, 10],
+    map: {
+      title: 'Floor plan of the universe',
+      backdrop: UNIVERSE_BACKDROP,
+      orbits: UNIVERSE_LINES,
+      lands: UNIVERSE_LANDS,
+      details: UNIVERSE_DETAILS,
+      flags: UNIVERSE_FLAGS,
+      home: UNIVERSE_HOME,
     },
   },
 };

@@ -71,6 +71,23 @@ export const GALAXY_POSTCARDS: PostcardDef[] = [
   { weapon: 5, owned: 5, title: 'Slingshot Practice', how: 'Pick a star. The big one is heavy, the small one is quick, and the rock floats.', kind: 'throw', good: ['bigStar', 'smallStar', 'spaceRock'], target: 'bullseye', gravity: 0.6 },
 ];
 
+export const UNIVERSE_POSTCARDS: PostcardDef[] = [
+  { place: 'bigEmpty', title: 'Find the Something', how: 'It is all nothing. One nothing is a something. Find it.', kind: 'odd', good: ['bigEmpty'], bad: ['somethingSmall'] },
+  { place: 'sockCluster', title: 'Matching Socks', how: 'Find the pairs. It has never been done before.', kind: 'memory', good: ['sock1', 'sock2', 'sock3', 'sock4', 'sock5', 'sock6'] },
+  { place: 'waitingRoom', title: 'Now Serving', how: 'Press right when the number is on the green. Or wait forever.', kind: 'stop', hero: 'ticket' },
+  { place: 'frontDesk', title: 'More Forms', how: 'Press to drop each form. Neatly, please.', kind: 'stack', good: ['form'] },
+  { place: 'upsideDown', title: 'Soup Night', how: 'Catch the soup. Do not catch the bowls. This is why it was cancelled.', kind: 'catch', hero: 'hat', good: ['meatball', 'letterA'], bad: ['bowl'] },
+  { place: 'echoCanyon', title: 'Hello Hello Hello', how: 'Hello! Tap the bats that say it back. The trumpet is not an echo.', kind: 'whack', good: ['echoCanyon'], bad: ['trumpet'] },
+  { place: 'lastTuesday', title: 'Late for Tuesday', how: 'Steer up and down. Grab the cake and miss the clocks.', kind: 'steer', hero: 'lastTuesday', good: ['cakeSlice'], bad: ['alarmClock'] },
+  { place: 'bigCouch', title: 'Cushion Fort', how: 'Press to drop each cushion. The floor is lava. Politely.', kind: 'stack', good: ['pillow'] },
+  { place: 'cloudStorage', title: 'Raining Photos', how: 'Catch the photos. Leave the spam.', kind: 'catch', hero: 'bucket', good: ['photo'], bad: ['bill'] },
+  { place: 'spareUniverse', title: 'Pop!', how: 'Tap every bubble. Leave the one that says no.', kind: 'whack', good: ['wrapBubble'], bad: ['noBubble'] },
+  { place: 'theEdge', title: 'Do Not Fall Off', how: 'The snail is faster than he looks, and he slides. Stop him before the Edge.', kind: 'stop', hero: 'theEdge', slides: true },
+  { place: 'landlordOffice', title: 'Pay the Rent', how: 'Point, press, and hit the Landlord with a coin or a bill. He walks up and down.', kind: 'throw', good: ['coin', 'bill'], target: 'landlordOffice', moves: true, gravity: 0.8 },
+
+  { weapon: 7, owned: 5, title: 'Bowling Night', how: 'Roll it over the pins. The moon is heavy, the star is quick, and the ball is a ball.', kind: 'throw', good: ['moonBall', 'smallStar', 'bowlingBall'], target: 'pins', gravity: 1 },
+];
+
 /** Everything that decides how hard the games are. Sizes are on a sheet of 640 by 360. */
 export const PLAY = {
   width: 640,

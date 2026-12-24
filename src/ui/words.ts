@@ -3,8 +3,8 @@ import type { AchievementDef, Bonus, PerkDef, TrainingDef } from '../data/types.
 import { hasAchievement, isSpoiler } from '../engine/achievements.ts';
 import { RULES } from '../data/rules.ts';
 import {
-  armySiegeShare, atCapital, bestDeal, bonkValue, canPrestige, conquestMult, conquestOrder, globalMult, levelIsDone, lootPerSec, medalMult, medalsFor, might, mightGain, nextMilestone, retakeHealth, runWithOffer, secondsToCapture,
-  siegeSeconds, weakSpotDamage, weaponCost, weaponMight, type Offer, type OfferKind,
+  armySiegeShare, atCapital, bestDeal, bonkValue, canPrestige, captainMult, conquestMult, conquestOrder, globalMult, levelIsDone, lootPerSec, medalMult, medalsFor, might, mightGain, nextMilestone, retakeHealth, runWithOffer, secondsToCapture,
+  siegeSeconds, teamUpPercent, weakSpotDamage, weaponCost, weaponMight, type Offer, type OfferKind,
 } from '../engine/formulas.ts';
 import { format, formatPercent, formatTime, type Rounding } from '../engine/num.ts';
 import { buyerName, levelOf, type GameState } from '../engine/state.ts';
@@ -69,6 +69,7 @@ export function perkShort(state: GameState, { effect }: PerkDef): string {
   if (effect.startTerritories) return `start with ${places(state, effect.startTerritories)}`;
   if (effect.extraSiegeSeconds) return `sieges +${effect.extraSiegeSeconds}s`;
   if (effect.loyalCaptains) return 'keep your captains';
+  if (effect.extraPockets) return 'one more pocket';
   if (effect.quartermaster) return 'buys upgrades for you';
   if (effect.dropRateMult) return `drops ${formatPercent(effect.dropRateMult - 1)} more often`;
   if (effect.extraDropSeconds) return `drops stay +${effect.extraDropSeconds}s`;
@@ -99,10 +100,10 @@ export function offerEffect(state: GameState, { kind, index }: OfferId): string 
   const { weapons, numbers } = levelOf(state);
   switch (kind) {
     case 'weapon': return `${weapons[index].plural} hit 2x harder.`;
-    case 'captain': return `${weapons[index].plural} are ${formatPercent(numbers.captainMult - 1)} stronger and get bought for you.`;
+    case 'captain': return `${weapons[index].plural} are ${formatPercent(captainMult(state) - 1)} stronger and get bought for you.`;
     case 'teamUp': {
       const [older, newer] = numbers.teamUps[index];
-      return `${weapons[newer].plural} get +${numbers.teamUpPercentPerUnit}% for each ${weapons[older].name} you own.`;
+      return `${weapons[newer].plural} get +${teamUpPercent(state)}% for each ${weapons[older].name} you own.`;
     }
     case 'bonk':
       return index < RULES.bonk.doublingUpgrades

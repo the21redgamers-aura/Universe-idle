@@ -1,6 +1,7 @@
 /** The seven capital walls. About 110 wide and 170 tall, standing on y = 0. The weak spot can move anywhere on them. */
 import { doodle, type Doodle, type Pen } from './pen.ts';
 import { GALAXY_GAGS, GALAXY_WALLS } from './galaxy-places.ts';
+import { UNIVERSE_GAGS, UNIVERSE_WALLS } from './universe-places.ts';
 import { SPACE_GAGS, SPACE_WALLS } from './space.ts';
 
 export const WALL_WIDTH = 110;
@@ -8,7 +9,7 @@ export const WALL_HEIGHT = 170;
 
 const WALLS: Record<string, (p: Pen) => void> = {
   ...SPACE_WALLS,
-  ...GALAXY_WALLS,
+  ...GALAXY_WALLS, ...UNIVERSE_WALLS,
   france: (p) => {
     for (let row = 0; row < 6; row++) {
       const y = -14 - row * 25;
@@ -94,7 +95,7 @@ export function wallArt(id: string): Doodle {
 /** One gag per wall: these pile up on it while it breaks. Each is about 30 wide, around 0,0. */
 const GAGS: Record<string, (p: Pen) => void> = {
   ...SPACE_GAGS,
-  ...GALAXY_GAGS,
+  ...GALAXY_GAGS, ...UNIVERSE_GAGS,
   // Someone is eating the wall.
   france: (p) => {
     p.blob([-17, -3, -14, -13, -6, -11, 0, -17, 7, -11, 15, -12, 17, -1, 12, 7, 15, 13, 5, 12, -1, 17, -7, 11, -15, 12, -12, 4], { fill: 'paper' });

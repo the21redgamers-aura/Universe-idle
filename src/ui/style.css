@@ -103,6 +103,30 @@
   --aim: #6e3855;
   --veil: #0d0718a6;
 }
+/* The universe is a blueprint: white lines on blue. */
+:root.space.universe {
+  --paper: #12346b;
+  --line: #1a4080;
+  --margin: #3f69ab;
+  --blue: #dcecff;
+  --red: #ff9a8a;
+  --gray: #e6eefb;
+  --yellow: #ffe27a;
+  --green: #8fe3c4;
+  --pink: #e39ac4;
+  --faint: #5f82bd;
+  --blue-light: #a9c8f2;
+  --red-light: #c46d72;
+  --note: #28508f;
+  --note-ink: #f7fbff;
+  --sheet: #12346bf2;
+  --off: #1c427f;
+  --off-ink: #b7cbea;
+  --coast: #173c78;
+  --coast-line: #5f82bd;
+  --aim: #6b4568;
+  --veil: #041231a6;
+}
 /* Yellow stays yellow on dark paper, so whatever lies on it goes back to the dark inks. */
 :is(.dark, .space) :is(.tag, .big.main, .big.ready, .offer.ready, .topic.ready, .friend.star, .buy[aria-disabled='false'], .good-time, .perk.ready, .card-action:not([aria-disabled='true']), .start[aria-checked='true']) {
   --blue: #1f3fae; --red: #c01e25; --gray: #4a4b4f; --green: #14693a; --paper: #fdfdfb; --faint: #a99c4e; --blue-light: #4f67b8; --red-light: #c94d52; --pink: #f6b8bd;
@@ -400,6 +424,8 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .land-flag { display: none; fill: var(--yellow); stroke: var(--blue); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .sun { fill: var(--yellow); stroke: var(--gray); stroke-width: 2; opacity: 0.85; }
 .arm { fill: var(--pink); opacity: 0.22; }
+.grid { fill: none; stroke: var(--line); stroke-width: 1.6; }
+.house { fill: var(--paper); stroke: var(--gray); stroke-width: 4; }
 .home { fill: #3f6db3; stroke: var(--gray); stroke-width: 2; }
 .home-land { fill: var(--green); }
 .land-detail, .orbit { fill: none; stroke: var(--gray); stroke-width: 2.4; stroke-linecap: round; pointer-events: none; }
@@ -464,6 +490,12 @@ button:active:not([aria-disabled='true']) { transform: scale(0.96); }
 .friend.unknown { border-style: dashed; border-color: var(--faint); cursor: help; }
 .friend.unknown .friend-art svg { filter: brightness(0) opacity(0.5); }
 :is(.dark, .space) .friend.unknown .friend-art svg { filter: brightness(0) invert(0.4); }
+
+.pockets { display: flex; flex-wrap: wrap; gap: 9px; margin: 8px 0 14px; }
+.pocket { position: relative; display: grid; justify-items: center; align-content: end; gap: 2px; flex: 1 1 130px; max-width: 200px; min-height: 124px; padding: 14px 7px 7px; line-height: 1.12; background: var(--off); border: 2px dashed var(--faint); border-top-style: solid; border-radius: 6px 5px 40px 44px / 6px 7px 46px 42px; cursor: pointer; }
+.pocket::before { content: ''; position: absolute; top: 7px; left: 6px; right: 6px; border-top: 2px dashed var(--faint); }
+.pocket.full { background: var(--sheet); border: 2px solid var(--gray); }
+.pocket b { padding: 0 14px 4px; font-size: 16px; }
 
 /* ---------------------------------------------------------------- More */
 

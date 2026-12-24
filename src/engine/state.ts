@@ -9,7 +9,7 @@ export const SAVE_VERSION = 1;
 /** Systems that stay completely hidden until they unlock (section 14). */
 export const UNLOCKS = [
   'loot', 'shop', 'rates', 'upgrades', 'map', 'captains', 'siege', 'drops', 'legends', 'perks', 'world',
-  'stance', 'friends', 'research',
+  'stance', 'friends', 'research', 'relics',
 ] as const;
 export type UnlockId = (typeof UNLOCKS)[number];
 
@@ -103,6 +103,9 @@ export interface Progress {
   /** Friends who joined, by the id of their place, and the one whose bonus counts twice. */
   friends: string[];
   starFriend: string;
+  /** Relics found, by the id of their place, and the ones in Guy's pockets, longest carried first. */
+  relics: string[];
+  carried: string[];
   /** The best result on each postcard: -1 is not found yet, then 0 to 3 stars. */
   postcards: number[];
   /** Seconds until each postcard pays again. */
@@ -278,6 +281,8 @@ export function newProgress(level: LevelDef, guySeed: number): Progress {
     training: TRAINING.map(() => 0),
     friends: [],
     starFriend: '',
+    relics: [],
+    carried: [],
     hiredEver: Array(level.weapons.length).fill(false),
     prestiges: 0,
     recordTerritories: 0,

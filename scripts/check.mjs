@@ -11,6 +11,7 @@ const LATE = {
   captains: 16, upgrades: 4, prestiges: 8, medals: 900, perks: ['rockCollection', 'loyalCaptains'],
 };
 const GALAXY = { level: 'galaxy', weapons: [70, 55, 40, 28, 14, 4], conquered: 5, loot: 5e6, captains: 4, upgrades: 2 };
+const UNIVERSE = { level: 'universe', weapons: [75, 60, 45, 30, 16, 5], conquered: 5, loot: 5e6, captains: 4, upgrades: 2 };
 const SPACE = { level: 'solar', weapons: [60, 45, 30, 15, 4], conquered: 5, loot: 5e5, captains: 3, upgrades: 2 };
 const WIDE = { viewport: { width: 1366, height: 768 } };
 const PHONE = { viewport: { width: 360, height: 640 }, hasTouch: true, isMobile: true };
@@ -607,6 +608,37 @@ const CHECKS = {
     // One that was not met cannot be picked.
     await page.locator('#friend-theMiddle').click({ force: true });
     is((await hideThen(page)).progress.starFriend === 'soupNebula', 'a stranger walks next to Guy');
+  }],
+  'on to the universe: the zoom, and all three old levels are kept': [WIDE, { ...GALAXY, conquered: 12 }, async (page) => {
+    await page.locator('.telescope-button').click();
+    await page.getByRole('button', { name: 'Look up' }).click();
+    await wait(300);
+    const after = await hideThen(page);
+    is(after.levelId === 'universe' && after.parked.galaxy && after.parked.solar && after.parked.earth, 'a level went missing');
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await wait(1000);
+    await page.getByRole('button', { name: 'Bonk on every door.' }).click();
+    await wait(200);
+    is(await page.evaluate(() => document.documentElement.classList.contains('universe') && !document.documentElement.classList.contains('galaxy')), 'the paper is not blue');
+    await page.locator('.elsewhere').click();
+    is((await page.locator('.dialog .start').count()) === 4, 'not every level can be visited');
+  }],
+  'relics: pockets, swapping, and no swapping in a siege': [WIDE, { ...UNIVERSE, conquered: 7 }, async (page) => {
+    await tab(page, 'Relics');
+    const strength = () => page.locator('.siege-estimate').innerText();
+    const before = await strength();
+    is((await page.locator('.pocket:visible').count()) === 3, 'there are not 3 pockets');
+    await page.locator('#relic-frontDesk').click();
+    is((await hideThen(page)).progress.carried.join() === 'sockCluster,waitingRoom,frontDesk', 'it did not swap with the first one');
+    is((await strength()) !== before, 'the wall does not notice the stamp');
+    await page.locator('.pocket').nth(0).click();
+    is((await page.locator('.pocket').nth(2).innerText()).includes('Empty'), 'the pocket is not empty');
+    is(await page.locator('.tab-extra').evaluate((e) => e.classList.contains('good')), 'no star for an empty pocket');
+    await page.locator('#relic-theEdge').click({ force: true });
+    is((await hideThen(page)).progress.carried.length === 2, 'he carries something he never found');
+    await page.locator('.siege-button').click();
+    await page.locator('#relic-bigEmpty').click({ force: true });
+    is((await hideThen(page)).progress.carried.length === 2, 'swapped during a siege');
   }],
   'text and button sizes on a phone': [PHONE, LATE, async (page) => {
     for (const name of ['Army', 'Map', 'Legends', 'More']) {

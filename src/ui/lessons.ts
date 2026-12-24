@@ -4,7 +4,7 @@
  */
 import { RULES } from '../data/rules.ts';
 import type { SpecialKind } from '../data/types.ts';
-import { atCapital, canPrestige, conquestOrder, landingGift, moveUnlocked, offers, perkTotals, stanceOf } from '../engine/formulas.ts';
+import { atCapital, canPrestige, captainMult, conquestOrder, landingGift, moveUnlocked, offers, perkTotals, pockets, stanceOf, teamUpPercent } from '../engine/formulas.ts';
 import { newLevelWaiting } from '../engine/travel.ts';
 import { format, formatPercent, formatTime } from '../engine/num.ts';
 import { buyerName, levelOf, type GameState } from '../engine/state.ts';
@@ -146,7 +146,7 @@ export const LESSONS: Lesson[] = [
       const weapon = levelOf(s).weapons[firstCaptain(s)];
       return `You have ${captainAt} ${weapon.plural}, so you can hire their captain, ${weapon.captain}. Captains do the shopping for you.`;
     },
-    more: (s) => `Own ${levelOf(s).numbers.captainAt} of a weapon to unlock its captain, in the upgrade row. The captain makes that weapon ${formatPercent(levelOf(s).numbers.captainMult - 1)} stronger and keeps buying it, even while you are away.`,
+    more: (s) => `Own ${levelOf(s).numbers.captainAt} of a weapon to unlock its captain, in the upgrade row. The captain makes that weapon ${formatPercent(captainMult(s) - 1)} stronger and keeps buying it, even while you are away.`,
   },
   {
     id: 'captainWorks', title: 'Captains at work',
@@ -158,7 +158,7 @@ export const LESSONS: Lesson[] = [
     id: 'teamUps', title: 'Team-ups',
     ready: (s) => s.run.teamUps.some(Boolean) || offers(s).some((o) => o.kind === 'teamUp'), used: (s) => s.run.teamUps.some(Boolean), point: ['.offer[id^="offer-teamUp"]', '.offers', '.tab-army'],
     note: () => 'A team-up! It makes a strong weapon even stronger for every old one you own.',
-    more: (s) => `A team-up joins two weapons. The newer one gets ${levelOf(s).numbers.teamUpPercentPerUnit}% stronger for each of the older one you own, so your old Rocks still matter.`,
+    more: (s) => `A team-up joins two weapons. The newer one gets ${teamUpPercent(s)}% stronger for each of the older one you own, so your old Rocks still matter.`,
   },
   {
     id: 'drops', title: 'Supply drops',
@@ -221,6 +221,13 @@ export const LESSONS: Lesson[] = [
     ready: (s) => has(s, 'research'), used: (s) => s.run.research.length > 0, point: ['.topic.ready', '.tab-extra'], stays: true,
     note: () => 'Your friends built a Lab! You get an Idea for every place you take. Pick what to study.',
     more: () => 'Every place is one Idea, and a capital is two. There are never enough Ideas for everything, so choose: stronger bonks, more loot, or bigger booms. Wiping the blackboard gives them all back, for free. Retiring does too.',
+  },
+  {
+    id: 'relics', title: 'Relics',
+    exists: (s) => levelOf(s).relics !== undefined,
+    ready: (s) => has(s, 'relics'), used: (_, c) => c.tab === 'extra', point: ['.tab-extra'], stays: true,
+    note: (s) => `You found ${levelOf(s).relics![0].name}! Relics change how your weapons work, and they stay yours for good.`,
+    more: (s) => `Every place has one relic. Guy can carry ${pockets(s)} at a time, and only those do something. Swap them any time, except during a siege. Some are best for walls, some for a new run, and some for one huge weapon.`,
   },
   {
     id: 'moves', title: 'Moves',

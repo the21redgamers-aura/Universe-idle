@@ -6,6 +6,7 @@
  */
 import { RULES } from '../data/rules.ts';
 import { LEVELS } from '../data/levels/index.ts';
+import { pockets } from './formulas.ts';
 import { MAX_DROP_SECONDS, newGame, SAVE_VERSION, type GameState, type Parked } from './state.ts';
 
 /** The part of localStorage we use. Tests pass a fake one. */
@@ -176,7 +177,7 @@ type PlayedLevel = Pick<GameState, 'run' | 'progress'>;
 
 /** The parts of a level that can be null or have free-form keys, so `fit` can't check them. */
 function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, path: string): void {
-  const { numbers, invaders, friends = [], research = [] } = LEVELS[levelId];
+  const { numbers, invaders, friends = [], research = [], relics = [] } = LEVELS[levelId];
   const { run, progress } = state;
   const numberOrNull = (value: unknown, name: string): number | null => {
     if (value === null || value === undefined) return null;
@@ -209,6 +210,8 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   run.research = topics.filter((id) => run.research.includes(id));
   progress.friends = friends.map((friend) => friend.place).filter((place) => progress.friends.includes(place));
   if (!progress.friends.includes(progress.starFriend)) progress.starFriend = progress.friends[0] ?? '';
+  progress.relics = relics.map((relic) => relic.place).filter((place) => progress.relics.includes(place));
+  progress.carried = [...new Set(progress.carried)].filter((place) => progress.relics.includes(place)).slice(0, pockets({ ...state, levelId }));
   if (run.loot < 0 || run.earned < 0) throw new Error(`${path}.run.loot is negative`);
   const stances = ['attack', 'defend', 'loot'];
   if (!stances.includes(run.stance)) run.stance = 'attack';

@@ -1,5 +1,5 @@
 /** Every formula from section 4. Pure functions: nothing in here changes the state. */
-import type { Bonus, FriendDef, SpecialDef, SpecialKind, StanceDef, StartDef, TerritoryDef, TopicDef } from '../data/types.ts';
+import type { Bonus, FriendDef, RelicDef, RelicEffect, SpecialDef, SpecialKind, StanceDef, StartDef, TerritoryDef, TopicDef } from '../data/types.ts';
 import { RULES } from '../data/rules.ts';
 import { TRAINING } from '../data/training.ts';
 import { geometricAffordable, geometricCost, pow } from './num.ts';
@@ -16,6 +16,9 @@ export interface PerkTotals extends Required<Bonus> {
   offlineHours: number;
   autoDefend: boolean;
   extraIdeas: number;
+  extraPockets: number;
+  /** What the relics in Guy's pockets do to the weapons. */
+  relic: Omit<RelicEffect, keyof Bonus>;
 }
 
 /** Totals only change when something is bought, learned or joins, so remember them until then. */
@@ -29,14 +32,14 @@ const totalsCache = new WeakMap<string[], Remembered>();
 
 /** Everything perks, training, friends and the Lab add up to. */
 export function perkTotals(state: GameState): PerkTotals {
-  const { perks, training, friends, starFriend } = state.progress;
+  const { perks, training, friends, starFriend, carried } = state.progress;
   const { research } = state.run;
   let sizes = perks.length + friends.length * 1e3 + research.length * 1e6;
   for (const count of training) sizes += count * 1e9;
   const cached = totalsCache.get(perks);
-  if (cached && cached.sizes === sizes && cached.star === starFriend && cached.key[0] === research && cached.key[1] === training) return cached.totals;
+  if (cached && cached.sizes === sizes && cached.star === starFriend && cached.key[0] === research && cached.key[1] === training && cached.key[2] === carried) return cached.totals;
   const totals = addUpPerks(state);
-  totalsCache.set(perks, { key: [research, training], sizes, star: starFriend, totals });
+  totalsCache.set(perks, { key: [research, training, carried], sizes, star: starFriend, totals });
   return totals;
 }
 
@@ -62,6 +65,8 @@ function addUpPerks(state: GameState): PerkTotals {
     offlineHours: RULES.offline.baseHours,
     autoDefend: false,
     extraIdeas: 0,
+    extraPockets: 0,
+    relic: {},
   };
   const add = (effect: Bonus, times = 1): void => {
     for (const name of MULTS) if (effect[name] !== undefined) totals[name] *= pow(effect[name], times);
@@ -72,6 +77,7 @@ function addUpPerks(state: GameState): PerkTotals {
     add(effect);
     totals.extraDropSeconds += effect.extraDropSeconds ?? 0;
     totals.extraIdeas += effect.extraIdeas ?? 0;
+    totals.extraPockets += effect.extraPockets ?? 0;
     totals.startTerritories = Math.max(totals.startTerritories, effect.startTerritories ?? 0);
     totals.offlineHours = Math.max(totals.offlineHours, effect.offlineHours ?? 0);
     totals.loyalCaptains ||= effect.loyalCaptains ?? false;
@@ -84,7 +90,46 @@ function addUpPerks(state: GameState): PerkTotals {
   TRAINING.forEach(({ effect }, i) => add(effect, state.progress.training[i]));
   for (const friend of friendsHere(state)) add(friend.effect, friend.place === state.progress.starFriend ? 2 : 1);
   for (const topic of topics(state)) if (state.run.research.includes(topic.id)) add(topic.effect);
+  for (const { effect } of relicsCarried(state)) {
+    add(effect);
+    Object.assign(totals.relic, effect);
+  }
   return totals;
+}
+
+// ---------------------------------------------------------------- relics
+
+export function relicsCarried(state: GameState): RelicDef[] {
+  return (levelOf(state).relics ?? []).filter((relic) => state.progress.carried.includes(relic.place));
+}
+
+/** How many relics fit in Guy's pockets. Reads the perks directly, because the totals depend on what he carries. */
+export function pockets(state: Pick<GameState, 'levelId' | 'progress'>): number {
+  const { pockets: sewn = 0, perks } = levelOf(state);
+  return perks.reduce((sum, { id, effect }) => sum + (state.progress.perks.includes(id) ? effect.extraPockets ?? 0 : 0), sewn);
+}
+
+/** How hard the army hits what is in front of it, with these relics. */
+export function strengthWith(state: GameState, carried: string[]): number {
+  const packed = { ...state, progress: { ...state.progress, carried } };
+  return might(packed) * conquestMult(packed);
+}
+
+/** The relics that make the army hit hardest right now, picked one at a time. */
+export function bestRelics(state: GameState): string[] {
+  const { relics } = state.progress;
+  const picked: string[] = [];
+  while (picked.length < Math.min(pockets(state), relics.length)) {
+    let best = '';
+    let most = 0;
+    for (const place of relics) {
+      if (picked.includes(place)) continue;
+      const strength = strengthWith(state, [...picked, place]);
+      if (strength > most) [best, most] = [place, strength];
+    }
+    picked.push(best);
+  }
+  return picked;
 }
 
 // ---------------------------------------------------------------- friends and the Lab
@@ -250,15 +295,40 @@ export function weaponUnlocked(state: GameState, i: number): boolean {
 
 // ---------------------------------------------------------------- might and loot
 
+/** How much a captain multiplies their weapon. */
+export const captainMult = (state: GameState): number => perkTotals(state).relic.captains ?? levelOf(state).numbers.captainMult;
+
+/** Percent a team-up adds for each of the older weapon. */
+export const teamUpPercent = (state: GameState): number => levelOf(state).numbers.teamUpPercentPerUnit * (perkTotals(state).relic.teamUps ?? 1);
+
 /** Strength of one unit of weapon `i`, before the bonuses that apply to everything. */
 export function unitMight(state: GameState, i: number, run: RunState = state.run): number {
+  const { bestWeapon } = perkTotals(state).relic;
+  return plainUnitMight(state, i, run) * (bestWeapon && i === strongestWeapon(state, run) ? bestWeapon : 1);
+}
+
+/** The weapon that brings in the most, before the relic that makes it even stronger. */
+export function strongestWeapon(state: GameState, run: RunState = state.run): number {
+  let best = 0;
+  let most = 0;
+  for (let i = 0; i < run.owned.length; i++) {
+    const total = run.owned[i] && run.owned[i] * plainUnitMight(state, i, run);
+    if (total > most) [best, most] = [i, total];
+  }
+  return best;
+}
+
+function plainUnitMight(state: GameState, i: number, run: RunState): number {
   const { numbers } = levelOf(state);
+  const { firstWeapons, crowd } = perkTotals(state).relic;
   let might = numbers.weaponOutput[i] * (1 << run.upgrades[i]); // each upgrade doubles it
-  if (run.captains[i]) might *= numbers.captainMult;
+  if (run.captains[i]) might *= captainMult(state);
   for (let t = 0; t < numbers.teamUps.length; t++) {
     const [older, newer] = numbers.teamUps[t];
-    if (newer === i && run.teamUps[t]) might *= 1 + (numbers.teamUpPercentPerUnit / 100) * run.owned[older];
+    if (newer === i && run.teamUps[t]) might *= 1 + (teamUpPercent(state) / 100) * run.owned[older];
   }
+  if (firstWeapons && i < firstWeapons[0]) might *= firstWeapons[1];
+  if (crowd && run.owned[i] >= crowd[0]) might *= crowd[1];
   return might;
 }
 
@@ -284,8 +354,15 @@ export function globalMult(state: GameState, run: RunState = state.run): number 
     startOf(state).lootMult *
     (stanceOf(state)?.lootMult ?? 1) *
     moraleMult(state) *
-    postcardMult(state)
+    postcardMult(state) *
+    kindsMult(state, run)
   );
+}
+
+/** A relic that likes variety: a bonus for each kind of weapon you own. */
+function kindsMult(state: GameState, run: RunState): number {
+  const { perKind } = perkTotals(state).relic;
+  return perKind ? 1 + perKind * run.owned.filter((count) => count > 0).length : 1;
 }
 
 /** All stars in the Scrapbook of this level. */
@@ -316,7 +393,8 @@ export function bonkValue(state: GameState, run: RunState = state.run): number {
   const { doublingUpgrades, lootShare } = RULES.bonk;
   const doubles = Math.min(run.bonkUpgrades, doublingUpgrades);
   const shares = Math.max(0, run.bonkUpgrades - doublingUpgrades);
-  return (pow(2, doubles) * globalMult(state, run) + lootShare * shares * might(state, run) * frenzyMult(state)) * perkTotals(state).bonkMult;
+  const share = lootShare * shares + (perkTotals(state).relic.bonkShare ?? 0);
+  return (pow(2, doubles) * globalMult(state, run) + share * might(state, run) * frenzyMult(state)) * perkTotals(state).bonkMult;
 }
 
 export function feverMult(state: GameState): number {
@@ -326,13 +404,13 @@ export function feverMult(state: GameState): number {
 /** Might added by one more of each weapon, team-ups included. */
 export function unitGains(state: GameState): number[] {
   const { run } = state;
-  const { teamUps, teamUpPercentPerUnit } = levelOf(state).numbers;
+  const { teamUps } = levelOf(state).numbers;
   const global = globalMult(state);
   const each = run.owned.map((_, i) => unitMight(state, i));
   const gains = each.slice();
   teamUps.forEach(([older, newer], t) => {
     if (!run.teamUps[t] || run.owned[newer] === 0) return;
-    const step = teamUpPercentPerUnit / 100;
+    const step = teamUpPercent(state) / 100;
     gains[older] += ((run.owned[newer] * each[newer]) / (1 + step * run.owned[older])) * step;
   });
   return gains.map((gain) => gain * global);

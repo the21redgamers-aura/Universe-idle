@@ -7,7 +7,7 @@ import { LEVELS } from '../src/data/levels/index.ts';
 import type { PerkDef } from '../src/data/types.ts';
 import type { EventSink } from '../src/engine/events.ts';
 import {
-  armySiegeDamage, atCapital, bonkValue, canPrestige, conquestMult, isGoodTimeToRetire, levelIsDone,
+  armySiegeDamage, atCapital, bestRelics, bonkValue, canPrestige, conquestMult, isGoodTimeToRetire, levelIsDone,
   lootPerSec, might, moveReady, nextMilestone, offers, runWithOffer, siegeSeconds, trainingToBuy, unitGains, weaponCost, weaponCostMult, weaponUnlocked,
 } from '../src/engine/formulas.ts';
 import { rngFor } from '../src/engine/rng.ts';
@@ -201,6 +201,7 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
       nuke(state, emit);
       // Loot first, then damage, then bonks.
       if (state.progress.unlocked.research) for (const branch of [1, 2, 0]) while (study(state, branch, emit));
+      if (state.progress.unlocked.relics && !run.siege) state.progress.carried = bestRelics(state);
       if (atCapital(state) && !run.siege) {
         const byHand = player.siegeBonks * bonkValue(state) * siegeSeconds(state) * conquestMult(state);
         if (armySiegeDamage(state) + byHand >= run.wall) startSiege(state, emit);

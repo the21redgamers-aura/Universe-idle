@@ -102,7 +102,7 @@ const TABS: { id: TabId; label: string; ready: (state: GameState) => boolean }[]
   { id: 'army', label: 'Army', ready: (s) => Boolean(s.progress.unlocked.shop) },
   { id: 'captains', label: 'Captains', ready: (s) => Boolean(s.progress.unlocked.captains) },
   // Every level after the solar system has a page of its own. Its name comes from the level.
-  { id: 'extra', label: 'Extra', ready: (s) => Boolean(levelOf(s).extraTab && s.progress.unlocked.friends) },
+  { id: 'extra', label: 'Extra', ready: (s) => Boolean(levelOf(s).extraTab && (s.progress.unlocked.friends || s.progress.unlocked.relics)) },
   { id: 'scrapbook', label: 'Scrapbook', ready: (s) => s.progress.postcards.some((stars) => stars >= 0) },
   { id: 'map', label: 'Map', ready: (s) => Boolean(s.progress.unlocked.map) },
   { id: 'legends', label: 'Legends', ready: (s) => Boolean(s.progress.unlocked.legends) },
@@ -152,7 +152,7 @@ function usePaperFor(next: Paper): void {
   paper = next;
   setClass(document.documentElement, 'dark', next === 'dark');
   setClass(document.documentElement, 'space', next !== 'dark' && next !== 'light');
-  setClass(document.documentElement, 'galaxy', next === 'galaxy');
+  for (const own of ['galaxy', 'universe']) setClass(document.documentElement, own, next === own);
   usePaper(next);
   battlefield.repaint();
 }
@@ -373,6 +373,12 @@ game.onEvent((event) => {
       const friend = levelOf(state).friends![event.friend];
       sound.play('claim');
       ui.say(`${friend.name} joined you! ${friend.joins}`);
+      break;
+    }
+    case 'relicFound': {
+      const relic = levelOf(state).relics![event.relic];
+      sound.play('claim');
+      ui.say(`You found ${relic.name}! ${relic.text}`);
       break;
     }
     case 'studied':

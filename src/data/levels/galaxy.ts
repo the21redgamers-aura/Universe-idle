@@ -151,6 +151,7 @@ export const GALAXY: LevelDef = {
   friends: FRIENDS,
   research: RESEARCH,
   extraTab: 'Friends',
+  next: 'universe',
   arrival: {
     captions: ['The whole solar system. All yours.', 'Wait. Keep going.', 'That dot in the corner? That was everything.', 'Next Door already saw you coming.'],
     button: 'Say hi. Then bonk.',

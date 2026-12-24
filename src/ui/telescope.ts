@@ -370,7 +370,7 @@ function drawMap(levelId: string, paper: Paper, skipHome: boolean): HTMLCanvasEl
   for (const { draw, look } of map.backdrop) {
     if (skipHome && look.startsWith('home')) continue;
     const tint = { arm: 'pink', sun: 'yellow', home: 'blue', 'home-land': 'green' }[look];
-    ctx.globalAlpha = look === 'arm' ? 0.25 : 1;
+    ctx.globalAlpha = look === 'arm' ? 0.25 : look === 'grid' ? 0.1 : 1;
     paint(ctx, doodle(draw, 'gray', 1.5), 0, tint && COLORS[tint as keyof typeof COLORS]);
   }
   ctx.globalAlpha = 1;

@@ -58,6 +58,9 @@ export function isEarned(state: GameState, { need }: AchievementDef): boolean {
     && run.research.length >= (need.research ?? 0)
     && (!need.researchBranch || Boolean(levelOf(state).research?.some((_, i) => nextTopic(state, i) === null)))
     && (!need.unusedIdeas || (Boolean(progress.unlocked.research) && ideasLeft(state) >= need.unusedIdeas))
+    && progress.relics.length >= (need.relics ?? 0)
+    && progress.carried.length >= (need.carried ?? 0)
+    && progress.carried.length <= (need.carriedAtMost ?? Infinity)
     && (!need.postcardStars || postcardStars(state) >= need.postcardStars)
     && (!need.count || stats[need.count[0]] >= need.count[1])
     && (!need.savedSeconds || (Boolean(progress.unlocked.rates) && run.loot >= lootPerSec(state) * need.savedSeconds));

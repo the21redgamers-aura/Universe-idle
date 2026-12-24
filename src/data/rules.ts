@@ -93,6 +93,8 @@ export const RULES = {
     saveSeconds: 150,
     worthSaving: 3,
     showSeconds: 20,
+    /** Better relics are worth a hint from this much more strength. */
+    relicGain: 0.1,
   },
 
   /** How long the retirement scene takes, the first time and later. */

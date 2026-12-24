@@ -2,6 +2,7 @@
 import { beast, face, hats, HEAD, stickman, type Pose } from './figures.ts';
 import { doodle, type Doodle, type Pen } from './pen.ts';
 import { GALAXY_DEFENDERS } from './galaxy-places.ts';
+import { UNIVERSE_DEFENDERS } from './universe-places.ts';
 import { SPACE_DEFENDERS } from './space.ts';
 
 const person = (p: Pen, pose: Pose, hat?: () => void): void =>
@@ -27,7 +28,7 @@ function penguin(p: Pen, king = false): void {
 
 const DEFENDERS: Record<string, (p: Pen) => void> = {
   ...SPACE_DEFENDERS,
-  ...GALAXY_DEFENDERS,
+  ...GALAXY_DEFENDERS, ...UNIVERSE_DEFENDERS,
   // ---- Europe
   italy: (p) => {
     // A colander makes a fine helmet.

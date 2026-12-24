@@ -2,6 +2,7 @@
 import { hats, stickman } from './figures.ts';
 import { doodle, type Doodle, type Pen } from './pen.ts';
 import { GALAXY_ICONS } from './galaxy-places.ts';
+import { UNIVERSE_ICONS } from './universe-places.ts';
 import { SPACE_ICONS } from './space.ts';
 import { WEAPON_ART } from './weapons.ts';
 
@@ -58,7 +59,7 @@ const ICONS = {
   mongolia: (p: Pen) => { p.blob([-32, 24, -32, 0, -22, -12, 0, -22, 22, -12, 32, 0, 32, 24, 0, 27]).line([-32, 0, 32, 0], { ink: 'red' }).shape([-8, 25, -8, 5, 8, 5, 8, 25], { fill: 'yellow' }).line([0, -22, 0, -32]).blob([0, -32, 12, -34, 12, -26, 0, -26], { fill: 'main', width: 2 }); },
   egypt: (p: Pen) => { p.shape([-34, 24, -4, -28, 26, 24]).shape([-4, -28, 26, 24, 36, 18, -4, -28], { fill: 'yellow' }).line([-24, 8, 16, 8], { width: 2 }).line([-15, -8, 7, -8], { width: 2 }).circle(26, -22, 7, { fill: 'yellow' }); },
   ...SPACE_ICONS,
-  ...GALAXY_ICONS,
+  ...GALAXY_ICONS, ...UNIVERSE_ICONS,
 } satisfies Record<string, (p: Pen) => void>;
 
 export type IconName = keyof typeof ICONS;

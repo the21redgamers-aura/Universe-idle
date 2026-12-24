@@ -26,3 +26,12 @@ export const GALAXY_MOVES: MoveDef[] = [
   { id: 'rodeo', weapon: 7, owned: 5, name: 'Rodeo', text: 'Eight seconds of holding on. Everyone else runs faster.', cooldown: 900, effect: { frenzySeconds: 5 }, say: 'Yee-haw! The whole army is in a hurry.' },
   { id: 'highSpeed', weapon: 9, owned: 2, name: 'High Speed', text: 'Chef Spiral turns the whisk all the way up.', cooldown: 480, effect: { hitSeconds: 20 }, say: 'WHIRRR. There is some planet on the ceiling.' },
 ];
+
+export const UNIVERSE_MOVES: MoveDef[] = [
+  { id: 'meetYourOpposite', weapon: 0, owned: 25, name: 'Meet Your Opposite', text: 'Someone hands an Antimatter Pebble to a normal one. Stand back.', cooldown: 120, effect: { hitSeconds: 6 }, say: 'They met. They did not get along.' },
+  { id: 'heavyPockets', weapon: 1, owned: 25, name: 'Heavy Pockets', text: 'Big Thud leans on his hammer, and everybody\'s loot rolls over.', cooldown: 600, effect: { lootSeconds: 20 }, say: 'Loot rolls downhill. You are downhill.' },
+  { id: 'yesterdaysBonk', weapon: 2, owned: 25, name: 'Yesterday\'s Bonks', text: 'Every bonk you do now also happened yesterday.', cooldown: 240, effect: { feverSeconds: 6 }, say: 'You bonked them yesterday! Bonk now so it counts!' },
+  { id: 'lostAndFound', weapon: 3, owned: 25, name: 'Empty the Bag', text: 'Mister Tidy empties the vacuum bag. There is a supply drop in it.', cooldown: 1800, effect: { drop: true }, say: 'Two moons, a sock, and that!' },
+  { id: 'strike', weapon: 7, owned: 5, name: 'Strike!', text: 'Ten planets go down, and everyone wants to go next.', cooldown: 900, effect: { frenzySeconds: 5 }, say: 'STRIKE! The whole army wants a turn.' },
+  { id: 'pressEverything', weapon: 9, owned: 2, name: 'Press Everything', text: 'Uncle Click presses all the buttons at once.', cooldown: 480, effect: { hitSeconds: 20 }, say: 'Click click click click. Something exploded. Good something.' },
+];

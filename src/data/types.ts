@@ -187,6 +187,33 @@ export interface ResearchBranch {
   topics: TopicDef[];
 }
 
+/** What a relic does. The first ones change how weapons add up, the rest is the same as anywhere. */
+export interface RelicEffect extends Bonus {
+  /** The first so many weapons are so many times as strong. */
+  firstWeapons?: [count: number, mult: number];
+  /** Team-ups count this many times. */
+  teamUps?: number;
+  /** Captains make their weapons this strong, instead of the usual. */
+  captains?: number;
+  /** The whole army, for each kind of weapon you own. */
+  perKind?: number;
+  /** Weapons with at least so many owned are so many times as strong. */
+  crowd?: [owned: number, mult: number];
+  /** The weapon that brings in the most. */
+  bestWeapon?: number;
+  /** Each bonk also earns this share of a second of loot. */
+  bonkShare?: number;
+}
+
+/** A thing you find in a place and keep. Only a few fit in your pockets at a time. */
+export interface RelicDef {
+  place: string;
+  name: string;
+  text: string;
+  effect: RelicEffect;
+  story: string;
+}
+
 /** What a perk does. Several perks can carry the same effect. */
 export interface PerkEffect extends Bonus {
   startOwned?: number[];
@@ -194,6 +221,7 @@ export interface PerkEffect extends Bonus {
   loyalCaptains?: boolean;
   quartermaster?: boolean;
   extraIdeas?: number;
+  extraPockets?: number;
   extraDropSeconds?: number;
   offlineHours?: number;
   autoDefend?: boolean;
@@ -280,6 +308,10 @@ export interface AchievementNeed {
   research?: number;
   researchBranch?: boolean;
   unusedIdeas?: number;
+  relics?: number;
+  /** Relics in your pockets right now. */
+  carried?: number;
+  carriedAtMost?: number;
   /** Any other counter in the stats, and how high it has to be. */
   count?: ['movesUsed' | 'perfectMoves' | 'postcardsPlayed', number];
   /** Stars in this level's Scrapbook. */
@@ -310,6 +342,10 @@ export interface LevelDef {
   invaders?: InvaderDef;
   /** Who joins you, one for every place, in the order of the places. */
   friends?: FriendDef[];
+  /** What you find, one in every place, in the order of the places. */
+  relics?: RelicDef[];
+  /** How many relics fit at a time. */
+  pockets?: number;
   research?: ResearchBranch[];
   /** What the tab for this level's own rule is called. */
   extraTab?: string;

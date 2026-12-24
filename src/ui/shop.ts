@@ -2,7 +2,7 @@
 import { buyOffer, buyWeaponMode } from '../engine/actions.ts';
 import { RULES } from '../data/rules.ts';
 import {
-  buyCount, globalMult, mightGain, bestDeal, might, nextMilestone, offers, perkTotals, weaponCost, weaponMight, weaponUnlocked,
+  buyCount, captainMult, globalMult, mightGain, bestDeal, might, nextMilestone, offers, perkTotals, weaponCost, weaponMight, weaponUnlocked,
   type BuyMode, type Offer,
 } from '../engine/formulas.ts';
 import { formatPercent } from '../engine/num.ts';
@@ -59,8 +59,6 @@ export function createShop(ui: Ui): Part {
   modes.setAttribute('role', 'group');
   modes.setAttribute('aria-label', 'How many to buy');
 
-  const { numbers } = levelOf(ui.game.state);
-  const stronger = formatPercent(numbers.captainMult - 1);
   const switchButton = (label: string, key: 'captainsOn' | 'quartermasterOn', card: () => string[]): HTMLButtonElement => {
     const element = button('switch', () => {
       const { settings } = ui.game.state;
@@ -71,7 +69,7 @@ export function createShop(ui: Ui): Part {
     return element;
   };
   const captainsSwitch = switchButton('Captains', 'captainsOn', () => [
-    `Turns all captains on or off at once. They buy when one weapon costs ${formatPercent(ui.game.state.settings.captainShare)} of your loot or less. You can change that on the Captains tab. The ${stronger} strength they give stays either way.`,
+    `Turns all captains on or off at once. They buy when one weapon costs ${formatPercent(ui.game.state.settings.captainShare)} of your loot or less. You can change that on the Captains tab. The ${formatPercent(captainMult(ui.game.state) - 1)} strength they give stays either way.`,
   ]);
   const quartermasterSwitch = switchButton(buyerName(ui.game.state), 'quartermasterOn', () => [
     `Buys upgrades, team-ups and captains for you when they cost ${formatPercent(ui.game.state.settings.quartermasterShare)} of your loot or less. You can change that on the Captains tab.`,
@@ -191,7 +189,7 @@ class WeaponCard {
       title: weapon.captain,
       lines: [
         weapon.captainNote ? `(${weapon.captainNote})` : '',
-        `Makes ${weapon.plural} ${formatPercent(levelOf(ui.game.state).numbers.captainMult - 1)} stronger and buys them for you, even while you are away.`,
+        `Makes ${weapon.plural} ${formatPercent(captainMult(ui.game.state) - 1)} stronger and buys them for you, even while you are away.`,
         ui.game.state.settings.captainsOn ? '' : 'All captains are on a break right now. The Captains button wakes them up.',
         `Click to turn the shopping ${ui.game.state.run.captainOn[i] ? 'off' : 'on'}. The strength stays either way.`,
       ],

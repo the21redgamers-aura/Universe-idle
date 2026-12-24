@@ -19,6 +19,7 @@ export type GameEvent =
   | { type: 'worldLost'; position: number }
   | { type: 'worldRetaken'; position: number }
   | { type: 'friendJoined'; friend: number }
+  | { type: 'relicFound'; relic: number }
   | { type: 'studied'; topic: string }
   | { type: 'unlocked'; id: UnlockId };
 

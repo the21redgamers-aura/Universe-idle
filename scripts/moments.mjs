@@ -41,6 +41,9 @@ const SPACE_LATE = { level: 'solar', weapons: [160, 150, 130, 110, 90, 70, 50, 3
 const GALAXY = { level: 'galaxy', weapons: [70, 55, 40, 28, 14, 4], conquered: 5, loot: 5e6, captains: 4, upgrades: 2 };
 const GALAXY_LATE = { level: 'galaxy', weapons: [160, 150, 130, 110, 90, 70, 50, 32, 14, 3], conquered: 9, loot: 4e11, captains: 8, upgrades: 4, prestiges: 4, medals: 300, perks: ['starterSwarm', 'grant', 'galacticBusiness', 'shoppingOctopus'] };
 
+const UNIVERSE = { level: 'universe', weapons: [75, 60, 45, 30, 16, 5], conquered: 5, loot: 5e6, captains: 4, upgrades: 2 };
+const UNIVERSE_LATE = { level: 'universe', weapons: [160, 150, 130, 110, 90, 70, 50, 32, 14, 3], conquered: 9, loot: 4e11, captains: 8, upgrades: 4, prestiges: 4, medals: 300, perks: ['pebbleHandful', 'universalBusiness', 'fourthPocket', 'robotButler'] };
+
 export { codeFor, moment };
 export const MOMENTS = {
   start: {},
@@ -80,5 +83,13 @@ export const MOMENTS = {
   galaxyFriends: { state: () => moment(GALAXY), after: openTab('Friends') },
   galaxyLegends: { state: () => moment(GALAXY_LATE), after: openTab('Legends') },
   galaxyWon: { state: () => { const state = moment({ ...GALAXY_LATE, conquered: 12 }); state.progress.notesDone.world = false; return state; } },
+  universe: { state: () => moment({ level: 'universe' }) },
+  universeMiddle: { state: () => moment(UNIVERSE) },
+  universeLate: { state: () => moment(UNIVERSE_LATE) },
+  universeSiege: { state: () => { const state = moment({ ...UNIVERSE, conquered: 7 }); state.settings.autoSiege = false; return state; }, after: async (page) => { await page.locator('.siege-button').click(); } },
+  universeBoss: { state: () => { const state = moment({ ...UNIVERSE_LATE, conquered: 11 }); state.settings.autoSiege = false; return state; }, after: async (page) => { await page.locator('.siege-button').click(); } },
+  universeRelics: { state: () => moment(UNIVERSE_LATE), after: openTab('Relics') },
+  universeLegends: { state: () => moment(UNIVERSE_LATE), after: openTab('Legends') },
+  universeWon: { state: () => { const state = moment({ ...UNIVERSE_LATE, conquered: 12 }); state.progress.notesDone.world = false; return state; } },
   won: { state: () => { const state = moment({ ...LATE, conquered: 25 }); state.progress.notesDone.world = false; return state; } },
 };

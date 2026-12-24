@@ -228,7 +228,7 @@ const flask = (p: Pen, x: number, y: number, s = 1): void => { p.at(x, y, () => 
 const route = (p: Pen, dots: [number, number][]): void => { p.shape([-32, -24, 32, -26, 32, 24, -32, 26]).line(dots.flat(), { ink: 'faint', width: 2 }); for (const [x, y] of dots) p.at(x, y, () => star(p, 6)); };
 
 export const GALAXY_ICONS = {
-  galaxy: (p: Pen) => { p.oval(0, 0, 32, 20, { fill: 'main' }).curve([-26, 4, -10, 12, 16, 8, 24, -2, 8, -10, -10, -8, -12, 0, 0, 3], { ink: 'yellow', width: 3 }).dot(-18, -6, 1.8, 'paper').dot(20, 7, 1.8, 'paper').dot(12, -14, 1.8, 'paper'); },
+  galaxy: (p: Pen) => { p.oval(0, 0, 32, 20, { fill: 'pink' }).curve([-26, 4, -10, 12, 16, 8, 24, -2, 8, -10, -10, -8, -12, 0, 0, 3], { ink: 'yellow', width: 3 }).dot(-18, -6, 1.8, 'paper').dot(20, 7, 1.8, 'paper').dot(12, -14, 1.8, 'paper'); },
   starMedal: (p: Pen) => { p.shape([-14, -40, -4, -40, 4, -12, -4, -8], { fill: 'green' }).shape([14, -40, 4, -40, -4, -12, 4, -8], { fill: 'main' }).at(0, 9, () => star(p, 24)); },
   idea: (p: Pen) => { p.blob([-13, -2, -15, -18, 0, -29, 15, -18, 13, -2, 7, 8, 7, 14, -7, 14, -7, 8], { fill: 'yellow' }).line([-7, 19, 7, 19]).line([-5, 24, 5, 24]); },
   lab: (p: Pen) => flask(p, 0, 0, 1.1),

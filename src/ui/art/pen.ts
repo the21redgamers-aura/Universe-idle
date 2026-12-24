@@ -235,9 +235,13 @@ const COLORS_GALAXY: Colors = {
   blue: '#a9d4ff', red: '#ff9fb2', gray: '#dfd8ec', yellow: '#ffe07a', green: '#8fe8c0',
   paper: '#231a38', pink: '#c987bb', faint: '#6d5f8c',
 };
-/** White notebook paper, a chalkboard, black construction paper, or purple paper for the galaxy. */
-export type Paper = 'light' | 'dark' | 'space' | 'galaxy';
-const PAPERS: Record<Paper, Colors> = { light: COLORS_LIGHT, dark: COLORS_DARK, space: COLORS_SPACE, galaxy: COLORS_GALAXY };
+const COLORS_UNIVERSE: Colors = {
+  blue: '#dcecff', red: '#ff9a8a', gray: '#e6eefb', yellow: '#ffe27a', green: '#8fe3c4',
+  paper: '#12346b', pink: '#e39ac4', faint: '#5f82bd',
+};
+/** White notebook paper, a chalkboard, black construction paper, purple paper for the galaxy, a blueprint for the universe. */
+export type Paper = 'light' | 'dark' | 'space' | 'galaxy' | 'universe';
+const PAPERS: Record<Paper, Colors> = { light: COLORS_LIGHT, dark: COLORS_DARK, space: COLORS_SPACE, galaxy: COLORS_GALAXY, universe: COLORS_UNIVERSE };
 
 /** Real colors for the canvas. SVG uses the CSS variables with the same names. */
 export const COLORS: Colors = { ...COLORS_LIGHT };

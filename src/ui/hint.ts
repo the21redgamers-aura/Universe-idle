@@ -3,8 +3,8 @@ import { RULES } from '../data/rules.ts';
 import { TRAINING } from '../data/training.ts';
 import { canBuyPerk } from '../engine/actions.ts';
 import {
-  armySiegeShare, atCapital, canPrestige, currentTarget, ideasLeft, isGoodTimeToRetire, levelIsDone, lootPerSec, medalMult, medalsFor, medalsToSpend, might, mightGain, nextTopic,
-  offers, runWithOffer, siegeSeconds, stanceOf, trainingCost, trainingToBuy, weakSpotDamage, weaponCost, weaponUnlocked,
+  armySiegeShare, atCapital, bestRelics, canPrestige, currentTarget, ideasLeft, isGoodTimeToRetire, levelIsDone, lootPerSec, medalMult, medalsFor, medalsToSpend, might, mightGain, nextTopic,
+  offers, runWithOffer, siegeSeconds, stanceOf, strengthWith, trainingCost, trainingToBuy, weakSpotDamage, weaponCost, weaponUnlocked,
 } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import { levelOf, type GameState } from '../engine/state.ts';
@@ -67,6 +67,16 @@ export function bestHint(state: GameState): Hint {
     if (branch >= 0) {
       const topic = nextTopic(state, branch)!;
       return { text: `You have ${count(state, left, 'Idea')} for the Lab. For example "${topic.name}": ${topic.text}`, point: [`#topic-${topic.id}`, '.tab-extra'] };
+    }
+  }
+
+  if (progress.unlocked.relics) {
+    const best = bestRelics(state);
+    const gain = strengthWith(state, best) / strengthWith(state, progress.carried) - 1;
+    const missing = best.find((place) => !progress.carried.includes(place));
+    if (missing && gain >= RULES.hint.relicGain) {
+      const nameOf = (place: string): string => level.relics!.find((relic) => relic.place === place)!.name;
+      return { text: `Guy's pockets could be better. ${best.map(nameOf).join(', ')}: together they make your army hit ${formatPercent(gain)} harder ${atCapital(state) ? 'against this wall' : 'right now'}.`, point: [`#relic-${missing}`, '.tab-extra'] };
     }
   }
 

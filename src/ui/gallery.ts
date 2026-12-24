@@ -6,6 +6,7 @@ import { defenderArt, gregoryArt } from './art/defenders.ts';
 import { ALL_ICONS, icon } from './art/icons.ts';
 import { captainArt, finaleArt, projectileArt, weaponArt } from './art/looks.ts';
 import { toSvg, type Doodle } from './art/pen.ts';
+import { RELIC_IDS, relicArt } from './art/relics.ts';
 import { saucerArt, visitorArt, wavingArt } from './art/space.ts';
 import { gagArt, wallArt } from './art/walls.ts';
 
@@ -32,6 +33,7 @@ for (const { id, name, weapons, continents } of Object.values(LEVELS)) {
   const capitals = territories.filter((t) => t.wall);
   section('Walls', [...capitals.map((t): [string, Doodle, string] => [t.wall!, wallArt(t.id), 'g-wall']), ...capitals.map((t): [string, Doodle, string] => [`${t.name} gag`, gagArt(t.id), 'g-item'])]);
 }
+section('Relics', RELIC_IDS.map((id) => [id, relicArt(id), 'g-item']));
 section('Special guests', [['Emperor Gregory', gregoryArt(), 'g-troop'], ['Visitor', visitorArt(), 'g-troop'], ['Waving', wavingArt(), 'g-troop'], ['Saucer', saucerArt(), 'g-troop']]);
 section('Scrapbook', ALL_BITS.map((name) => [name, bitArt(name), 'g-item']));
 section('Icons and perks', ALL_ICONS.map((name) => [name, icon(name), 'g-item']));

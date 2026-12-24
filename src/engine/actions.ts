@@ -5,7 +5,7 @@ import { RULES } from '../data/rules.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import {
   atCapital, bonkValue, buyCount, canPrestige, chanceHelps, conquestOrder, conquestMult, crateMult, currentTarget, feverMult, fullWall, ideasLeft, landingGift, landingTarget,
-  levelIsDone, lootPerSec, medalsFor, medalsToSpend, might, moveReady, nextTopic, nukeReady, offers, perkTotals, retakeHealth, siegeSeconds, special, stanceOf, trainingCost, unitGains, weaponCost, weaponCostMult,
+  levelIsDone, lootPerSec, medalsFor, medalsToSpend, might, moveReady, nextTopic, nukeReady, offers, perkTotals, pockets, retakeHealth, siegeSeconds, special, stanceOf, trainingCost, unitGains, weaponCost, weaponCostMult,
   weakSpotDamage, weaponUnlocked, type BuyMode, type Offer,
 } from './formulas.ts';
 import { between, type Rng } from './rng.ts';
@@ -407,6 +407,32 @@ export function study(state: GameState, branch: number, emit: EventSink = ignore
 export function forgetAll(state: GameState): boolean {
   if (state.run.research.length === 0 || state.run.siege) return false;
   state.run.research = [];
+  return true;
+}
+
+// ---------------------------------------------------------------- relics
+
+/** Every place you ever took had something lying around. It goes right into a pocket while there is room. */
+export function findRelics(state: GameState, emit: EventSink = ignoreEvents): void {
+  const { relics } = levelOf(state);
+  const { run, progress } = state;
+  if (!relics) return;
+  for (let position = 0; position < run.conquered; position++) {
+    const { place } = relics[position];
+    if (progress.relics.includes(place)) continue;
+    progress.relics.push(place);
+    if (progress.carried.length < pockets(state) && !run.siege) progress.carried = [...progress.carried, place];
+    emit({ type: 'relicFound', relic: position });
+  }
+}
+
+/** Put a relic in a pocket, or take it out. With full pockets it swaps with the one carried the longest. Not during a siege. */
+export function carryRelic(state: GameState, place: string): boolean {
+  const { progress, run } = state;
+  if (!progress.relics.includes(place) || run.siege) return false;
+  progress.carried = progress.carried.includes(place)
+    ? progress.carried.filter((other) => other !== place)
+    : [...progress.carried.slice(progress.carried.length < pockets(state) ? 0 : 1), place];
   return true;
 }
 
