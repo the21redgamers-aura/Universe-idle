@@ -137,6 +137,13 @@ export const poofArt = once(() => doodle((p) => {
 export const flagArt = once(() => doodle((p) => {
   p.line([0, 0, 0, -62], { width: 3.4 }).blob([0, -62, 14, -67, 28, -60, 42, -65, 40, -40, 26, -36, 14, -42, 0, -37]);
 }, 'red'));
+/** The flag that goes into the ground of a place you took: a rock on a big sheet. */
+export const ourFlagArt = once(() => doodle((p) => {
+  p.line([0, 4, 0, -118], { width: 5 }).circle(0, -121, 4, { fill: 'yellow' });
+  p.blob([1, -115, 24, -121, 48, -112, 74, -118, 71, -92, 73, -70, 48, -64, 24, -72, 1, -66], { fill: 'yellow' });
+  p.shape([26, -84, 24, -98, 34, -106, 47, -103, 51, -90, 41, -80], { fill: 'paper' }).line([34, -106, 37, -94, 51, -90], { width: 2 }).line([37, -94, 26, -84], { width: 2 });
+  p.blob([-13, 3, -9, -6, 0, -9, 10, -6, 14, 3, 0, 5], { fill: 'faint' });
+}));
 export const spoonGuyArt = once(() => doodle((p) => {
   stickman(p, { front: [26, -54], back: [14, -40], lean: 8, face: 'worried' });
   p.at(26, -54, () => p.line([-10, 6, 10, -8], { width: 3 }).oval(17, -13, 8, 5.5, { fill: 'paper' }));

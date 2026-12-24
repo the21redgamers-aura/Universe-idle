@@ -8,7 +8,7 @@ import { generationOf, levelOf, type GameState } from '../engine/state.ts';
 import { defenderArt, friendArt, guardArt } from './art/defenders.ts';
 import { COLORS, WOBBLE_FRAMES, wobbleFrame, type Doodle } from './art/pen.ts';
 import {
-  burstArt, crateArt, flagArt, gooseArt, guyArt, looksOf, poofArt, spoonGuyArt,
+  burstArt, crateArt, flagArt, gooseArt, guyArt, looksOf, ourFlagArt, poofArt, spoonGuyArt,
   starArt, type GuyPose, type Looks,
 } from './art/scene.ts';
 import { handArt } from './art/icons.ts';
@@ -35,6 +35,12 @@ const WEAK_KEYS = 'FJDKSLAG';
 /** Bonk words come at most this often. */
 const WORD_GAP_MS = 420;
 const MAX_EFFECTS = 40;
+/** What happens when a place is yours: how long the flag stands, how long they jump, and the paper in the air. */
+const PARTY = {
+  dropMs: 230, flagMs: 2100, foldMs: 260, jumpMs: 1500, paperMs: 2300, papers: 34, capitalPapers: 70,
+  /** Places that fall faster than this one after the other only get the flag. */
+  calmMs: 3500,
+};
 /** Stands in for the id of a world while someone else sits on it. */
 const INVADERS = 'invaders';
 const REBELS = 'rebels';
@@ -177,6 +183,8 @@ export class Battlefield {
   /** What the ruler threw, and what happened to it: 0 is still coming, or when Guy hit it. */
   private lunch: { art: Doodle; born: number; back: number; spin: number } | null = null;
   private nextLunch = 0;
+  /** The last place that was taken. */
+  private won = { at: -1e9, big: false, party: false };
   private machineHit = { at: -1e9, big: false };
 
   private held: { id: number; x: number; y: number } | null = null;
@@ -666,6 +674,7 @@ export class Battlefield {
       if (event.type === 'captured' && (event.how === 'nuke' || event.capital)) {
         this.add({ kind: 'poof', x: this.width * 0.8, y: this.height * GROUND, vx: 0, vy: -6, size: this.height * 0.5, turn: 0, life: 1100 });
       }
+      if (event.type === 'captured') this.won = { at: now, big: event.capital, party: now - this.won.at > PARTY.calmMs };
       this.squad.leftAt = now;
       this.leaving = [...this.leaving, this.squad].slice(-2);
       this.squad = null;
@@ -826,6 +835,7 @@ export class Battlefield {
     if (started) this.drawView();
     if (started && !scene) this.drawAir();
     if (started) this.drawEnemies(frame);
+    if (started) this.drawOurFlag(frame);
     this.drawArmy(frame);
     if (this.now - this.stampede < 1700) this.drawStampede(frame);
     if (started) this.drawCaptains(frame);
@@ -837,6 +847,7 @@ export class Battlefield {
     this.drawDrop(frame);
     this.drawRaid(frame, dt);
     this.drawEffects(frame, dt);
+    this.drawPaper();
     if (started) this.drawTalk();
     ctx.restore();
     if (scene) {
@@ -1055,6 +1066,7 @@ export class Battlefield {
     const frenzy = this.state.run.frenzy > 0;
     const bounce = this.motion.still ? 0 : frenzy ? 0.12 : 0.035;
     const speed = frenzy ? 2.6 : 1;
+    const joy = this.joy();
     const drawSlot = (slot: Slot, baseY: number): void => {
       const x = front - slot.x * this.unit * (weapons[slot.weapon].flies ? this.pack.air : this.pack.ground);
       if (x < -this.unit * 1.2) return;
@@ -1063,7 +1075,8 @@ export class Battlefield {
       const sinceHop = (this.now - (this.hops[slot.weapon] ?? -1e9)) / 260;
       const hop = sinceHop < 1 && !this.motion.still ? Math.sin(sinceHop * Math.PI) * 0.22 : 0;
       const scale = (this.unit / 100) * (weapons[slot.weapon].size ?? 1) * (1 - slot.row * 0.035);
-      const up = (wave * bounce + hop) * this.unit;
+      const jump = joy * Math.abs(Math.sin(this.now / 150 + slot.phase * TAU)) * 0.34;
+      const up = (wave * bounce + hop + jump) * this.unit;
       const flies = weapons[slot.weapon].flies ?? false;
       this.put(art, x, baseY - up - (flies ? slot.y * this.unit : 0), scale, (frame + Math.floor(slot.phase * 3)) % WOBBLE_FRAMES, {
         fade: Math.min(4, slot.row), stretch: 1 + hop * 0.35, lift: flies ? 0 : slot.y * this.unit, depth: slot.row * this.unit * ROW_BACK,
@@ -1073,6 +1086,55 @@ export class Battlefield {
     const rows = ground.length > 0 ? ground[0].row : 0;
     for (const slot of air) drawSlot(slot, groundY - this.unit * (AIR_BASE + rows * ROW_STEP * (this.scene() ? 0.35 : 1)));
     for (const slot of ground) drawSlot(slot, groundY);
+  }
+
+  /** How happy everybody is about the place they just took: 1 at first, then less. */
+  private joy(): number {
+    const since = this.now - this.won.at;
+    return !this.won.party || this.motion.still || since > PARTY.jumpMs ? 0 : 1 - since / PARTY.jumpMs;
+  }
+
+  /** It drops out of the sky, stands there for a moment, and gets folded for the next place. */
+  private drawOurFlag(frame: number): void {
+    const since = this.now - this.won.at;
+    if (since > PARTY.flagMs) return;
+    const { still } = this.motion;
+    const fall = still ? 0 : (1 - clamp(since / PARTY.dropMs, 0, 1) ** 2) * this.height * 0.9;
+    const landed = since - PARTY.dropMs;
+    const squash = still || landed < 0 || landed > 420 ? 0 : Math.cos(landed / 48) * Math.exp(-landed / 110) * 0.28;
+    const fold = still ? 1 : 1 - easeOut(clamp((since - PARTY.flagMs + PARTY.foldMs) / PARTY.foldMs, 0, 1));
+    if (fold <= 0.02) return;
+    const wave = still ? 0 : Math.sin(this.now / 210) * 0.045;
+    const scale = (this.height * (this.won.big ? 0.62 : 0.5)) / 125;
+    this.put(ourFlagArt(), this.width * 0.53, this.height * GROUND - fall, scale * fold, frame, { stretch: 1 - squash, turn: wave, depth: this.unit * 0.25 });
+  }
+
+  /** Bits of paper in the air. Where each one is follows from the time, so there is nothing to keep. */
+  private drawPaper(): void {
+    const since = this.now - this.won.at;
+    if (!this.won.party || this.motion.still || since > PARTY.paperMs) return;
+    const { ctx } = this;
+    const inks = [COLORS.blue, COLORS.yellow, COLORS.red, COLORS.green];
+    const t = since / 1000;
+    const unit = this.height / 400;
+    const count = this.won.big ? PARTY.capitalPapers : PARTY.papers;
+    ctx.globalAlpha = clamp((PARTY.paperMs - since) / 700, 0, 1);
+    for (let i = 1; i <= count; i++) {
+      const own = (salt: number): number => Math.abs(Math.sin(i * 12.9898 + salt) * 43758.5453) % 1;
+      // Thrown up from the flag, then slowly down like paper does.
+      const out = (1 - Math.exp(-t * 3)) * (own(1) - 0.5) * this.width * 0.62;
+      const up = (1 - Math.exp(-t * 4.2)) * (0.45 + own(2) * 0.75) * this.height * 0.62;
+      const down = t * t * (34 + own(3) * 40) * unit;
+      const size = (10 + own(4) * 8) * unit;
+      ctx.save();
+      ctx.translate(this.width * 0.56 + out + Math.sin(t * 4 + i) * 9 * unit, this.height * (GROUND - 0.12) - up + down);
+      ctx.rotate(own(5) * TAU + t * (own(6) - 0.5) * 7);
+      ctx.scale(1, Math.cos(t * (4 + own(7) * 5) + i));
+      ctx.fillStyle = inks[i % inks.length];
+      ctx.fillRect(-size / 2, -size * 0.32, size, size * 0.64);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
   }
 
   private drawGuy(frame: number): void {
@@ -1100,7 +1162,11 @@ export class Battlefield {
     }
     this.drawFriend(unit, frame);
     const breathe = this.motion.still ? 0 : Math.sin(this.now / 420) * 0.012;
-    this.put(guyArt(this.looks, pose, lookOf(this.state.levelId).space), x, this.height * GROUND, unit / 100, frame, {
+    // Nobody bonks right now, so there is time to hold up the rock.
+    const joy = pose === 'idle' ? this.joy() : 0;
+    if (joy > 0) pose = 'lift';
+    const jump = joy * Math.abs(Math.sin(this.now / 170)) * unit * 0.22;
+    this.put(guyArt(this.looks, pose, lookOf(this.state.levelId).space), x, this.height * GROUND - jump, unit / 100, frame, {
       stretch: pose === 'idle' ? 1 + breathe : stretch,
     });
   }

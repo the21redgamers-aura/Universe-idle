@@ -5,7 +5,7 @@ import { rngFor } from '../src/engine/rng.ts';
 import { fromCode, migrate, SaveFolder, toCode } from '../src/engine/save.ts';
 import { SAVE_VERSION, type GameState } from '../src/engine/state.ts';
 import { tick } from '../src/engine/tick.ts';
-import { FakeStore, game } from './helpers.ts';
+import { FakeStore, game, N } from './helpers.ts';
 
 /** A game that has been through a bit of everything. */
 function busyGame(): GameState {
@@ -149,6 +149,14 @@ describe('save folder', () => {
 });
 
 describe('backup codes', () => {
+  it('drop a siege that has no wall in front of it, and keep a real one', () => {
+    const siege = { damage: 5, left: 20, total: 60, bonks: 1 };
+    const field = game((s) => { s.run.conquered = 1; s.run.siege = { ...siege }; });
+    expect(fromCode(toCode(field)).run.siege).toBeNull();
+    const wall = game((s) => { s.run.conquered = N.capitals[0]; s.run.siege = { ...siege }; });
+    expect(fromCode(toCode(wall)).run.siege).toEqual(siege);
+  });
+
   it('survive copy and paste, even with line breaks', () => {
     const s = busyGame();
     const code = toCode(s);

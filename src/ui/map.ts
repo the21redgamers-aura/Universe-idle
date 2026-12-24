@@ -136,6 +136,7 @@ export function createMap(ui: Ui): Part {
       setHidden(next, open.length < 2);
       drawChoices(next, open, target?.id ?? '');
 
+      const known = drawnFor !== '';
       const key = `${state.run.order.join()}/${state.progress.firstCapitalDone}/${state.run.start}/${state.run.conquered}/${state.run.lost}/${state.run.rebels}`;
       if (key === drawnFor) return;
       drawnFor = key;
@@ -144,6 +145,8 @@ export function createMap(ui: Ui): Part {
         const node = lands.get(territory.id)!;
         const taken = territory.position < state.run.conquered;
         const now = territory === target;
+        // Only one that was taken just now plops, not all of them when the page opens.
+        setClass(node, 'fresh', known && taken && (territory.position === state.run.conquered - 1));
         setClass(node, 'taken', taken);
         setClass(node, 'target', now);
         setClass(node, 'open', !now && open.includes(territory));

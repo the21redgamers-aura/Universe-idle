@@ -15,7 +15,7 @@ import { RAID } from '../data/raids.ts';
 import { ENDINGS, HANDS } from '../data/types.ts';
 import { RULES } from '../data/rules.ts';
 import { LEVELS } from '../data/levels/index.ts';
-import { pockets } from './formulas.ts';
+import { atCapital, pockets } from './formulas.ts';
 import { MAX_DROP_SECONDS, newGame, newRun, SAVE_VERSION, type GameState, type Parked, type Progress, type RunState } from './state.ts';
 
 /** The part of localStorage we use. Tests pass a fake one. */
@@ -242,6 +242,8 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   progress.relics = relics.map((relic) => relic.place).filter((place) => progress.relics.includes(place));
   progress.carried = [...new Set(progress.carried)].filter((place) => progress.relics.includes(place)).slice(0, pockets({ ...state, levelId }));
   if (run.loot < 0 || run.earned < 0) throw new Error(`${path}.run.loot is negative`);
+  // No wall, no siege: the picture would look for one.
+  if (!atCapital({ ...state, levelId } as GameState)) run.siege = null;
   checkOrder({ ...state, levelId } as GameState);
   const stances = ['attack', 'defend', 'loot'];
   const { rebellions } = LEVELS[levelId];
