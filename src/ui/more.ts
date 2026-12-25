@@ -249,7 +249,7 @@ function statRows(state: GameState): [string, string][] {
   }
   if (invaders && unlocked.stance) rows.push([`${invaders.name} sent home`, n(stats.landingsBlocked)], [`${capitalized(placeWord[1])} taken back`, n(stats.worldsRetaken)]);
   if (state.secrets.length > 0) rows.push(['Little things found on the maps', `${state.secrets.length} of ${SECRETS.length}`]);
-  if (state.stunts.length > 0) rows.push(['Different things that went off in front of a place', `${state.stunts.length} of ${Object.keys(STUNTS).length}`]);
+  if (state.stunts.length > 0) rows.push(['Different things that went off in front of a place', `${state.stunts.length} of ${Object.keys(STUNTS).length}${state.stats.stuntsPerfect > 0 ? `, ${number(state, state.stats.stuntsPerfect)} times perfectly` : ''}`]);
   if (state.golden.length > 0) rows.push(['Golden weapons', `${state.golden.length} (+${formatPercent(goldenMult(state) - 1)} loot and might)`]);
   if (state.progress.fastest > 0) rows.push([`Fastest ${levelOf(state).name}`, formatTime(state.progress.fastest)]);
   return rows;

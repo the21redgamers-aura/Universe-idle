@@ -14,24 +14,31 @@ export function stuntHere(state: GameState): StuntDef | null {
   return STUNTS[target.id] ?? null;
 }
 
-/** War Frenzy does not count, so nobody has to wait for it. */
-export const stuntDamage = (state: GameState): number => STUNT.armySeconds * might(state);
+/** How well it was done goes from 0 to 1. War Frenzy does not count, so nobody has to wait for it. */
+export const stuntDamage = (state: GameState, skill = 0): number => STUNT.armySeconds * (1 + (STUNT.best - 1) * skill) * might(state);
 
 /** One more bonk on it. True when that was the last one it could take. */
-export function nudgeStunt(state: GameState, emit: EventSink = ignoreEvents): boolean {
-  const { run, stats } = state;
+export function nudgeStunt(state: GameState, emit: EventSink = ignoreEvents, skill = 0): boolean {
+  const { run } = state;
   if (!stuntHere(state)) return false;
   run.stuntHits += 1;
-  if (run.stuntHits < STUNT.bonks) return false;
-  const { id } = currentTarget(state)!;
-  const damage = stuntDamage(state);
+  return run.stuntHits >= STUNT.bonks && setOffStunt(state, currentTarget(state)!.id, skill, emit);
+}
+
+/** It goes off. False when it is not there any more: the place can fall while it is still in the air. */
+export function setOffStunt(state: GameState, id: string, skill: number, emit: EventSink = ignoreEvents): boolean {
+  const { run, stats } = state;
+  if (!stuntHere(state) || currentTarget(state)!.id !== id) return false;
+  const well = Math.min(1, Math.max(0, skill));
+  const damage = stuntDamage(state, well);
   run.stuntHits = 0;
   run.stuntIn = STUNT.restSeconds;
   stats.stunts += 1;
+  if (well >= STUNT.perfect) stats.stuntsPerfect += 1;
   const first = !state.stunts.includes(id);
   if (first) state.stunts.push(id);
   stats.stuntsSeen = state.stunts.length;
-  emit({ type: 'stunt', id, first, damage });
+  emit({ type: 'stunt', id, first, damage, perfect: well >= STUNT.perfect });
   dealDamage(state, damage, emit);
   return true;
 }

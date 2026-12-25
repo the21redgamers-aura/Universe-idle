@@ -241,6 +241,7 @@ export interface Stats {
   /** Things in front of a place that went off, and how many different ones. */
   stunts: number;
   stuntsSeen: number;
+  stuntsPerfect: number;
   /** Raids started, the snacks caught in them, and the most points in one. */
   raids: number;
   snacksCaught: number;
@@ -538,6 +539,7 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       secretsFound: 0,
       stunts: 0,
       stuntsSeen: 0,
+      stuntsPerfect: 0,
       raids: 0,
       snacksCaught: 0,
       bestRaid: 0,

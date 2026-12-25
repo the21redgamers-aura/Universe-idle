@@ -20,9 +20,21 @@ export const STUNT = {
   /** Bonks it takes, and seconds until there is a new one. */
   bonks: 7,
   restSeconds: 60,
-  /** The hit is worth this many seconds of the whole army. */
+  /** The hit is worth this many seconds of the whole army, and up to this many times that when it is done well. */
   armySeconds: 8,
+  best: 1.5,
+  /** Done this well, it counts as perfect. */
+  perfect: 0.9,
+  /** Bonking or shaking it: all of it within the first number of seconds is perfect, from the second on it is just a hit. */
+  fast: [2, 5],
+  /** Winding it up: seconds until it is full. After that it runs down again, and so on. */
+  windSeconds: 1.1,
 } as const;
+
+/** What a hand has to do to it. A plain click always works too, it just never gets better than a normal hit. */
+export type Hand = 'bonk' | 'hold' | 'pull' | 'shake';
+export const HANDS: Record<StuntDef['does'], Hand> = { roll: 'hold', drive: 'hold', toss: 'pull', rain: 'shake', chase: 'shake', burst: 'bonk' };
+export const HAND_WORDS: Record<Hand, string> = { bonk: 'Bonk it fast!', hold: 'Hold, then let go!', pull: 'Pull it back!', shake: 'Grab it and shake!' };
 
 /** Capitals have a wall, a ruler and flying lunch. That is plenty. */
 export const STUNTS: Record<string, StuntDef> = {

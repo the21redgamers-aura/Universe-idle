@@ -216,8 +216,8 @@ export const LESSONS: Lesson[] = [
   {
     id: 'stunts', title: 'The thing in front of a place',
     ready: (s) => stuntHere(s) !== null || s.stats.stunts > 0, used: (s) => s.stats.stunts > 0, stays: true,
-    note: (_, c) => `Something is standing between you and them. ${c.keyboard ? 'Click' : 'Tap'} it a few times and see what it does!`,
-    more: (_, c) => `In front of every place without a wall stands something that is easy to set off. ${STUNT.bonks} bonks right on it${c.keyboard ? ', or the T key,' : ''} and it goes off: a hit worth ${formatTime(STUNT.armySeconds)} of your whole army. After ${formatTime(STUNT.restSeconds)} there is a new one. Every place has its own.`,
+    note: () => `Something is standing between you and them. Some want to be bonked, some shaken, some pulled back. Give it a try!`,
+    more: (_, c) => `In front of every place without a wall stands something that is easy to set off. Hold it and let go when it is full, pull it back like a slingshot, shake it or bonk it: the words above it say which. ${STUNT.bonks} plain bonks${c.keyboard ? ', or the T key,' : ''} always work too. It is a hit worth ${formatTime(STUNT.armySeconds)} of your whole army, and ${formatTime(STUNT.armySeconds * STUNT.best)} when it is done perfectly. After ${formatTime(STUNT.restSeconds)} there is a new one. Every place has its own.`,
   },
   {
     id: 'souvenirs', title: 'Souvenirs',

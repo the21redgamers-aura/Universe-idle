@@ -245,7 +245,7 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
 
     if (player.raidPoints) {
       startRaid(state);
-      if (now % 0.25 < STEP) nudgeStunt(state, emit);
+      if (now % 0.25 < STEP) nudgeStunt(state, emit, 1);
       if (run.raidLeft > 0 && now % 1 < STEP) raidCatch(state, player.raidPoints / RAID.seconds, emit);
       buildMachine(state);
       if (now % 1 < STEP) buyPiece(state, emit);

@@ -4,7 +4,7 @@ import './ui/looks.css';
 import { DARES } from './data/dares.ts';
 import { RULES } from './data/rules.ts';
 import { raidCatch } from './engine/raids.ts';
-import { nudgeStunt } from './engine/stunts.ts';
+import { nudgeStunt, setOffStunt } from './engine/stunts.ts';
 import { STUNT, STUNTS } from './data/stunts.ts';
 import { RACE } from './data/race.ts';
 import { bonk, buyAllOffers, buyWeaponMode, claimDrop, returnLunch, hitChance, hitSaucer, ruleNotebook, endChallenge, startChallenge, wantsToRetire } from './engine/actions.ts';
@@ -95,10 +95,12 @@ const battlefield = new Battlefield(el('canvas', 'battlefield'), {
     sound.play(points === 0 ? 'goose' : points > 2 ? 'upgrade' : 'buy');
     return raidCatch(game.state, points, game.emit);
   },
-  nudge() {
+  nudge(skill) {
     const { stuntHits } = game.state.run;
-    if (!nudgeStunt(game.state, game.emit)) sound.play('nudge', (stuntHits + 1) / STUNT.bonks);
+    if (!nudgeStunt(game.state, game.emit, skill)) sound.play('nudge', (stuntHits + 1) / STUNT.bonks);
   },
+  setOff: (id, skill) => void setOffStunt(game.state, id, skill, game.emit),
+  wind: (climb) => sound.play('nudge', climb),
   slam: (count) => sound.play(count > 0 ? 'thud' : 'tap'),
   raidOver(raid) {
     const { stats } = game.state;
@@ -473,7 +475,7 @@ game.onEvent((event) => {
     }
     case 'stunt':
       sound.play(({ roll: 'thud', drive: 'thud', toss: 'mega', rain: 'poof', burst: 'poof', chase: 'thud' } as const)[STUNTS[event.id].does]);
-      sound.play('claim');
+      sound.play(event.perfect ? 'fanfare' : 'claim');
       if (event.first) ui.say(STUNTS[event.id].line);
       break;
     case 'megaBonk': {

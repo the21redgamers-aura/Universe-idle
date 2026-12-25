@@ -93,4 +93,5 @@ export const EARTH_ACHIEVEMENTS: AchievementDef[] = [
   { id: 'fiveGold', name: 'Heavy to Carry', text: 'Have 5 golden weapons on Earth.', need: { golden: 5 } },
   { id: 'whatDoesItDo', name: 'Curious Hands', text: 'Bonk the thing in front of a place until it goes off.', need: { count: ['stunts', 1] } },
   { id: 'chainReaction', name: 'It Was Like That When I Got Here', text: 'Set off 18 different things in front of places.', need: { count: ['stuntsSeen', 18] } },
+  { id: 'bullseye', name: 'I Meant to Do That', text: 'Set off 12 things in front of places perfectly.', need: { count: ['stuntsPerfect', 12] } },
 ];

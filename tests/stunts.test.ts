@@ -6,7 +6,7 @@ import type { GameEvent } from '../src/engine/events.ts';
 import { currentTarget } from '../src/engine/formulas.ts';
 import { rngFor } from '../src/engine/rng.ts';
 import { fromCode, toCode } from '../src/engine/save.ts';
-import { nudgeStunt, stuntDamage, stuntHere } from '../src/engine/stunts.ts';
+import { nudgeStunt, setOffStunt, stuntDamage, stuntHere } from '../src/engine/stunts.ts';
 import { tick } from '../src/engine/tick.ts';
 import { bitArt, hasBit } from '../src/ui/art/bits.ts';
 import { game, N } from './helpers.ts';
@@ -43,12 +43,31 @@ describe('the thing in front of a place', () => {
     expect(s.run.territoryDamage).toBe(0);
     expect(nudgeStunt(s, (event) => seen.push(event))).toBe(true);
     expect(s.run.territoryDamage).toBeCloseTo(damage);
-    expect(seen).toEqual([{ type: 'stunt', id, first: true, damage }]);
+    expect(seen).toEqual([{ type: 'stunt', id, first: true, damage, perfect: false }]);
     expect(s.stunts).toEqual([id]);
     expect(stuntHere(s)).toBe(null);
     expect(nudgeStunt(s)).toBe(false);
     for (let t = 0; t < STUNT.restSeconds + 1; t++) tick(s, 1, rngFor({ seed: 1 }));
     expect(stuntHere(s)).not.toBe(null);
+  });
+
+  it('hits harder the better it is done, and never less than a plain one', () => {
+    const [plain, perfect] = [0, 1].map((skill) => {
+      const s = at();
+      expect(setOffStunt(s, currentTarget(s)!.id, skill)).toBe(true);
+      expect(s.stats.stuntsPerfect).toBe(skill);
+      return s.run.territoryDamage;
+    });
+    expect(perfect / plain).toBeCloseTo(STUNT.best);
+  });
+
+  it('does nothing when the place fell while it was still in the air', () => {
+    const s = at();
+    const { id } = currentTarget(s)!;
+    s.run.conquered += 1;
+    arriveAtTarget(s);
+    expect(setOffStunt(s, id, 1)).toBe(false);
+    expect(s.stats.stunts).toBe(0);
   });
 
   it('is new in front of the next place', () => {

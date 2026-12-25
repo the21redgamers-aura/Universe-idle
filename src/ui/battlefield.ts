@@ -18,7 +18,7 @@ import { handArt } from './art/icons.ts';
 import { bitArt } from './art/bits.ts';
 import { machineBase, machineTool, toolSpot } from './art/machine.ts';
 import { NOT_SNACKS, RAID, SNACKS } from '../data/raids.ts';
-import { STUNT, STUNTS, type StuntDef } from '../data/stunts.ts';
+import { HAND_WORDS, HANDS, STUNT, STUNTS, type Hand } from '../data/stunts.ts';
 import { stuntHere } from '../engine/stunts.ts';
 import type { Catch, Raid, Slam, Snack } from '../engine/raids.ts';
 import { saucerArt, visitorArt } from './art/space.ts';
@@ -65,6 +65,10 @@ const GIANT = { x: 0.43, tall: 0.6, back: 0.6, units: 190, hopMs: 900, copies: 9
 /** The count over Guy's head, and the rock that comes down at the end of it. */
 /** The thing in front of a place: where it stands, how big it is, and how much it swells before it goes off. */
 const STAND = { x: 0.585, size: 0.62, swells: 0.55, hopEvery: 2600, locals: 5, many: 11 };
+/** The slingshot. Lengths in heights of the fight, `range` in widths: how far the hardest shot goes. `aims` is where the target walks up and down. */
+const SLING = { pull: 0.3, range: 0.56, gravity: 2.4, aims: [0.79, 0.1], aimMs: 1500, near: 0.35, off: 1.7, dots: 13, least: 0.18 };
+/** A press shorter than this is a click. */
+const CLICK = { ms: 200, px: 9 };
 const COMBO = { radius: 0.06, above: 1.28, closeFrom: 0.8, rock: 0.42, fallMs: 330, hopMs: 420, shakeMs: 260, wordX: 0.45, wordY: 0.47 };
 const ROW_BACK = 0.85;
 /** The line about rock, paper, scissors under it. */
@@ -105,9 +109,27 @@ interface Shot {
   mega?: boolean;
 }
 
+/** The thing in front of a place while a hand is on it. */
+interface Grip {
+  pointer: number;
+  id: string;
+  hand: Hand;
+  since: number;
+  fromX: number;
+  fromY: number;
+  x: number;
+  y: number;
+  /** Which way it is being shaken, and how far that way it got. */
+  way: number;
+  far: number;
+  /** The last notch that made a sound. */
+  notch: number;
+  moved: boolean;
+}
+
 /** Something on its way because of a stunt: along the ground, down from the sky, or up from below. */
 interface Mover {
-  does: 'roll' | 'drive' | 'run' | 'toss' | 'fall' | 'up';
+  does: 'roll' | 'drive' | 'run' | 'toss' | 'fall' | 'up' | 'sling';
   art: Doodle;
   born: number;
   life: number;
@@ -117,6 +139,11 @@ interface Mover {
   spin: number;
   /** Everybody jumps when it gets there. */
   loud?: boolean;
+  /** A slingshot: where it starts, how fast it goes, and what happens when it lands. */
+  y?: number;
+  vx?: number;
+  vy?: number;
+  then?: () => void;
   done?: boolean;
 }
 
@@ -148,8 +175,12 @@ export interface BattlefieldHooks {
   /** Something was caught in a raid. Returns the loot. */
   caught(points: number): number;
   raidOver(raid: Raid): void;
-  /** The thing in front of a place was bonked. */
-  nudge(): void;
+  /** The thing in front of a place was bonked or shaken, this well so far. */
+  nudge(skill: number): void;
+  /** It was let go: winding it up and pulling it back do not count bonks. */
+  setOff(id: string, skill: number): void;
+  /** One more notch on the way up. */
+  wind(climb: number): void;
   /** The big rock of a raid came down on this many. */
   slam(count: number): void;
   /** False if it did not count. */
@@ -171,6 +202,12 @@ const GAG_SPOTS: [number, number][] = [[-0.38, 0.3], [0.34, 0.52], [-0.2, 0.68],
 
 /** Captains on foot: how many at most, how big next to a soldier and in the picture, and how long they talk. */
 const CREW = { most: 4, share: 0.95, least: 0.15, tall: 0.25, units: 122, talkMs: 4200, near: 0.055 };
+
+/** How full it is after being held this long: up to 1, down again, and so on. */
+function windUp(ms: number): number {
+  const turns = Math.max(0, ms - CLICK.ms) / 1000 / STUNT.windSeconds;
+  return 1 - Math.abs(1 - (turns % 2));
+}
 
 export class Battlefield {
   readonly canvas: HTMLCanvasElement;
@@ -219,6 +256,10 @@ export class Battlefield {
   raid: Raid | null = null;
   private movers: Mover[] = [];
   private nudged = -1e9;
+  /** When the bonks on it started. */
+  private nudging = 0;
+  private grip: Grip | null = null;
+  private hover: { x: number; y: number } | null = null;
   /** What the ruler threw, and what happened to it: 0 is still coming, or when Guy hit it. */
   private lunch: { art: Doodle; born: number; back: number; spin: number } | null = null;
   private nextLunch = 0;
@@ -243,9 +284,18 @@ export class Battlefield {
       this.held = { id: event.pointerId, x: event.clientX - box.left, y: event.clientY - box.top };
       this.nextHold = performance.now() + 1000 / RULES.bonk.holdPerSecond;
       this.swat();
+      if (this.grab(event.pointerId, this.held.x, this.held.y)) {
+        this.held = null;
+        canvas.setPointerCapture(event.pointerId);
+        return;
+      }
       this.press(this.held.x, this.held.y);
     });
+    canvas.addEventListener('pointerleave', () => (this.hover = null));
     canvas.addEventListener('pointermove', (event) => {
+      const spot = canvas.getBoundingClientRect();
+      this.hover = { x: event.clientX - spot.left, y: event.clientY - spot.top };
+      if (this.grip?.pointer === event.pointerId) return this.drag(this.hover.x, this.hover.y);
       const rock = this.raid?.kind === 'rock';
       if (this.held?.id !== event.pointerId && !rock) return;
       const box = canvas.getBoundingClientRect();
@@ -257,9 +307,13 @@ export class Battlefield {
     for (const type of ['pointerup', 'pointercancel'] as const) {
       window.addEventListener(type, (event) => {
         if (this.held?.id === event.pointerId) this.held = null;
+        if (this.grip?.pointer === event.pointerId) this.letGo(type === 'pointerup');
       });
     }
-    window.addEventListener('blur', () => (this.held = null));
+    window.addEventListener('blur', () => {
+      this.held = null;
+      this.grip = null;
+    });
   }
 
   /** Call when the game was swapped for another one (restore, erase). */
@@ -269,6 +323,8 @@ export class Battlefield {
     this.raid = null;
     this.effects = [];
     this.shots = [];
+    this.movers = [];
+    this.grip = null;
     this.formationKey = '';
     this.unit = 0;
     this.guyX = 0;
@@ -376,7 +432,7 @@ export class Battlefield {
       return got ? this.showCatch(got, x, y) : this.bonk();
     }
     const stunt = this.stuntSpot();
-    if (stunt && Math.hypot(x - stunt.x, y - stunt.y) < Math.max(28, stunt.size * 0.62)) return void this.nudge();
+    if (stunt && this.onStunt(x, y)) return void this.nudge();
     const saucer = this.saucers().find((s) => Math.hypot(x - s.x, y - s.y) < s.radius);
     if (saucer) return this.shoot(saucer);
     const captain = this.captains().find((c) => Math.abs(x - c.x) < c.size * 0.36 && y < c.y && y > c.y - c.size * 1.2);
@@ -391,43 +447,238 @@ export class Battlefield {
     const loot = this.hooks.bonk(false);
     if (loot === null) return true;
     this.showBonk(loot, false);
-    this.nudged = performance.now();
-    this.hooks.nudge();
+    this.count();
     return true;
   }
 
-  private stuntSpot(): { def: StuntDef; art: Doodle; x: number; y: number; size: number } | null {
-    if (!this.state || this.raid || !this.state.progress.unlocked.shop) return null;
+  /** One more bonk or shake. The faster all of them come, the better. */
+  private count(): void {
+    this.nudged = performance.now();
+    if (this.state.run.stuntHits === 0) this.nudging = this.nudged;
+    const [perfect, slow] = STUNT.fast;
+    const took = (this.nudged - this.nudging) / 1000;
+    this.hooks.nudge(clamp((slow - took) / (slow - perfect), 0, 1));
+  }
+
+  private onStunt(x: number, y: number): boolean {
+    const spot = this.stuntSpot();
+    return spot !== null && Math.hypot(x - spot.x, y - spot.y) < Math.max(28, spot.size * 0.62);
+  }
+
+  /** A hand on the thing in front of the place. False when it only wants to be bonked. */
+  private grab(pointer: number, x: number, y: number): boolean {
+    const spot = this.stuntSpot();
+    const drop = this.dropPlace();
+    if (!spot || !this.onStunt(x, y) || spot.hand === 'bonk' || (drop && Math.hypot(x - drop.x, y - drop.y) < drop.radius)) return false;
+    this.grip = { pointer, id: spot.id, hand: spot.hand, since: performance.now(), fromX: x, fromY: y, x, y, way: 0, far: x, notch: 0, moved: false };
+    return true;
+  }
+
+  private drag(x: number, y: number): void {
+    const grip = this.grip!;
+    grip.x = x;
+    grip.y = y;
+    grip.moved ||= Math.hypot(x - grip.fromX, y - grip.fromY) > CLICK.px;
+    if (grip.hand !== 'shake') return;
+    // One shake is a turn of the hand after going far enough.
+    const far = Math.max(16, this.enemyUnit() * 0.28);
+    const way = Math.sign(x - grip.far);
+    if (way === grip.way) grip.far = x;
+    else if (Math.abs(x - grip.far) > far) {
+      grip.way = way;
+      grip.far = x;
+      this.count();
+    }
+  }
+
+  private letGo(up: boolean): void {
+    const grip = this.grip!;
+    this.grip = null;
+    const spot = this.stuntSpot();
+    if (!up || !spot || spot.id !== grip.id) return;
+    const now = performance.now();
+    if (!grip.moved && now - grip.since < CLICK.ms) return void this.nudge();
+    if (grip.hand === 'hold') this.hooks.setOff(grip.id, windUp(now - grip.since));
+    if (grip.hand === 'pull') {
+      const shot = this.aim(grip, spot);
+      if (!shot) return;
+      const off = Math.abs(shot.toX - this.target()) / this.enemyUnit();
+      const skill = clamp(1 - (off - SLING.near) / (SLING.off - SLING.near), 0, 1);
+      const then = (): void => {
+        this.slung = true;
+        this.hooks.setOff(grip.id, skill);
+        this.slung = false;
+      };
+      if (this.motion.still) return then();
+      this.movers.push({ does: 'sling', art: spot.art, born: now, life: shot.seconds * 1000, x: shot.x, y: shot.y, vx: shot.vx, vy: shot.vy, toX: shot.toX, size: spot.size, spin: 8, loud: true, then });
+    }
+  }
+
+  /** Where the target is among the locals. */
+  private target(): number {
+    const [middle, wide] = SLING.aims;
+    return this.width * (middle + wide * Math.sin(this.now / SLING.aimMs));
+  }
+
+  /** What the slingshot does when it is let go like this. Null when it is hardly pulled. */
+  private aim(grip: Grip, spot: { x: number; y: number; size: number }): { x: number; y: number; vx: number; vy: number; toX: number; seconds: number } | null {
+    const longest = this.height * SLING.pull;
+    const [dx, dy] = [spot.x - grip.x, spot.y - grip.y];
+    const pulled = Math.hypot(dx, dy);
+    if (pulled < longest * SLING.least) return null;
+    const share = Math.min(1, pulled / longest);
+    const floor = this.height * GROUND - spot.size * 0.4;
+    const x = spot.x - (dx / pulled) * share * longest;
+    const y = Math.min(floor, spot.y - (dy / pulled) * share * longest);
+    const gravity = this.height * SLING.gravity;
+    const speed = Math.sqrt(this.width * SLING.range * gravity) * share;
+    // It never goes backwards, and never into the ground.
+    const vx = Math.max(0.1, dx / pulled) * speed;
+    const vy = Math.min(-0.15, dy / pulled) * speed;
+    const seconds = (-vy + Math.sqrt(vy * vy + 2 * gravity * Math.max(0, floor - y))) / gravity;
+    return { x, y, vx, vy, toX: x + vx * seconds, seconds };
+  }
+
+  private slung = false;
+
+  private stuntSpot(): { id: string; hand: Hand; art: Doodle; x: number; y: number; size: number } | null {
+    if (!this.state || this.raid || this.movers.some(({ then }) => then) || !this.state.progress.unlocked.shop) return null;
     const def = stuntHere(this.state);
     if (!def) return null;
     const size = this.enemyUnit() * STAND.size * (1 + (STAND.swells * this.state.run.stuntHits) / STUNT.bonks);
-    return { def, art: bitArt(def.art), x: this.width * STAND.x, y: this.height * GROUND - size / 2, size };
+    const hand = HANDS[def.does];
+    // The slingshot holds it up, so there is room to pull it down.
+    return { id: currentTarget(this.state)!.id, hand, art: bitArt(def.art), x: this.width * STAND.x, y: this.height * GROUND - size * (hand === 'pull' ? 1.25 : 0.5), size };
   }
 
   private drawStunt(frame: number): void {
     const spot = this.stuntSpot();
     if (spot) {
-      const { art, x, y, size } = spot;
+      const { art, hand, size } = spot;
+      let { x, y } = spot;
       const { still } = this.motion;
+      const grip = this.grip?.id === spot.id ? this.grip : null;
+      const over = grip !== null || (this.hover !== null && this.onStunt(this.hover.x, this.hover.y));
+      this.canvas.style.cursor = !over || hand === 'bonk' ? '' : grip ? 'grabbing' : 'grab';
+      if (hand === 'pull') this.drawSling(spot, grip);
+      const known = this.state.stunts.some((id) => HANDS[STUNTS[id].does] === hand);
+      if (!grip && (over || !known)) this.drawHint(HAND_WORDS[hand], x, y - size * 0.95);
+      if (grip && hand !== 'hold' && grip.moved) {
+        const away = Math.hypot(grip.x - x, grip.y - y) || 1;
+        const reach = Math.min(1, (hand === 'pull' ? this.height * SLING.pull : size * 1.3) / away);
+        x += (grip.x - x) * reach;
+        y = Math.min(this.height * GROUND - size * 0.4, y + (grip.y - y) * reach);
+      }
+      const held = grip && hand === 'hold' ? this.now - grip.since : 0;
+      if (held > CLICK.ms) return this.drawWind(grip!, spot, windUp(held), frame);
       const since = this.now - this.nudged;
       const shake = still || since > 320 ? 0 : Math.sin(since / 22) * 0.22 * (1 - since / 320);
       // A small hop now and then: it wants to be bonked.
       const beat = this.now % STAND.hopEvery;
-      const hop = !still && this.state.run.stuntHits === 0 && beat < 420 ? Math.sin((beat / 420) * Math.PI) * size * 0.2 : 0;
+      const hop = !still && !grip && this.state.run.stuntHits === 0 && beat < 420 ? Math.sin((beat / 420) * Math.PI) * size * 0.2 : 0;
       this.drawBit(art, x, y - hop, size, shake, frame);
-      if (this.state.run.stuntHits > 0) {
-        const { ctx } = this;
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineWidth = 6;
-        ctx.strokeStyle = COLORS.yellow;
+      if (this.state.run.stuntHits > 0) this.drawArc(x, y, size * 0.66, this.state.run.stuntHits / STUNT.bonks, COLORS.yellow);
+    } else {
+      this.grip = null;
+      this.canvas.style.cursor = '';
+    }
+    this.moveAll(frame);
+  }
+
+  private moveAll(frame: number): void {
+    this.movers = this.movers.filter((mover) => this.drawMover(mover, frame));
+  }
+
+  private drawArc(x: number, y: number, radius: number, share: number, color: string): void {
+    const { ctx } = this;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, -Math.PI / 2, -Math.PI / 2 + TAU * share);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /** Winding it up: it backs away, gets bigger and can hardly wait. Full is best, and after that it runs down again. */
+  private drawWind(grip: Grip, spot: { art: Doodle; x: number; y: number; size: number }, full: number, frame: number): void {
+    const notch = Math.floor(full * 6);
+    if (notch > grip.notch) this.hooks.wind(notch / 6);
+    grip.notch = notch;
+    const size = spot.size * (1 + full * 0.5);
+    const shake = this.motion.still ? 0 : Math.sin(this.now / 18) * full;
+    const x = spot.x - spot.size * full * 0.45 + shake * 3;
+    const y = this.height * GROUND - size / 2;
+    this.drawBit(spot.art, x, y, size, -full * 0.9 + shake * 0.06, frame);
+    this.drawArc(x, y, size * 0.7, Math.max(0.02, full), full >= STUNT.perfect ? COLORS.green : COLORS.yellow);
+    this.moveAll(frame);
+  }
+
+  /** Two posts and a rubber band. While it is pulled back: where it will go, and where it should go. */
+  private drawSling(spot: { x: number; y: number; size: number }, grip: Grip | null): void {
+    const { ctx } = this;
+    const { x, y, size } = spot;
+    const ground = this.height * GROUND;
+    const shot = grip && this.aim(grip, spot);
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = COLORS.blue;
+    ctx.lineWidth = Math.max(4, size * 0.1);
+    ctx.beginPath();
+    ctx.moveTo(x, ground);
+    ctx.lineTo(x, ground - size * 0.45);
+    for (const side of [-1, 1]) {
+      ctx.moveTo(x, ground - size * 0.45);
+      ctx.quadraticCurveTo(x + side * size * 0.42, ground - size * 0.5, x + side * size * 0.4, y - size * 0.1);
+    }
+    ctx.stroke();
+    const at = shot ?? { x, y: y + size * 0.35 };
+    ctx.strokeStyle = COLORS.red;
+    ctx.lineWidth = Math.max(2.5, size * 0.055);
+    ctx.beginPath();
+    ctx.moveTo(x - size * 0.4, y - size * 0.05);
+    ctx.lineTo(at.x - (shot ? size * 0.3 : 0), at.y);
+    ctx.lineTo(x + size * 0.4, y - size * 0.05);
+    ctx.stroke();
+    if (shot) {
+      const unit = this.enemyUnit();
+      const to = this.target();
+      for (const [wide, color] of [[0.62, COLORS.red], [0.42, COLORS.paper], [0.22, COLORS.red]] as const) {
         ctx.beginPath();
-        ctx.arc(x, y, size * 0.66, -Math.PI / 2, -Math.PI / 2 + (TAU * this.state.run.stuntHits) / STUNT.bonks);
+        ctx.ellipse(to, ground, unit * wide, unit * wide * 0.32, 0, 0, TAU);
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+      ctx.fillStyle = Math.abs(shot.toX - to) < unit * (SLING.near + (1 - STUNT.perfect) * (SLING.off - SLING.near)) ? COLORS.green : COLORS.yellow;
+      ctx.strokeStyle = COLORS.blue;
+      ctx.lineWidth = 1.5;
+      for (let i = 1; i <= SLING.dots; i++) {
+        const t = (shot.seconds * i) / SLING.dots;
+        ctx.beginPath();
+        ctx.arc(shot.x + shot.vx * t, shot.y + shot.vy * t + (this.height * SLING.gravity * t * t) / 2, i === SLING.dots ? 7 : 4, 0, TAU);
+        ctx.fill();
         ctx.stroke();
-        ctx.restore();
       }
     }
-    this.movers = this.movers.filter((mover) => this.drawMover(mover, frame));
+    ctx.restore();
+  }
+
+  /** A few words above it, until this kind of thing went off once, and after that when the mouse is on it. */
+  private drawHint(text: string, x: number, y: number): void {
+    const { ctx } = this;
+    const size = clamp(this.height * 0.05, 16, 26);
+    ctx.save();
+    ctx.font = fontNow(size);
+    ctx.textAlign = 'center';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = size * 0.3;
+    ctx.strokeStyle = COLORS.paper;
+    ctx.fillStyle = COLORS.blue;
+    ctx.strokeText(text, x, y);
+    ctx.fillText(text, x, y);
+    ctx.restore();
   }
 
   private drawMover(mover: Mover, frame: number): boolean {
@@ -435,6 +686,12 @@ export class Battlefield {
     const t = (this.now - mover.born) / mover.life;
     if (t < 0) return true;
     const ground = this.height * GROUND;
+    if (does === 'sling') {
+      if (t >= 1) mover.then!();
+      const s = Math.min(1, t) * (mover.life / 1000);
+      this.drawBit(art, x + mover.vx! * s, mover.y! + mover.vy! * s + (this.height * SLING.gravity * s * s) / 2, size, mover.spin * s, frame);
+      return t < 1;
+    }
     if (t >= 1) {
       if (does === 'toss' || does === 'fall') this.lands(toX, ground - size * 0.3, does === 'toss' ? 9 : 2, Boolean(mover.loud));
       return false;
@@ -470,7 +727,7 @@ export class Battlefield {
   }
 
   /** It goes off. */
-  private stunt(id: string, damage: number): void {
+  private stunt(id: string, damage: number, perfect: boolean): void {
     const def = STUNTS[id];
     if (!def || !this.unit) return;
     const { width } = this;
@@ -479,7 +736,8 @@ export class Battlefield {
     const [art, small] = [bitArt(def.art), bitArt(def.flies ?? def.art)];
     const start = width * STAND.x;
     const born = performance.now();
-    if (!this.motion.still) {
+    if (this.slung) this.lands(this.target(), this.height * GROUND - unit * 0.3, perfect ? 16 : 9, true);
+    else if (!this.motion.still) {
       const go = (mover: Partial<Mover>): void => void this.movers.push({ does: 'roll', art, born, life: 950, x: start, toX: width + size, size, spin: 0, ...mover });
       const all = Array.from({ length: STAND.many }, (_, i) => i);
       if (def.does === 'roll' || def.does === 'drive') go({ does: def.does, loud: true });
@@ -502,7 +760,7 @@ export class Battlefield {
     this.effects = this.effects.filter((effect) => effect.kind !== 'word');
     const [x, y] = [width * COMBO.wordX, this.height * COMBO.wordY];
     this.add({ kind: 'word', text: `${def.name}!`, x, y, vx: 0, vy: -12, size: clamp(this.height * 0.115, 28, 64), turn: -0.05, life: 1300, color: COLORS.red });
-    this.add({ kind: 'number', text: `${format(damage, this.state.settings.numberStyle)} damage`, x, y: y + clamp(this.height * 0.1, 26, 54), vx: 0, vy: -12, size: clamp(this.height * 0.065, 19, 32), turn: 0, life: 1300, color: COLORS.red });
+    this.add({ kind: 'number', text: `${perfect ? 'Perfect! ' : ''}${format(damage, this.state.settings.numberStyle)} damage`, x, y: y + clamp(this.height * 0.1, 26, 54), vx: 0, vy: -12, size: clamp(this.height * 0.065, 19, 32), turn: 0, life: 1300, color: COLORS.red });
   }
 
   /** The keyboard's way to catch: the lowest one. False when there was nothing to catch. */
@@ -990,7 +1248,7 @@ export class Battlefield {
   onEvent(event: GameEvent): void {
     const now = performance.now();
     if (event.type === 'megaBonk') this.megaBonk(event.damage);
-    if (event.type === 'stunt') this.stunt(event.id, event.damage);
+    if (event.type === 'stunt') this.stunt(event.id, event.damage, event.perfect);
     if (event.type === 'bought') this.hops[event.weapon] = now;
     else if (event.type === 'trampled') this.stampede = now;
     else if (event.type === 'strike') this.machineStrikes(event);
