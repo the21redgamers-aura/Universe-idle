@@ -272,7 +272,8 @@ b { font-weight: 400; color: var(--blue); }
 .tool { display: flex; align-items: center; gap: 2px; min-width: 40px; min-height: 40px; padding: 2px 4px; background: none; border: 0; color: var(--blue); cursor: pointer; }
 .tool svg { width: 30px; height: 34px; }
 /* The fight on the whole screen. */
-.page.fight-big .field { position: fixed; inset: 0; z-index: 20; padding: 8px 18px 12px; background: var(--paper); }
+.page.fight-big .field { position: fixed; inset: 0; z-index: 20; padding: 8px 18px 12px; }
+.page.fight-big .field { background: repeating-linear-gradient(var(--paper) 0 calc(var(--pitch) - 1.5px), var(--line) calc(var(--pitch) - 1.5px) var(--pitch)); }
 .page.fight-big .target-name { font-size: 28px; }
 .page.fight-big .target-status { font-size: 26px; }
 .page.fight-big .target .bar { height: 30px; }
