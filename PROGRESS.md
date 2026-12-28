@@ -151,6 +151,14 @@ page, the versus card and the burst for a new weapon.
 
 Do not bring any of these back, and do not add another side system without a wish for it.
 
+## The fight comes first (28 December, "make it a lot better")
+A big army used to shrink into dots. Now few and big beats many and tiny:
+- At most 24 figures (`MAX_FIGURES`), and nobody gets smaller than `LEAST` in `battlefield.ts` (shares of the height).
+- Soldiers run over, hit somebody and run back (`CHARGE`), and enemies step forward and swing (`LUNGE`). Picture only: the
+  damage still comes from might. None of it with reduced motion, and no charges at a closed wall or during a raid.
+- The fight has half of the width, and more of the height than the map. Two captains stand in front instead of four.
+- Moves and choices share one row above the Bonk button. The "best deal" tag sits on the corner of the card.
+
 What the fight looks like now:
 - One row above the picture (name, health with the number next to it), nothing on top of the picture but one short message at a
   time near the ground. All buttons are below. The siege button says how far the army gets alone, its card has the details.

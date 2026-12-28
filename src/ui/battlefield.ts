@@ -71,6 +71,12 @@ const SLING = { pull: 0.3, range: 0.56, gravity: 2.4, aims: [0.79, 0.1], aimMs: 
 const CLICK = { ms: 200, px: 9 };
 const COMBO = { radius: 0.06, above: 1.28, closeFrom: 0.8, rock: 0.42, fallMs: 330, hopMs: 420, shakeMs: 260, wordX: 0.45, wordY: 0.47 };
 const ROW_BACK = 0.85;
+/** The smallest a soldier, Guy and an enemy get, as shares of the height, so a big army never turns into dots. */
+const LEAST = { soldier: 0.25, guy: 0.31, enemy: 0.36 };
+/** Soldiers who run over, hit somebody and run back. `hit` is when, as a share of the way. */
+const CHARGE = { ms: 1350, hit: 0.46, stay: 0.1, atOnce: 3, gapMs: 1500, hop: 0.16, shoveMs: 260 };
+/** The enemies step forward in turn and swing back. */
+const LUNGE = { every: 1900, ms: 560, far: 0.5 };
 /** The line about rock, paper, scissors under it. */
 const HAND_ROOM = 28;
 /** How big whoever looks over a wall is next to it. */
@@ -199,7 +205,7 @@ const random = (low: number, high: number): number => low + Math.random() * (hig
 const GAG_SPOTS: [number, number][] = [[-0.38, 0.3], [0.34, 0.52], [-0.2, 0.68], [0.36, 0.16], [-0.4, 0.5], [0.08, 0.34], [0.2, 0.74]];
 
 /** Captains on foot: how many at most, how big next to a soldier and in the picture. */
-const CREW = { most: 4, share: 0.95, least: 0.15, tall: 0.25, units: 122, near: 0.055 };
+const CREW = { most: 2, share: 0.8, least: 0.15, tall: 0.2, units: 122, near: 0.055 };
 
 /** How full it is after being held this long: up to 1, down again, and so on. */
 function windUp(ms: number): number {
@@ -244,6 +250,9 @@ export class Battlefield {
   private effects: Effect[] = [];
   private shots: Shot[] = [];
   private nextShot = 0;
+  private charges: { slot: Slot; toX: number; born: number; landed: boolean }[] = [];
+  private nextCharge = 0;
+  private shovedAt = -1e9;
   private stampede = -1e9;
   private gooseKick = -1e9;
   private saucerHit = { i: 0, at: -1e9 };
@@ -1150,7 +1159,7 @@ export class Battlefield {
   // -------------------------------------------------------------- where things are
 
   private guyUnit(): number {
-    return Math.max(this.unit * 1.1, Math.min(this.height * 0.24, this.width * 0.2));
+    return Math.max(this.unit * 1.15, Math.min(this.height * LEAST.guy, this.width * 0.2));
   }
 
   /** Where Guy stands when he hits something. */
@@ -1161,7 +1170,7 @@ export class Battlefield {
   }
 
   private enemyUnit(): number {
-    return Math.min(clamp(this.unit * 1.4, this.height * 0.3, this.height * 0.44), this.width * 0.2);
+    return Math.min(clamp(this.unit * 1.4, this.height * LEAST.enemy, this.height * 0.46), this.width * 0.22);
   }
 
   /** Who looks over the wall, and how high their feet are. Some walls are lower than others. */
@@ -1317,7 +1326,7 @@ export class Battlefield {
     const biggest = Math.min(this.height * 0.4, this.width * (started ? 0.2 : 0.6));
     const target = clamp(
       Math.min(biggest, roomWide / (depth + 0.7), (air.length > 0 ? this.height * GROUND * 0.96 : roomTall) / needed),
-      Math.min(this.height * 0.115, biggest), biggest,
+      Math.min(this.height * LEAST.soldier, this.width * 0.16, biggest), biggest,
     );
     const ease = this.unit === 0 || this.motion.still ? 1 : 1 - Math.exp(-dt * 2.2);
     this.unit += (target - this.unit) * ease;
@@ -1490,25 +1499,66 @@ export class Battlefield {
     const bounce = this.motion.still ? 0 : frenzy ? 0.12 : 0.035;
     const speed = frenzy ? 2.6 : 1;
     const joy = this.joy();
+    this.sendCharges();
     const drawSlot = (slot: Slot, baseY: number): void => {
-      const x = front - slot.x * this.unit * (weapons[slot.weapon].flies ? this.pack.air : this.pack.ground);
+      const home = front - slot.x * this.unit * (weapons[slot.weapon].flies ? this.pack.air : this.pack.ground);
+      const dash = this.charging(slot);
+      const x = home + (dash ? (dash.toX - home) * dash.share : 0);
       if (x < -this.unit * 1.2) return;
+      const away = 1 - (dash?.share ?? 0);
       const art = slot.weapon === last && run.upgrades[last] === levelOf(this.state).numbers.upgradeAt.length ? finaleArt(levelId) : isGolden(this.state, slot.weapon) ? goldenArt(levelId, slot.weapon, 'troop') : weaponArt(levelId, slot.weapon, 'troop');
       const wave = Math.abs(Math.sin((this.now / 1000) * speed * 2.6 + slot.phase * TAU));
       const sinceHop = (this.now - (this.hops[slot.weapon] ?? -1e9)) / 260;
       const hop = sinceHop < 1 && !this.motion.still ? Math.sin(sinceHop * Math.PI) * 0.22 : 0;
       const scale = (this.unit / 100) * (weapons[slot.weapon].size ?? 1) * (1 - slot.row * 0.035);
       const jump = joy * Math.abs(Math.sin(this.now / 150 + slot.phase * TAU)) * 0.34;
-      const up = (wave * bounce + hop + jump) * this.unit;
+      const up = (wave * bounce + hop + jump + (dash ? dash.hop : 0)) * this.unit;
       const flies = weapons[slot.weapon].flies ?? false;
       this.put(art, x, baseY - up - (flies ? slot.y * this.unit : 0), scale, (frame + Math.floor(slot.phase * 3)) % WOBBLE_FRAMES, {
-        fade: Math.min(4, slot.row), stretch: 1 + hop * 0.35, lift: flies ? 0 : slot.y * this.unit, depth: slot.row * this.unit * ROW_BACK,
-        stride: this.motion.still ? 0 : Math.sin((this.now / 1000) * speed * 5.2 + slot.phase * TAU) * (frenzy ? 1 : 0.55),
+        fade: dash ? 0 : Math.min(4, slot.row), stretch: 1 + hop * 0.35, lift: flies ? 0 : slot.y * this.unit * away, depth: slot.row * this.unit * ROW_BACK * away,
+        flip: dash?.back, turn: dash?.lean,
+        stride: this.motion.still ? 0 : dash ? Math.sin(this.now / 55) : Math.sin((this.now / 1000) * speed * 5.2 + slot.phase * TAU) * (frenzy ? 1 : 0.55),
       });
     };
     const rows = ground.length > 0 ? ground[0].row : 0;
-    for (const slot of air) drawSlot(slot, groundY - this.unit * (AIR_BASE + rows * ROW_STEP * (this.scene() ? 0.35 : 1)));
+    // Whoever flies stays inside the picture, also above a tall crowd.
+    const top = air.reduce((most, slot) => Math.max(most, slot.y), 0) + 0.85;
+    const high = Math.max(0.9, Math.min(AIR_BASE + rows * ROW_STEP * (this.scene() ? 0.35 : 1), (groundY * 0.98) / this.unit - top));
+    for (const slot of air) drawSlot(slot, groundY - this.unit * high);
     for (const slot of ground) drawSlot(slot, groundY);
+  }
+
+  /** Now and then somebody has had enough of standing around. */
+  private sendCharges(): void {
+    const { ground } = this.army;
+    this.charges = this.charges.filter(({ slot, born }) => this.now - born < CHARGE.ms && ground.includes(slot));
+    const { capital } = this.squad?.territory ?? {};
+    const open = this.squad !== null && !this.raid && (!capital || this.state.run.siege !== null);
+    if (!open || this.motion.still || ground.length === 0 || this.now < this.nextCharge || might(this.state) <= 0) return;
+    const free = ground.filter((slot) => !this.charges.some((charge) => charge.slot === slot));
+    this.nextCharge = this.now + (CHARGE.gapMs / Math.min(CHARGE.atOnce, Math.sqrt(ground.length))) * random(0.7, 1.3);
+    if (free.length === 0 || this.charges.length >= CHARGE.atOnce) return;
+    const front = capital ? this.wallPlace().left : this.width * 0.71 - this.enemyUnit() * 0.32;
+    this.charges.push({ slot: free[Math.floor(Math.random() * free.length)], toX: front - this.unit * random(0.2, 0.5), born: this.now, landed: false });
+  }
+
+  /** How far somebody is on the way to the enemy (1 is there), or nothing for who stands in line. */
+  private charging(slot: Slot): { toX: number; share: number; back: boolean; hop: number; lean: number } | null {
+    const charge = this.charges.find((one) => one.slot === slot);
+    if (!charge) return null;
+    const t = (this.now - charge.born) / CHARGE.ms;
+    const { hit, stay } = CHARGE;
+    if (t >= hit && !charge.landed) {
+      charge.landed = true;
+      this.shovedAt = this.now;
+      const x = charge.toX + this.unit * 0.5;
+      const y = this.height * GROUND - this.unit * 0.55;
+      this.add({ kind: 'burst', x, y, vx: 0, vy: 0, size: this.unit * 0.6, turn: random(0, 1), life: 130 });
+      this.addStars(x, y, 2);
+    }
+    const share = t < hit ? (t / hit) ** 1.4 : t < hit + stay ? 1 : 1 - easeOut((t - hit - stay) / (1 - hit - stay));
+    const back = t > hit + stay;
+    return { toX: charge.toX, share, back, hop: Math.abs(Math.sin(t * 22)) * CHARGE.hop * (t > hit && !back ? 0 : 1), lean: t < hit ? 0.14 : back ? -0.08 : 0.3 };
   }
 
   /** How happy everybody is about the place they just took: 1 at first, then less. */
@@ -1700,6 +1750,19 @@ export class Battlefield {
         const sinceMega = this.now - this.landed;
         if (!this.motion.still && sinceMega < COMBO.hopMs) y -= Math.sin((sinceMega / COMBO.hopMs) * Math.PI) * unit * (0.45 + member.phase * 0.35);
         if (order === 0) x += recoil * unit * 0.16;
+        if (!this.motion.still) {
+          // The one in front gets shoved, and whoever still stands steps up and swings back.
+          const shove = 1 - (this.now - this.shovedAt) / CHARGE.shoveMs;
+          if (order < 2 && shove > 0) x += shove * unit * 0.14;
+          const turnOf = Math.floor(this.now / LUNGE.every) % squad.members.length;
+          const step = (this.now % LUNGE.every) / LUNGE.ms;
+          if (turnOf === order && order >= dizzy && step < 1 && walkIn < 0.02) {
+            const out = Math.sin(step * Math.PI);
+            x -= out * unit * LUNGE.far;
+            y -= Math.sin(step * TAU) ** 2 * unit * 0.08;
+            turn = -out * 0.2;
+          }
+        }
         if (order < dizzy) turn = this.motion.still ? 0.12 : Math.sin(this.now / 260 + member.phase * 9) * 0.13;
       } else if (running) {
         const t = gone - 0.55 + member.phase * 0.2;
