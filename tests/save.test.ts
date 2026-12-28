@@ -127,6 +127,17 @@ describe('save folder', () => {
     expect(loaded.savedAt).toBe(100);
   });
 
+  it('goes on replacing the oldest copies after the clock was set back', () => {
+    const s = busyGame();
+    const year = 365 * 86400_000;
+    for (let i = 1; i <= 3; i++) folder.save(s, year + i * 15_000);
+    for (let i = 1; i <= 5; i++) {
+      s.run.loot = i;
+      folder.save(s, i * 15_000);
+    }
+    expect(folder.list().map(({ key }) => folder.open(key)!.run.loot)).toEqual([5, 4, 3]);
+  });
+
   it('leaves a save from a newer version alone', () => {
     const s = busyGame();
     s.version = SAVE_VERSION + 1;
@@ -214,5 +225,29 @@ describe('migrate', () => {
     const s = game((x) => { x.progress.unlocked.research = x.progress.unlocked.relics = x.progress.unlocked.map = true; });
     const { unlocked } = fromCode(toCode(s)).progress;
     expect([unlocked.research, unlocked.relics, unlocked.map]).toEqual([undefined, undefined, true]);
+  });
+});
+
+describe('a save from before the big cleanup', () => {
+  it('loads with everything that still exists, and forgets the rest', () => {
+    const state = game();
+    state.run.loot = 1234;
+    state.run.owned[0] = 60;
+    state.progress.medalsEarned = 7;
+    state.garage.scrap = 9;
+    const old = JSON.parse(JSON.stringify(state));
+    Object.assign(old.run, { dare: 'quick', letter: 'statueNose', souvenirs: ['boots'], chanceLeft: 4, chanceIn: 12 });
+    Object.assign(old.stats, { headlinesSkipped: 50, chancesHit: 3, lunches: 2, letters: 4 });
+    Object.assign(old.progress, { trail: [5], stuck: [1] });
+    old.stickers = ['star'];
+    old.achievements = ['geologist', 'newsHound', 'penPal'];
+    const loaded = fromCode(toCode(old));
+    expect(loaded.run.loot).toBe(1234);
+    expect(loaded.run.owned[0]).toBe(60);
+    expect(loaded.progress.medalsEarned).toBe(7);
+    expect(loaded.garage.scrap).toBe(9);
+    expect(loaded.achievements).toContain('geologist');
+    expect(loaded).not.toHaveProperty('stickers');
+    expect(loaded.run).not.toHaveProperty('dare');
   });
 });

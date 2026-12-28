@@ -1,9 +1,6 @@
 /** Everything a player (or a captain) can do. Each action returns false or 0 if it was not possible. */
 import { countBonk, megaDamage, megaLoot } from './combo.ts';
 import { turnGolden } from './golden.ts';
-import { cleanMarks } from './marks.ts';
-import { STICKER } from '../data/stickers.ts';
-import { stuckOn } from './stickers.ts';
 import { GARAGE } from '../data/garage.ts';
 import { addScrap, fitted, strikeWorth, trick } from './garage.ts';
 import { HANDS, type Hand, type Stance } from '../data/types.ts';
@@ -11,9 +8,9 @@ import { doFeat } from './achievements.ts';
 import { RULES } from '../data/rules.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import {
-  atCapital, bonkValue, bribeCost, canCrush, crushGift, buyCount, canPrestige, challengeOf, chanceHelps, conquestOrder, conquestMult, crateMult, currentTarget, feverMult, fullWall, ideasLeft, landingGift, landingTarget, levelIsDone, medalMult, ruleOf, scoutGift, trophyTotals,
+  atCapital, bonkValue, bribeCost, canCrush, crushGift, buyCount, canPrestige, challengeOf, conquestOrder, conquestMult, crateMult, currentTarget, feverMult, fullWall, ideasLeft, landingGift, landingTarget, levelIsDone, medalMult, ruleOf, scoutGift, trophyTotals,
   lootPerSec, medalsFor, medalsToSpend, might, moveReady, nextTopic, nukeReady, offers, perkTotals, pockets, retakeHealth, siegeSeconds, special, stanceOf, trainingCost, unitGains, weaponCost, weaponCostMult,
-  weakSpotDamage, lunchDamage, weaponUnlocked, type BuyMode, type Offer,
+  weakSpotDamage, weaponUnlocked, type BuyMode, type Offer,
 } from './formulas.ts';
 import { guardAt } from './guards.ts';
 import { between, rngFor, type Rng } from './rng.ts';
@@ -106,7 +103,6 @@ export function capture(state: GameState, how: 'army' | 'siege' | 'nuke', emit: 
   const position = run.conquered;
   const capital = atCapital(state);
   run.conquered += 1;
-  run.marks.push(Math.round(run.time));
   stats.territoriesEver += 1;
   if (capital) progress.firstCapitalDone = true;
   addScrap(state, capital ? GARAGE.scrap.capital : GARAGE.scrap.place);
@@ -170,31 +166,6 @@ export function bonk(state: GameState, weakSpot = false, emit: EventSink = ignor
     dealDamage(state, damage, emit);
   }
   return loot;
-}
-
-/** Guy bonked the ruler's lunch right back into the wall. Returns the damage. */
-export function returnLunch(state: GameState, emit: EventSink = ignoreEvents): number {
-  if (!state.run.siege || ruleOf(state).noBonking) return 0;
-  const damage = lunchDamage(state);
-  state.stats.lunches += 1;
-  addScrap(state, GARAGE.scrap.lunch);
-  dealDamage(state, damage, emit);
-  return damage;
-}
-
-/** Hit the spot where the enemy dropped their guard. */
-export function hitChance(state: GameState, emit: EventSink = ignoreEvents): boolean {
-  const { run, stats } = state;
-  if (run.chanceLeft <= 0 || ruleOf(state).noBonking) return false;
-  run.chanceLeft = 0;
-  run.chanceIn = RULES.chance.everySeconds;
-  if (!chanceHelps(state)) return false;
-  stats.chancesHit += 1;
-  const capital = atCapital(state);
-  emit({ type: 'chanceHit', share: capital ? RULES.chance.wallShare : RULES.chance.healthShare, capital });
-  if (capital) run.wall *= 1 - RULES.chance.wallShare;
-  else dealDamage(state, currentTarget(state)!.health * RULES.chance.healthShare, emit);
-  return true;
 }
 
 export function startSiege(state: GameState, emit: EventSink = ignoreEvents, auto = false): boolean {
@@ -305,7 +276,7 @@ function sendHome(state: GameState, bonked: boolean, emit: EventSink): void {
   landingOver(state);
 }
 
-function landingOver({ run }: GameState): void {
+export function landingOver({ run }: GameState): void {
   run.landingLeft = 0;
   run.landingOn = -1;
   run.saucers = [];
@@ -528,7 +499,7 @@ export function useMove(state: GameState, i: number, power: number, rng: Rng, em
   const move = levelOf(state).moves[i];
   const { hitSeconds, lootSeconds, frenzySeconds, feverSeconds, drop } = move.effect;
   // A supply drop can't be twice as big, so a good press makes the wait shorter instead.
-  const rest = (move.cooldown * perkTotals(state).moveRestMult) / (stuckOn(state, 'bolt') === move.weapon ? STICKER.bolt : 1);
+  const rest = move.cooldown * perkTotals(state).moveRestMult;
   run.moves[i] = drop ? rest / power : rest;
   stats.movesUsed += 1;
   if (power >= RULES.moves.perfectPower) stats.perfectMoves += 1;
@@ -635,7 +606,7 @@ export function ruleNotebook(state: GameState): boolean {
   return true;
 }
 
-/** Everything from the start with a new pen. What stays: achievements, hats, stickers, showdowns, golden weapons, little things from the maps, settings, endings, and one more turned page. */
+/** Everything from the start with a new pen. What stays: achievements, hats, showdowns, golden weapons, settings, endings, and one more turned page. */
 export function turnedPage(state: GameState, seed: number, now: number, pen: string): GameState {
   const old = state.levelId === 'earth' ? state.progress : state.parked.earth?.progress;
   const next = newGame(seed, now);
@@ -646,10 +617,8 @@ export function turnedPage(state: GameState, seed: number, now: number, pen: str
   next.pen = pen;
   next.garage = state.garage;
   next.hats = state.hats;
-  next.stickers = state.stickers;
   next.showdowns = state.showdowns;
   next.golden = state.golden;
-  next.secrets = state.secrets;
   next.stunts = state.stunts;
   // They know how all of it works by now.
   next.progress.notesDone = { ...old?.notesDone, world: false };
@@ -701,7 +670,6 @@ export function applyStartPerks(state: GameState): void {
     });
   }
   if (run.conquered < perks.startTerritories) {
-    while (run.marks.length < perks.startTerritories) run.marks.push(Math.round(run.time));
     run.conquered = perks.startTerritories;
     arriveAtTarget(state);
   }
@@ -791,7 +759,6 @@ export function prestige(state: GameState, start: string, rng: Rng): number {
     seconds: run.time,
     bonks: stats.runBonks,
   });
-  progress.trail = cleanMarks(run.marks, run.conquered, run.time);
   progress.medalsEarned += medals;
   progress.prestiges += 1;
   progress.recordTerritories = Math.max(progress.recordTerritories, run.conquered);

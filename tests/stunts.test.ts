@@ -28,10 +28,9 @@ describe('the thing in front of a place', () => {
     }
   });
 
-  it('has its own name and its own joke everywhere', () => {
+  it('has its own name everywhere', () => {
     const all = Object.values(STUNTS);
     expect(new Set(all.map(({ name }) => name)).size).toBe(all.length);
-    expect(new Set(all.map(({ line }) => line)).size).toBe(all.length);
   });
 
   it('goes off after enough bonks, hits the place, and needs a rest', () => {

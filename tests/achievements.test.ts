@@ -24,11 +24,11 @@ function atWall(): GameState {
 }
 
 describe('the list', () => {
-  it('has 84, of which 10 are secret, all different', () => {
-    expect(EARTH.achievements).toHaveLength(84);
-    expect(EARTH.achievements.filter((a) => a.hint)).toHaveLength(10);
-    expect(new Set(EARTH.achievements.map((a) => a.id)).size).toBe(84);
-    expect(new Set(EARTH.achievements.map((a) => a.name)).size).toBe(84);
+  it('has 77, of which 8 are secret, all different', () => {
+    expect(EARTH.achievements).toHaveLength(77);
+    expect(EARTH.achievements.filter((a) => a.hint)).toHaveLength(8);
+    expect(new Set(EARTH.achievements.map((a) => a.id)).size).toBe(77);
+    expect(new Set(EARTH.achievements.map((a) => a.name)).size).toBe(77);
   });
   it('asks for things that exist, and gives nothing away for free', () => {
     const places = conquestOrder(newGame(1)).map((t) => t.id);
@@ -68,7 +68,7 @@ describe('earning them', () => {
     expect(might(state)).toBeCloseTo(before * (1 + RULES.achievements.morale));
   });
   it('remembers the special moments', () => {
-    const feats: Feat[] = ['noHands', 'downToTheWire', 'overkill', 'soClose', 'redHanded', 'goOutside', 'slowNewsDay'];
+    const feats: Feat[] = ['noHands', 'downToTheWire', 'overkill', 'soClose', 'redHanded', 'goOutside'];
     const state = newGame(1);
     for (const feat of feats) doFeat(state, feat);
     expect(state.achievements).toHaveLength(feats.length);
@@ -145,11 +145,11 @@ describe('keeping them', () => {
     const old = JSON.parse(JSON.stringify(state));
     delete old.achievements;
     delete old.progress.cardsRead;
-    delete old.stats.headlinesSkipped;
+    delete old.stats.siegesLost;
     const loaded = fromCode(toCode(old));
     expect(loaded.achievements).toEqual([]);
     expect(loaded.progress.cardsRead).toHaveLength(20);
-    expect(loaded.stats.headlinesSkipped).toBe(0);
+    expect(loaded.stats.siegesLost).toBe(0);
   });
 });
 

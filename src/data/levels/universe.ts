@@ -1,6 +1,6 @@
 import { UNIVERSE_POSTCARDS } from '../postcards.ts';
 import { UNIVERSE_MOVES } from '../moves.ts';
-import type { AchievementDef, LevelDef, NewsDef, PerkDef, RelicDef } from '../types.ts';
+import type { AchievementDef, LevelDef, PerkDef, RelicDef } from '../types.ts';
 
 /** Section 20 of GAME_PLAN.md: the solar numbers, with 1.4x output. New here: relics. Three fit in Guy's pockets. */
 
@@ -63,53 +63,6 @@ const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'landlordTalk', name: 'The Deposit Is Back', text: 'Win the showdown with the Landlord.', need: { showdownStars: 1 } },
   { id: 'landlordStars', name: 'No Scratches', text: 'Win the showdown with the Landlord without getting hit.', need: { showdownStars: 3 } },
   { id: 'universeGold', name: 'Home Improvement', text: 'Turn a weapon of the Universe golden.', need: { golden: 1 } },
-];
-
-const NEWS: NewsDef[] = [
-  { text: 'Universe still expanding. So are Guy\'s pants.' },
-  { text: 'Scientists find the end of space. There is a small gift shop.' },
-  { text: 'Universe turns 13.8 billion. Asks for no presents.' },
-  { text: 'Two galaxies collide. Both say the other one had a stop sign.' },
-  { text: 'Dark matter found. Someone turned on the light.' },
-  { text: 'Man finishes whole universe in one bite. It was a cake.' },
-  { text: 'Weather everywhere: some.' },
-  { text: 'Somebody left the big door open. All the heat is getting out.' },
-  { text: 'Study: most of the universe is storage.' },
-  { text: 'Elevator stuck between two galaxies. Music plays on.' },
-  { text: 'Gravity takes day off. Notices nobody can clock out.' },
-  { text: 'Universe to be repainted. Residents vote for slightly darker black.' },
-  { text: 'Lost: one star, yellow, middle-aged. Its name is Sun.' },
-  { text: 'Guy looks at everything there is. "Neat," says Guy.' },
-  { text: 'Goose signs lease. Goose does not read lease.', rare: true },
-  { text: 'Gregory asks if the universe comes with fish.', rare: true },
-  { text: 'Someone hears a pencil. There is no pencil out here.', rare: true },
-  { text: 'Big Empty sells out. Of what, nobody could say.', taken: 'bigEmpty' },
-  { text: 'Sock finds partner after 40 years. "You got stretched," it says.', taken: 'sockCluster' },
-  { text: 'Waiting Room gets a new magazine. It is about waiting.', taken: 'waitingRoom' },
-  { text: 'Form to end all forms approved. Another form confirms it.', taken: 'frontDesk' },
-  { text: 'Upside-Down soup night cancelled again.', taken: 'upsideDown' },
-  { text: 'Echo wins argument. Echo wins argument. Echo wins argument.', taken: 'echoCanyon' },
-  { text: 'Tomorrow\'s news today: this headline.', taken: 'lastTuesday' },
-  { text: 'It is Tuesday again. Dinosaur brings the same cake.', taken: 'lastTuesday' },
-  { text: 'Remote found inside the Big Couch. So was a small moon.', taken: 'bigCouch' },
-  { text: 'Cloud Storage full. It is raining photos.', taken: 'cloudStorage' },
-  { text: 'Spare Universe still in the box. Warranty expired at the big bang.', taken: 'spareUniverse' },
-  { text: 'Snail at the Edge says the view is fine. Took him a while to say it.', taken: 'theEdge' },
-  { text: 'The Landlord raises rent on empty space. Empty space says nothing.', from: 7 },
-  { text: 'The Landlord counts his keys. Someone has counted them already.', from: 9 },
-  { text: 'New relic does not fit in pocket. New pants ordered.', from: 3 },
-  { text: 'Antimatter Pebble meets normal pebble. Nobody will say what happened.', weapon: [0, 50] },
-  { text: 'Gravity Hammer dropped on toe. Whole planet says ow.', weapon: [1, 25] },
-  { text: 'Time Bomb goes off yesterday. Nobody warned us tomorrow.', weapon: [2, 10] },
-  { text: 'Nebula Vacuum bag full. New nebula behind the shed.', weapon: [3, 10] },
-  { text: 'Yo-yo thrown two years ago is due back at four.', weapon: [4, 10] },
-  { text: 'Wormhole Cannon fires. Hits the back of its own head.', weapon: [5, 10] },
-  { text: 'Quantum Cat fed and not fed. Asks for dinner either way.', weapon: [6, 10] },
-  { text: 'Star Bowling league final ends in a bang. Again.', weapon: [7, 10] },
-  { text: 'Popcorn heard from nine galaxies away. Smells even further.', weapon: [8, 5] },
-  { text: 'Universal Remote pauses everything. Nobody can tell for how long.', weapon: [9, 1] },
-  { text: 'New Guy asks where the universe keeps its light switch.', prestiges: 1 },
-  { text: 'Retired Guy complains the universe was smaller in his day. It was.', prestiges: 2 },
 ];
 
 export const UNIVERSE: LevelDef = {
@@ -266,7 +219,6 @@ export const UNIVERSE: LevelDef = {
   postcards: UNIVERSE_POSTCARDS,
   perks: PERKS,
   achievements: ACHIEVEMENTS,
-  news: NEWS,
   captainLines: [
     ['No.', 'I don\'t like it. Which means I like it.', 'Do not hand me a normal rock. Do not.'],
     ['I set it down. The table is gone. The floor is thinking about it.', 'Come closer. You don\'t have a choice.', 'Thud. That was me saying hello.'],

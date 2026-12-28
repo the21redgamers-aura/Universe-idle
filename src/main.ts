@@ -1,13 +1,11 @@
 /** Puts the page together: the loop, input, tabs and messages. */
 import './ui/style.css';
 import './ui/looks.css';
-import { DARES } from './data/dares.ts';
 import { RULES } from './data/rules.ts';
 import { raidCatch } from './engine/raids.ts';
 import { nudgeStunt, setOffStunt } from './engine/stunts.ts';
 import { STUNT, STUNTS } from './data/stunts.ts';
-import { RACE } from './data/race.ts';
-import { bonk, buyAllOffers, buyWeaponMode, claimDrop, returnLunch, hitChance, hitSaucer, ruleNotebook, endChallenge, startChallenge, wantsToRetire } from './engine/actions.ts';
+import { bonk, buyAllOffers, buyWeaponMode, claimDrop, hitSaucer, ruleNotebook, endChallenge, startChallenge, wantsToRetire } from './engine/actions.ts';
 import { PENS } from './data/pens.ts';
 import type { Ending } from './data/types.ts';
 import { LEVELS } from './data/levels/index.ts';
@@ -30,11 +28,9 @@ import { sunsetOf } from './data/lands.ts';
 import { lookOf } from './ui/art/looks.ts';
 import { guyArt, looksOf, type Looks } from './ui/art/scene.ts';
 import { playFarewell, sceneOpen } from './ui/retirement.ts';
-import { createTicker } from './ui/ticker.ts';
 import { createMap } from './ui/map.ts';
 import { createMore, openBackupDialog, openRestoreDialog } from './ui/more.ts';
 import { openReport } from './ui/report.ts';
-import { openNews } from './ui/whats-new.ts';
 import { createCaptains } from './ui/captains.ts';
 import { createExtra, extraIsReady } from './ui/extra.ts';
 import { createScrapbook, openPostcard } from './ui/scrapbook.ts';
@@ -45,13 +41,10 @@ import { GARAGE } from './data/garage.ts';
 import { BUILD } from './data/builds.ts';
 import { buildDone, buildOf, fireBuild } from './engine/builds.ts';
 import { HATS } from './data/hats.ts';
-import { STICKERS } from './data/stickers.ts';
 import { addScrap, garageOpen } from './engine/garage.ts';
-import { openLetter } from './ui/letters.ts';
 import { openGarage } from './ui/garage.ts';
 import { openShowdown, showdownIsOn } from './ui/showdown.ts';
 import { showdownWaits } from './engine/showdown.ts';
-import { openSouvenirDialog } from './ui/souvenirs.ts';
 import { openTravelDialog } from './ui/travel.ts';
 import { createTopbar } from './ui/topbar.ts';
 import type { TabId, Ui } from './ui/ui.ts';
@@ -81,16 +74,9 @@ const battlefield = new Battlefield(el('canvas', 'battlefield'), {
     if (!limiter.allow(performance.now())) return null;
     const { combo } = game.state.run;
     sound.play(weakSpot ? 'weak' : 'bonk', combo >= RULES.combo.showFrom ? combo / RULES.combo.every : 0);
-    if (weakSpot) hitChance(game.state, game.emit);
     return bonk(game.state, weakSpot, game.emit);
   },
   claimDrop: () => claim(),
-  returnLunch() {
-    const { wall } = game.state.run;
-    const damage = returnLunch(game.state, game.emit);
-    if (damage > 0) sound.play('return');
-    return Math.min(1, damage / wall);
-  },
   caught(points) {
     sound.play(points === 0 ? 'goose' : points > 2 ? 'upgrade' : 'buy');
     return raidCatch(game.state, points, game.emit);
@@ -141,11 +127,9 @@ const ui: Ui = {
     refresh();
   },
   fightIsBig: () => page.classList.contains('fight-big'),
-  openLetter: () => openLetter(ui),
   openPostcard: (i) => openPostcard(ui, i),
   openGarage: () => openGarage(ui),
   openShowdown: () => openShowdown(ui, guyLooks()),
-  openSouvenirs: () => openSouvenirDialog(ui),
   openTravel: () => openTravelDialog(ui, travel, () => zoomOut(null)),
   lookUp,
   decide: () => openChoices(ui, decisions),
@@ -161,7 +145,6 @@ const field = createField(ui, battlefield, coach, () => battlefield.bonk());
 // These know the weapons, places and perks of one level, so another level gets new ones.
 const levelParts = () => ({ shop: createShop(ui), captains: createCaptains(ui), extra: createExtra(ui, () => ui.decide(), changeRun), scrapbook: createScrapbook(ui), map: createMap(ui), legends: createLegends(ui), more: createMore(ui, applySettings) });
 let parts = levelParts();
-const ticker = createTicker(ui);
 
 const TABS: { id: TabId; label: string; ready: (state: GameState) => boolean }[] = [
   { id: 'army', label: 'Army', ready: (s) => Boolean(s.progress.unlocked.shop) },
@@ -185,7 +168,7 @@ const reminder = el('div', 'reminder',
     refresh();
   }, 'No'));
 
-const page = el('div', 'page', banner, topbar.root, field.root, tabs, reminder, parts.shop.root, parts.captains.root, parts.extra.root, parts.scrapbook.root, parts.map.root, parts.legends.root, parts.more.root, ticker.root);
+const page = el('div', 'page', banner, topbar.root, field.root, tabs, reminder, parts.shop.root, parts.captains.root, parts.extra.root, parts.scrapbook.root, parts.map.root, parts.legends.root, parts.more.root);
 app.append(page);
 mountCards(app);
 mountDialogs(app);
@@ -324,7 +307,6 @@ function refresh(): void {
   if (tab === 'scrapbook') parts.scrapbook.update();
   if (tab === 'legends') parts.legends.update();
   if (tab === 'more') parts.more.update();
-  ticker.update();
   // Last, so the marker knows where everything ended up.
   coach.update();
   field.update();
@@ -339,15 +321,12 @@ function refresh(): void {
     } else if (unlocked.world && !notesDone.world) {
       notesDone.world = true;
       openVictory();
-    } else if (openNews(state)) {
-      // One dialog at a time.
     } else if (tab !== 'scrapbook' && wantsToRetire(state)) retire(state.run.start);
   }
 }
 
 /** Hats of this very moment: somebody with an old save finds many at once. */
 const newHats: string[] = [];
-const newStickers: string[] = [];
 
 /** Guy as he looks today, with whatever is on his head. */
 const guyLooks = (): Looks => ({ ...looksOf(generationOf(game.state), game.state.progress.guySeed), wear: game.state.settings.hat });
@@ -442,24 +421,20 @@ game.onEvent((event) => {
   const { state } = game;
   switch (event.type) {
     case 'bought':
-      if (event.first) {
-        field.unveil(event.weapon, 'weapon');
-        sound.play('unveil');
-      } else if (event.by === 'player') sound.play('buy');
+      if (event.first) sound.play('unveil');
+      else if (event.by === 'player') sound.play('buy');
       break;
     case 'upgraded': {
       const { kind, index } = parseOffer(event.id);
-      if (event.newFace) {
-        field.unveil(index, 'captain');
-        sound.play('unveil');
-      } else if (event.by === 'player') sound.play('upgrade');
-      if (kind === 'captain') ui.say(`${levelOf(state).weapons[index].captain} joins: "${levelOf(state).captainLines[index][0]}"`);
+      if (event.newFace) sound.play('unveil');
+      else if (event.by === 'player') sound.play('upgrade');
+      if (kind === 'captain') ui.say(`${levelOf(state).weapons[index].captain} joins!`);
       break;
     }
     case 'captured': {
       const territory = conquestOrder(state)[event.position];
       sound.play(event.how === 'nuke' ? 'poof' : event.capital ? 'fanfare' : 'paper');
-      ui.say(`${territory.name} is yours! ${territory.captureLine}`);
+      ui.say(`${territory.name} is yours!`);
       field.postcard(event.position);
       // A page nobody in the family ever saw.
       if (state.progress.endless && event.position >= Math.max(levelOf(state).numbers.territoryHealth.length, state.progress.recordTerritories)) {
@@ -470,35 +445,28 @@ game.onEvent((event) => {
     case 'built': {
       const def = buildOf(state)!;
       sound.play(buildDone(state) ? 'fanfare' : 'claim');
-      ui.say(buildDone(state) ? def.done : `${def.pieces[event.piece].name}: done! Everything takes ${formatPercent(BUILD.damage * state.progress.build)} more damage here.`);
+      ui.say(buildDone(state) ? def.done : `${def.pieces[event.piece].name}: done!`);
       break;
     }
     case 'stunt':
       sound.play(({ roll: 'thud', drive: 'thud', toss: 'mega', rain: 'poof', burst: 'poof', chase: 'thud' } as const)[STUNTS[event.id].does]);
       sound.play(event.perfect ? 'fanfare' : 'claim');
-      if (event.first) ui.say(STUNTS[event.id].line);
       break;
     case 'megaBonk': {
       sound.play('mega');
       const { every } = RULES.combo;
-      if (state.stats.megaBonks === 1) ui.say(`MEGA BONK! Every ${every} bonks without a break land one, and your whole army hits along with it.`);
+      if (state.stats.megaBonks === 1) ui.say(`MEGA BONK! You get one for every ${every} in a row.`);
       break;
     }
     case 'golden':
-      field.unveil(event.weapon, 'golden');
       sound.play('fanfare');
-      ui.say(`Golden ${levelOf(state).weapons[event.weapon].plural}! +${formatPercent(RULES.golden.bonus)} loot and might on every level, forever.`);
-      break;
-    case 'highFive':
-      sound.play('claim');
-      ui.say(`High five! ${number(state, event.loot)} loot. "${RACE.lines[(state.run.fives - 1) % RACE.lines.length]}"`);
+      ui.say(`Golden ${levelOf(state).weapons[event.weapon].plural}! +${formatPercent(RULES.golden.bonus)} loot and might, forever.`);
       break;
     case 'fired':
       sound.play('siege');
       setTimeout(() => sound.play('poof'), BUILD.flight * 1000);
       break;
     case 'siegeStarted':
-      field.introduce();
       sound.play('siege');
       break;
     case 'siegeLost':
@@ -528,40 +496,30 @@ game.onEvent((event) => {
       break;
     case 'landingBlocked':
       sound.play('claim');
-      ui.say(`The ${levelOf(state).invaders!.name} ${event.bonked ? 'went home with dents' : 'found the door shut'}. They left a gift: +${number(state, event.loot)} loot.`);
+      ui.say(`The ${levelOf(state).invaders!.name} went home. +${number(state, event.loot)} loot.`);
       break;
     case 'scoutSentHome':
       sound.play('claim');
-      ui.say(`It dropped its lunch and flew off. +${number(state, event.loot)} loot.`);
+      ui.say(`The saucer flew off. +${number(state, event.loot)} loot.`);
       break;
     case 'saucerDown':
       sound.play('weak');
       break;
     case 'rebellion':
       sound.play('siege');
-      ui.say(`${conquestOrder(state)[event.position].name} has had enough of you! They made tiny signs.`, 'bad');
+      ui.say(`${conquestOrder(state)[event.position].name} is protesting!`, 'bad');
       break;
     case 'rebellionOver': {
       const { name } = conquestOrder(state)[event.position];
       if (event.how === 'crushed') {
         sound.play('fanfare');
-        ui.say(`${name} gives up and gives you ${number(state, event.loot)} loot. Everyone is still friends.`);
+        ui.say(`${name} gives up: +${number(state, event.loot)} loot.`);
       } else ui.say(event.how === 'bribed' ? `Pizza party in ${name}! All is forgiven.` : `${name} got bored and went home.`);
       break;
     }
     case 'crushFailed':
-      ui.say('They are still standing. Their signs are very well made.', 'bad');
+      ui.say('They are still standing.', 'bad');
       break;
-    case 'dareOffered':
-    case 'letterCame':
-      sound.play('paper');
-      break;
-    case 'dareOver': {
-      const dare = DARES.find(({ id }) => id === event.id)!;
-      if (event.won) sound.play('fanfare');
-      ui.say(event.won ? dare.won : dare.lost, event.won ? 'good' : 'bad');
-      break;
-    }
     case 'scoutCame':
       sound.play('goose');
       break;
@@ -569,7 +527,7 @@ game.onEvent((event) => {
       break;
     case 'worldLost':
       sound.play('lose');
-      ui.say(`The ${levelOf(state).invaders!.name} moved in on ${conquestOrder(state)[event.position].name}. They brought luggage. Your army is on it.`, 'bad');
+      ui.say(`The ${levelOf(state).invaders!.name} took ${conquestOrder(state)[event.position].name}. Your army is on it.`, 'bad');
       break;
     case 'worldRetaken':
       sound.play('paper');
@@ -577,23 +535,13 @@ game.onEvent((event) => {
       break;
     case 'moveUsed': {
       sound.play(event.power > 1 ? 'fanfare' : 'siege');
-      const { say } = levelOf(state).moves[event.move];
-      ui.say(event.power >= RULES.moves.perfectPower ? `Perfect! ${event.power}x. ${say}` : event.power > 1 ? `Nice! ${event.power}x. ${say}` : say);
+      if (event.power > 1) ui.say(`${event.power >= RULES.moves.perfectPower ? 'Perfect' : 'Nice'}! ${event.power}x.`);
       break;
     }
     case 'friendJoined': {
       const friend = levelOf(state).friends![event.friend];
       sound.play('claim');
-      ui.say(`${friend.name} joined you! ${friend.joins}`);
-      break;
-    }
-    case 'stickerFound': {
-      if (newStickers.push(event.id) > 1) break;
-      queueMicrotask(() => {
-        const names = newStickers.splice(0).map((id) => STICKERS.find((def) => def.id === id)!.name);
-        sound.play('claim');
-        ui.say(names.length > 1 ? `${names.length} new stickers! Stick them on your weapons.` : `A new sticker: ${names[0]}! Stick it on a weapon.`);
-      });
+      ui.say(`${friend.name} joined you!`);
       break;
     }
     case 'hatFound': {
@@ -601,14 +549,14 @@ game.onEvent((event) => {
       queueMicrotask(() => {
         const [first, ...others] = newHats.splice(0).map((id) => HATS.find((hat) => hat.id === id)!);
         sound.play('claim');
-        ui.say(`${others.length > 0 ? `${others.length + 1} new hats!` : `New hat: ${first.name}! For ${first.how}.`} Try ${others.length > 0 ? 'them' : 'it'} on under More, Dress up.`);
+        ui.say(`${others.length > 0 ? `${others.length + 1} new hats!` : `New hat: ${first.name}!`} It is under More.`);
       });
       break;
     }
     case 'relicFound': {
       const relic = levelOf(state).relics![event.relic];
       sound.play('claim');
-      ui.say(`You found ${relic.name}! ${relic.text}`);
+      ui.say(`You found ${relic.name}!`);
       break;
     }
     case 'studied':
@@ -626,8 +574,6 @@ game.onEvent((event) => {
       ], [{ label: 'Nice', main: true }], { surprise: true });
       break;
     }
-    case 'chanceHit':
-      break;
     case 'dropMissed':
     case 'trampled':
       break;
@@ -738,7 +684,6 @@ window.addEventListener('keydown', (event) => {
     if (usesSpace(focus)) return;
     event.preventDefault();
     if (event.repeat || field.stopNeedle() || battlefield.grabLowest()) return;
-    battlefield.swat();
     holdingSpace = true;
     nextHold = performance.now() + 1000 / RULES.bonk.holdPerSecond;
     battlefield.bonk();

@@ -5,19 +5,12 @@
  *  - The last few good saves are kept, plus one from the last prestige, plus one from before anything risky.
  */
 import { goldenId } from './golden.ts';
-import { cleanMarks, isTime } from './marks.ts';
 import { CHALLENGES } from '../data/challenges.ts';
 import { checkOrder } from './specialties.ts';
-import { LETTERS, LETTER_TEXTS } from '../data/letters.ts';
-import { DARES } from '../data/dares.ts';
 import { CLOTHS, HATS, SIGNS } from '../data/hats.ts';
 import { SHOWDOWNS } from '../data/showdown.ts';
-import { STICKERS } from '../data/stickers.ts';
-import { SECRETS } from '../data/secrets.ts';
 import { STUNT, STUNTS } from '../data/stunts.ts';
-import { WHATS_NEW } from '../data/whats-new.ts';
 import { GARAGE, PARTS, SLOTS } from '../data/garage.ts';
-import { SOUVENIRS } from '../data/souvenirs.ts';
 import { RAID } from '../data/raids.ts';
 import { ENDINGS, HANDS } from '../data/types.ts';
 import { RULES } from '../data/rules.ts';
@@ -183,18 +176,12 @@ function checked(raw: RawSave): GameState {
   }
   if (!RULES.challenges.autoRetireChoices.includes(state.settings.autoRetire)) state.settings.autoRetire = 0;
   state.hats = HATS.map(({ id }) => id).filter((id) => state.hats.includes(id));
-  state.stickers = STICKERS.map(({ id }) => id).filter((id) => state.stickers.includes(id));
-  for (const { progress } of [state, ...Object.values(state.parked)]) progress.stuck = progress.stuck.map((weapon, i) => (state.stickers.includes(STICKERS[i].id) ? weapon : -1));
   const gold = Object.values(LEVELS).flatMap(({ id, weapons }) => weapons.map((_, i) => goldenId(id, i)));
   state.golden = gold.filter((id) => state.golden.includes(id));
-  state.secrets = SECRETS.map(({ id }) => id).filter((id) => state.secrets.includes(id));
-  state.stats.secretsFound = state.secrets.length;
   state.stunts = Object.keys(STUNTS).filter((id) => state.stunts.includes(id));
   state.stats.stuntsSeen = state.stunts.length;
   state.showdowns = state.showdowns.slice(0, SHOWDOWNS.length).map((stars) => (Number.isInteger(stars) ? Math.min(3, Math.max(0, stars)) : 0));
   if (!state.hats.includes(state.settings.hat)) state.settings.hat = '';
-  const { newsSeen = 0 } = source.settings;
-  state.settings.newsSeen = Math.min(WHATS_NEW.length, Math.max(0, Math.floor(newsSeen)));
   if (!CLOTHS.some(({ id }) => id === state.settings.cloth)) state.settings.cloth = CLOTHS[0].id;
   if (!SIGNS.some(({ id }) => id === state.settings.sign)) state.settings.sign = SIGNS[0].id;
   const { garage } = state;
@@ -257,8 +244,6 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   wholeInRange(run.bonkUpgrades, numbers.bonkUpgradeCosts.length, 'run.bonkUpgrades');
   wholeInRange(run.armyUpgrades, numbers.armyUpgradeCosts.length, 'run.armyUpgrades');
   progress.postcards.forEach((stars, i) => wholeInRange(stars, 3, `progress.postcards[${i}]`, -1));
-  // One sticker for each weapon, and only on weapons that exist.
-  progress.stuck = progress.stuck.map((weapon, i) => (Number.isInteger(weapon) && weapon >= 0 && weapon < run.owned.length && progress.stuck.indexOf(weapon) === i ? weapon : -1));
   progress.training.forEach((count, i) => wholeInRange(count, 1e4, `progress.training[${i}]`));
   run.owned.forEach((count, i) => wholeInRange(count, 1e6, `run.owned[${i}]`));
   run.upgrades.forEach((count, i) => wholeInRange(count, numbers.upgradeAt.length, `run.upgrades[${i}]`));
@@ -276,12 +261,6 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
   const stances = ['attack', 'defend', 'loot'];
   const { rebellions } = LEVELS[levelId];
   if (!rebellions || !Number.isInteger(run.rebels) || run.rebels >= run.conquered || numbers.capitals.includes(run.rebels)) run.rebels = -1;
-  if (!DARES.some(({ id }) => id === run.dare) || !['offer', 'on', 'won'].includes(run.dareStage)) Object.assign(run, { dare: '', dareStage: 'offer', dareLeft: 0 });
-  const mail = LETTER_TEXTS.filter(({ level }) => level === levelId).map(({ id }) => id);
-  progress.letters = Array.isArray(progress.letters) ? [...new Set(progress.letters)].filter((id) => mail.includes(id)) : [];
-  if (!mail.includes(run.letter)) run.letter = run.letterFrom = '';
-  run.letterIn = Math.min(LETTERS.everySeconds, Math.max(0, run.letterIn));
-  run.souvenirs = Array.isArray(run.souvenirs) ? [...new Set(run.souvenirs)].filter((id) => SOUVENIRS.some((one) => one.id === id)).slice(0, numbers.capitals.filter((at) => at < run.conquered).length) : [];
   run.combo = Number.isInteger(run.combo) ? Math.min(RULES.combo.every - 1, Math.max(0, run.combo)) : 0;
   run.comboLeft = Math.min(RULES.combo.keepSeconds, Math.max(0, run.comboLeft));
   run.raidLeft = Math.min(RAID.seconds, Math.max(0, run.raidLeft));
@@ -294,12 +273,6 @@ function finishLevel(levelId: string, state: PlayedLevel, source: PlayedLevel, p
     run.rebelsLeft = Math.min(rebellions.lastsSeconds, run.rebelsLeft);
     run.crushLeft = Math.min(rebellions.crushSeconds, run.crushLeft);
   }
-  run.marks = run.marks.filter(isTime);
-  run.fives = Number.isInteger(run.fives) ? Math.max(0, run.fives) : 0;
-  // A family from before the race still has somebody to race.
-  const last = progress.family.at(-1);
-  if (last && !source.progress.trail) progress.trail = cleanMarks([], last.territories, last.seconds);
-  progress.trail = progress.trail.filter(isTime);
   // Older saves only know what there is now, who was hired, and what was upgraded.
   if (!source.progress.ownedEver) {
     progress.ownedEver = progress.hiredEver.map((hired, i) => hired || run.owned[i] > 0 || progress.collection.some((id) => id.startsWith(`weapon-${i}-`)));
@@ -428,7 +401,9 @@ export class SaveFolder {
     const older = known.filter((entry) => entry.kind === kind);
     // Broken saves do not count towards the limit and are never removed.
     const good = older.filter((entry) => !this.broken.has(entry.key) && this.isReadable(entry.key));
-    const sameMoment = kind === 'auto' && now - (good[0]?.order ?? 0) < RULES.save.sameMomentSeconds * 1000;
+    // Compared with the clock inside the save: after the clock was set back, the numbers of the keys are ahead of it.
+    const last = good[0] ? this.read(good[0].key)!.savedAt : -Infinity;
+    const sameMoment = kind === 'auto' && Math.abs(playedUntil - last) < RULES.save.sameMomentSeconds * 1000;
     // Only once all slots are full: then a save from the same moment goes, not the oldest one.
     if (sameMoment && good.length >= keep) this.store.removeItem(good.shift()!.key);
     for (const entry of good.slice(keep - 1)) this.store.removeItem(entry.key);

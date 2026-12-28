@@ -1,6 +1,6 @@
 /** The Garage: scrap, parts and the machine that rides along. Numbers are in data/garage.ts. */
 import { GARAGE, PARTS, SLOTS } from '../data/garage.ts';
-import type { PartDef, PartSlot, SouvenirEffect } from '../data/types.ts';
+import type { PartDef, PartSlot, Effect } from '../data/types.ts';
 import type { GameState } from './state.ts';
 
 export const partOf = (id: string): PartDef => PARTS.find((part) => part.id === id)!;
@@ -59,7 +59,7 @@ export function usePart(state: GameState, id: string): boolean {
 }
 
 /** What the body gives all the time. */
-export function bodyMult(state: GameState, effect: SouvenirEffect | 'engine'): number {
+export function bodyMult(state: GameState, effect: Effect | 'engine'): number {
   if (!state.garage.built) return 1;
   const { id, helps, per = 0 } = fitted(state, 'body');
   return helps === effect ? 1 + per * partLevel(state, id) : 1;

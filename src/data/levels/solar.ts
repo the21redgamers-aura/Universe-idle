@@ -1,6 +1,6 @@
 import { SOLAR_POSTCARDS } from '../postcards.ts';
 import { SOLAR_MOVES } from '../moves.ts';
-import type { AchievementDef, LevelDef, NewsDef, PerkDef } from '../types.ts';
+import type { AchievementDef, LevelDef, PerkDef } from '../types.ts';
 
 /** Section 19 of GAME_PLAN.md. Everything starts from zero again: own loot, weapons, medals and perks. */
 
@@ -109,58 +109,6 @@ const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'plutoTalk', name: 'Small Planet, Big Feelings', text: 'Win the showdown with Pluto.', need: { showdownStars: 1 } },
   { id: 'plutoStars', name: 'Not Even Cold', text: 'Win the showdown with Pluto without getting hit.', need: { showdownStars: 3 } },
   { id: 'solarGold', name: 'Goldilocks Zone', text: 'Turn a weapon of the Solar System golden.', need: { golden: 1 } },
-];
-
-const NEWS: NewsDef[] = [
-  { text: 'Man in space reports it is mostly space.' },
-  { text: "Space described as 'roomy.' Rent still high." },
-  { text: 'Astronomers wave. Guy waves back. It takes an hour.' },
-  { text: 'Weather tonight: none, up here.' },
-  { text: 'Floating sandwich finally caught. It was tuna.' },
-  { text: 'Sun asks everyone to stop looking at it.' },
-  { text: 'Local comet late again. Blames traffic.' },
-  { text: 'Scientists confirm there is no up. Ladder sales crash.' },
-  { text: 'Guy drops pen. Pen now has an orbit.' },
-  { text: 'Study: soup is harder up here.' },
-  { text: 'Shooting star would like to stop being wished on.' },
-  { text: 'Lost: one glove. Last seen passing Mars.' },
-  { text: 'Black hole opens. Everyone invited. Nobody returns the call.' },
-  { text: 'Gregory watches the sky with a very small telescope.', rare: true },
-  { text: 'Something bigger than the solar system clears its throat.', rare: true },
-  { text: 'Goose spotted outside the station. No helmet. No comment.', rare: true },
-  { text: "Moon made of rock. Guy 'very emotional' about it.", taken: 'moon' },
-  { text: 'Tides now arrive when Guy feels like it.', taken: 'moon' },
-  { text: 'Station crew asks new owner to please wipe his feet.', taken: 'station' },
-  { text: 'Someone finally found the last bolt. It was structural.', taken: 'station' },
-  { text: 'Mercury too hot, then too cold, then too hot.', taken: 'mercury' },
-  { text: "Venus review: 'Acid rain. Lovely staff. Two stars.'", taken: 'venus' },
-  { text: 'Umbrella sales on Venus end after four seconds.', taken: 'venus' },
-  { text: 'Mars rover glad to finally have someone to talk to.', taken: 'mars' },
-  { text: 'Dust storm on Mars wins cleaning award. By mistake.', taken: 'mars' },
-  { text: 'Asteroid Belt now one size smaller.', taken: 'belt' },
-  { text: 'Ceres asks to be mentioned. This is that.', taken: 'ceres' },
-  { text: 'Jupiter spot confirmed to be a stain. Investigation continues.', taken: 'jupiter' },
-  { text: "Saturn denies rings are 'a phase.'", taken: 'saturn' },
-  { text: 'Uranus has asked us not to.', taken: 'uranus' },
-  { text: 'Neptune still windy. Everyone still surprised.', taken: 'neptune' },
-  { text: 'Pluto invited to planet meeting. Brings own chair.', taken: 'pluto' },
-  { text: 'Space rock sales up. Regular rocks feel left out.', weapon: [0, 50] },
-  { text: 'Red dot on Mars turns out to be a laser pointer.', weapon: [1, 25] },
-  { text: 'Ray gun owner clarifies his name is Ray.', weapon: [2, 25] },
-  { text: 'Jetpack Troopers told to stop doing loops near the kitchen.', weapon: [3, 10] },
-  { text: 'Laser Ship passes inspection. Inspector did not see the cat.', weapon: [4, 10] },
-  { text: 'Moon Cannon fires. Moon moves slightly. Apology sent.', weapon: [5, 10] },
-  { text: 'Slingshot rubber band is 900 miles long. Do not ask.', weapon: [6, 10] },
-  { text: 'Tractor Beam Truck stuck behind normal tractor.', weapon: [7, 10] },
-  { text: 'Plasma Carrier carries plasma. Name praised for honesty.', weapon: [8, 5] },
-  { text: 'Planet Cracker used on one egg. Overkill, but breakfast.', weapon: [9, 1] },
-  { text: "Blorbs leave note: 'Sorry to bother you. We will be back.'", from: 5 },
-  { text: "Blorb ambassador 'not angry, just disappointed.'", from: 5 },
-  { text: "Blorbs rate the invasion 3 out of 5. 'Nice snacks.'", from: 5 },
-  { text: 'Blorb gift basket contains 40 smaller gift baskets.', landingsBlocked: 1 },
-  { text: 'Blorbs form orderly line outside. Line is round.', landingsBlocked: 5 },
-  { text: 'New Guy arrives in space. Asks where the ground went.', prestiges: 1 },
-  { text: 'Retired Guy opens a gift shop on the Moon. No customers. Great view.', prestiges: 2 },
 ];
 
 export const SOLAR: LevelDef = {
@@ -326,7 +274,6 @@ export const SOLAR: LevelDef = {
   postcards: SOLAR_POSTCARDS,
   perks: PERKS,
   achievements: ACHIEVEMENTS,
-  news: NEWS,
   captainLines: [
     ['Gary says hi. He also says duck.', 'Rocks are lighter here. So is my schedule.', 'I named one Gary Junior.'],
     ['Meow.', 'Meow, but with a chart.', 'The dot is the enemy. The dot is also the plan.'],

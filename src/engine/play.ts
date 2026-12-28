@@ -116,13 +116,17 @@ export class StopPlay extends Play {
   }
 }
 
+/** A tower with real weight: whatever leans too far over an edge falls off, and takes everything above it along. */
 export class StackPlay extends Play {
   /** Middle of every piece that landed, from the bottom up. */
   tower: number[] = [];
-  lost: { x: number; y: number; speed: number; side: number }[] = [];
+  lost: { x: number; y: number; vx: number; vy: number; turn: number; spin: number; piece: number }[] = [];
+  /** Everything above this piece is falling over right now. */
+  falling: { joint: number; side: number; turn: number; speed: number } | null = null;
   dropY = -1;
   dropX = 0;
   misses = 0;
+  best = 0;
   private phase = 0;
 
   /** The piece on the hook. */
@@ -136,10 +140,37 @@ export class StackPlay extends Play {
     return GROUND - count * PLAY.stack.height;
   }
   status(): string {
-    return `${this.tower.length} of ${PLAY.stack.pieces} stacked`;
+    const { lean } = this.weakest();
+    return `${this.tower.length} of ${PLAY.stack.pieces} stacked${this.falling ? '. Timber!' : Math.abs(lean) > PLAY.stack.warn ? `. It leans ${lean > 0 ? 'right' : 'left'}!` : ''}`;
   }
+
+  /** The joint where the weight above is closest to an edge. At a lean of 1 or -1 it goes over. */
+  weakest(): { joint: number; lean: number } {
+    let worst = { joint: 0, lean: 0 };
+    let sum = 0;
+    for (let i = this.tower.length - 1; i > 0; i--) {
+      sum += this.tower[i];
+      const lean = (sum / (this.tower.length - i) - this.tower[i - 1]) / (PLAY.stack.width / 2);
+      if (Math.abs(lean) > Math.abs(worst.lean)) worst = { joint: i - 1, lean };
+    }
+    return worst;
+  }
+
+  /** Where a piece is right now, with the tower swaying or falling over the edge of a joint. */
+  place(i: number, still = false): { x: number; y: number; turn: number } {
+    const at = { x: this.tower[i], y: this.topY(i), turn: 0 };
+    const { falling } = this;
+    const { joint, lean } = falling ? { joint: falling.joint, lean: falling.side } : this.weakest();
+    if (i <= joint || lean === 0) return at;
+    const { width, sway } = PLAY.stack;
+    const turn = falling ? falling.side * falling.turn : still ? 0 : lean * Math.abs(lean) * sway * (0.5 + 0.5 * Math.sin(this.time * 5));
+    const [px, py] = [this.tower[joint] + Math.sign(lean) * (width / 2), this.topY(joint + 1)];
+    const [dx, dy] = [at.x - px, at.y - py];
+    return { x: px + dx * Math.cos(turn) - dy * Math.sin(turn), y: py + dx * Math.sin(turn) + dy * Math.cos(turn), turn };
+  }
+
   protected act(): void {
-    if (this.dropY >= 0) return;
+    if (this.dropY >= 0 || this.falling) return;
     this.dropX = this.x;
     this.dropY = 46;
   }
@@ -147,29 +178,57 @@ export class StackPlay extends Play {
     const rules = PLAY.stack;
     this.phase += dt * (rules.speed + rules.faster * this.tower.length);
     for (const piece of this.lost) {
-      piece.speed += rules.fall * dt;
-      piece.y += piece.speed * dt;
-      piece.x += piece.side * 70 * dt;
+      piece.vy += rules.fall * dt;
+      piece.x += piece.vx * dt;
+      piece.y += piece.vy * dt;
+      piece.turn += piece.spin * dt;
     }
-    this.lost = this.lost.filter((piece) => piece.y < H + 60);
+    this.lost = this.lost.filter((piece) => piece.y < H + 80);
+    if (this.falling) return this.tip(dt, this.falling);
     if (this.dropY < 0) return;
     this.dropY += rules.fall * 0.62 * dt;
     if (this.dropY < this.topY()) return;
-    const under = this.tower[this.tower.length - 1] ?? W / 2;
-    const off = this.dropX - under;
-    // The first one may land anywhere near the middle.
-    if (Math.abs(off) <= rules.width * (this.tower.length ? rules.hold : 1.2)) {
-      this.tower.push(this.dropX);
-      const neat = Math.abs(off) < rules.width * 0.1 && this.tower.length > 1;
-      this.note(neat ? 'great' : 'good', neat ? 'Neat!' : '', this.dropX, this.topY());
-      if (this.tower.length >= rules.pieces) this.finish(starsFor(this.tower.length, rules.stars));
-    } else {
-      this.lost.push({ x: this.dropX, y: this.topY(), speed: 40, side: Math.sign(off) });
-      this.misses += 1;
-      this.note('bad', 'Oops.', this.dropX, this.topY());
-      if (this.misses >= rules.misses) this.finish(starsFor(this.tower.length, rules.stars));
-    }
     this.dropY = -1;
+    const off = this.dropX - (this.tower.at(-1) ?? W / 2);
+    // The first one may land anywhere near the middle.
+    if (Math.abs(off) > rules.width * (this.tower.length ? rules.hold : 1.2)) {
+      const side = Math.sign(off);
+      this.lost.push({ x: this.dropX, y: this.topY(), vx: side * 70, vy: 40, turn: 0, spin: side * 2.5, piece: this.piece });
+      return this.miss('Missed!', this.dropX);
+    }
+    this.tower.push(this.dropX);
+    const { joint, lean } = this.weakest();
+    if (Math.abs(lean) >= 1) {
+      this.falling = { joint, side: Math.sign(lean), turn: 0.02, speed: 0.2 };
+      return;
+    }
+    const neat = Math.abs(off) < rules.width * 0.1 && this.tower.length > 1;
+    this.note(neat ? 'great' : 'good', neat ? 'Neat!' : '', this.dropX, this.topY());
+    this.best = Math.max(this.best, this.tower.length);
+    if (this.tower.length >= rules.pieces) this.finish(starsFor(this.best, rules.stars));
+  }
+
+  /** Slow at first, then faster and faster, until the pieces come apart. */
+  private tip(dt: number, falling: NonNullable<StackPlay['falling']>): void {
+    const { tip, far } = PLAY.stack;
+    falling.speed += tip * Math.sin(falling.turn + 0.15) * dt * 2;
+    falling.turn += falling.speed * dt;
+    if (falling.turn < far) return;
+    for (let i = falling.joint + 1; i < this.tower.length; i++) {
+      const { x, y, turn } = this.place(i);
+      const away = (i - falling.joint) * 34;
+      this.lost.push({ x, y, vx: falling.side * (60 + away), vy: 60 + away, turn, spin: falling.side * (1.5 + i * 0.3), piece: i });
+    }
+    const x = this.tower[falling.joint];
+    this.tower.length = falling.joint + 1;
+    this.falling = null;
+    this.miss('It fell over!', x);
+  }
+
+  private miss(why: string, x: number): void {
+    this.misses += 1;
+    this.note('bad', why, x, this.topY());
+    if (this.misses >= PLAY.stack.misses) this.finish(starsFor(this.best, PLAY.stack.stars));
   }
 }
 

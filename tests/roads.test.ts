@@ -68,15 +68,12 @@ describe('two roads', () => {
     gym.run.moves[0] = 100;
     tick(gym, 1, rngFor(gym));
     expect(gym.run.moves[0]).toBeCloseTo(100 - 2 * specialtyMult(gym, 'moves'), 9);
-    const scenic = on('scenic');
-    scenic.run.chanceIn = 50;
-    tick(scenic, 1, rngFor(scenic));
-    expect(scenic.run.chanceIn).toBeCloseTo(50 - 3 * specialtyMult(scenic, 'chance'), 9);
+    expect(bonkValue(on('scenic')) / bonkValue(plain)).toBeCloseTo(2, 9);
   });
 
   it('say their real numbers', () => {
-    for (const { text, name, fight, loot, bonk, drops, chance, moves } of ROADS) {
-      for (const value of [loot, bonk, drops, chance, moves, fight]) {
+    for (const { text, name, fight, loot, bonk, drops, moves } of ROADS) {
+      for (const value of [loot, bonk, drops, moves, fight]) {
         if (value === undefined) continue;
         expect(text, name).toContain(value > 1 ? `${value}x` : `${Math.round((1 - value) * 100)}%`);
       }

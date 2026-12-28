@@ -4,7 +4,7 @@ import { dealDamage, gainLoot } from './actions.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
 import { atCapital, currentTarget, levelIsDone, might, secondsToCapture } from './formulas.ts';
 import { between, type Rng } from './rng.ts';
-import { gearMult } from './souvenirs.ts';
+import { gearMult } from './gear.ts';
 import { levelOf, type GameState } from './state.ts';
 
 /** There is a pantry here, whether or not Guy may open it right now. */

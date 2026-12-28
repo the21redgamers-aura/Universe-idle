@@ -1,8 +1,6 @@
 /** Every formula from section 4. Pure functions: nothing in here changes the state. */
 import { goldenMult, isGolden } from './golden.ts';
-import { gearMult } from './souvenirs.ts';
-import { stuckOn, wallHelp } from './stickers.ts';
-import { STICKER } from '../data/stickers.ts';
+import { gearMult } from './gear.ts';
 import { showdownMult } from './showdown.ts';
 import { beaterOf, handsAreOn, throwMult, throwsAt } from './guards.ts';
 import { CHALLENGES } from '../data/challenges.ts';
@@ -401,9 +399,6 @@ export function strongestWeapon(state: GameState, run: RunState = state.run): nu
   return best;
 }
 
-/** With the Paper Clip, each of them counts for more. */
-const clipMult = (state: GameState, older: number): number => (stuckOn(state, 'clip') === older ? STICKER.clip : 1);
-
 function plainUnitMight(state: GameState, i: number, run: RunState): number {
   const { numbers } = levelOf(state);
   const { firstWeapons, crowd } = perkTotals(state).relic;
@@ -411,9 +406,8 @@ function plainUnitMight(state: GameState, i: number, run: RunState): number {
   if (run.captains[i]) might *= captainMult(state);
   for (let t = 0; t < numbers.teamUps.length; t++) {
     const [older, newer] = numbers.teamUps[t];
-    if (newer === i && run.teamUps[t]) might *= 1 + (teamUpPercent(state) / 100) * run.owned[older] * clipMult(state, older);
+    if (newer === i && run.teamUps[t]) might *= 1 + (teamUpPercent(state) / 100) * run.owned[older];
   }
-  if (stuckOn(state, 'star') === i) might *= STICKER.star;
   if (i === 0) might *= trophyTotals(state).firstWeaponMult ?? 1;
   if (firstWeapons && i < firstWeapons[0]) might *= firstWeapons[1];
   if (crowd && run.owned[i] >= crowd[0]) might *= crowd[1];
@@ -499,9 +493,7 @@ export function bonkValue(state: GameState, run: RunState = state.run): number {
   const doubles = Math.min(run.bonkUpgrades, doublingUpgrades);
   const shares = Math.max(0, run.bonkUpgrades - doublingUpgrades);
   const share = lootShare * shares + (perkTotals(state).relic.bonkShare ?? 0);
-  const smiley = stuckOn(state, 'smile');
-  const cheer = smiley >= 0 ? STICKER.smile * weaponMight(state, smiley, run) * globalMult(state, run) : 0;
-  const all = (pow(2, doubles) * globalMult(state, run) + (share * might(state, run) + cheer) * frenzyMult(state)) * perkTotals(state).bonkMult * (roadOf(state).bonk ?? 1) * gearMult(state, 'bonk');
+  const all = (pow(2, doubles) * globalMult(state, run) + (share * might(state, run)) * frenzyMult(state)) * perkTotals(state).bonkMult * (roadOf(state).bonk ?? 1) * gearMult(state, 'bonk');
   return Math.min(RULES.endings.biggest, all);
 }
 
@@ -518,7 +510,7 @@ export function unitGains(state: GameState): number[] {
   const gains = each.slice();
   teamUps.forEach(([older, newer], t) => {
     if (!run.teamUps[t] || run.owned[newer] === 0) return;
-    const step = (teamUpPercent(state) / 100) * clipMult(state, older);
+    const step = (teamUpPercent(state) / 100);
     gains[older] += ((run.owned[newer] * each[newer]) / (1 + step * run.owned[older])) * step;
   });
   return gains.map((gain) => gain * global);
@@ -571,7 +563,7 @@ function stackingBonus(state: GameState, kind: 'wallBreaker' | 'cargoHold'): num
 
 /** Catapults hit walls harder. */
 export function wallMult(state: GameState): number {
-  return atCapital(state) ? stackingBonus(state, 'wallBreaker') * perkTotals(state).wallMult * wallHelp(state) : 1;
+  return atCapital(state) ? stackingBonus(state, 'wallBreaker') * perkTotals(state).wallMult : 1;
 }
 
 /** Battleships carry bigger crates. */
@@ -661,19 +653,6 @@ export function armySiegeShare(state: GameState): number {
 export function weakSpotDamage(state: GameState, fever = 1): number {
   const { weakSpotMult, weakSpotArmySeconds } = RULES.bonk;
   return (bonkValue(state) * weakSpotMult * fever + lootPerSec(state) * weakSpotArmySeconds) * conquestMult(state) * perkTotals(state).spotMult;
-}
-
-/** What the ruler's lunch does to their own wall. */
-export function lunchDamage(state: GameState): number {
-  const { bonks, armySeconds } = RULES.lunch;
-  return (bonkValue(state) * bonks + lootPerSec(state) * armySeconds) * conquestMult(state);
-}
-
-/** True while there is a wait that a player on the page can shorten by hitting an open spot. */
-export function chanceHelps(state: GameState): boolean {
-  const { run, progress } = state;
-  if (!progress.unlocked.map || run.siege || run.lost >= 0 || levelIsDone(state)) return false;
-  return atCapital(state) ? progress.firstCapitalDone : secondsToCapture(state) > RULES.chance.minSecondsLeft;
 }
 
 /** Seconds until the current normal territory falls at today's strength. */

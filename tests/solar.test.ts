@@ -124,6 +124,17 @@ describe('Blorbs', () => {
     expect(s.stats.landingsBlocked).toBe(1);
   });
 
+  it('go home when the last world falls while they are on their way', () => {
+    const s = afterVenus();
+    warnOfLanding(s);
+    s.run.stanceBefore = 'attack';
+    s.run.stance = 'defend';
+    s.run.conquered = numbers.territoryHealth.length;
+    run(s, 0.2);
+    expect(s.run).toMatchObject({ landingLeft: 0, landingOn: -1, saucers: [], stance: 'attack', stanceBefore: '' });
+    expect(s.stats.landingsBlocked).toBe(0);
+  });
+
   it('send one to look around before the first capital, and it never takes anything', () => {
     const s = afterVenus((x) => { x.run.conquered = 1; x.run.scoutIn = 0.1; x.run.owned.fill(0); });
     const { events, emit } = recorder();

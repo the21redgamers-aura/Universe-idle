@@ -50,6 +50,8 @@ export class Game {
   private lastFrame = Date.now();
   private lastSave = Date.now();
   private leftover = 0;
+  /** This tab wrote its name down, so another name there means another tab. */
+  private claimed = false;
 
   constructor() {
     const loaded = this.folder?.load() ?? { state: null, failed: 0 };
@@ -101,6 +103,12 @@ export class Game {
 
   save(kind: 'auto' | 'prestige' | 'keep' = 'auto'): boolean {
     if (!this.folder || this.handedOver) return false;
+    // The browser can wake up an old page without telling it about the tab that played on. What that one saved is newer.
+    if (this.takenOver()) {
+      this.handedOver = true;
+      this.notices.add('otherTab');
+      return false;
+    }
     this.lastSave = Date.now();
     try {
       // A hidden tab stands still. Saving the last moment it really played keeps the hours after that for the next visit.
@@ -170,7 +178,8 @@ export class Game {
     }
     const { settings } = this.state;
     this.replace(newGame(randomSeed(), Date.now()));
-    this.state.settings = settings;
+    // Nobody earned a hat yet.
+    this.state.settings = { ...settings, hat: '' };
     this.save();
     return true;
   }
@@ -194,10 +203,20 @@ export class Game {
 
   // -------------------------------------------------------------- one tab at a time
 
+  private takenOver(): boolean {
+    try {
+      const owner = this.store!.getItem(TAB_KEY);
+      return this.claimed && owner !== null && owner !== this.tabId;
+    } catch {
+      return false;
+    }
+  }
+
   private claimTab(): void {
     if (!this.store) return;
     try {
       this.store.setItem(TAB_KEY, this.tabId);
+      this.claimed = true;
     } catch {
       return;
     }
@@ -213,6 +232,8 @@ export class Game {
       }
       if (event.key !== TAB_KEY || event.newValue === null || event.newValue === this.tabId) return;
       if (this.handedOver) return;
+      // The new tab has already put its name down, and this is the last save before it goes on from here.
+      this.claimed = false;
       if (!document.hidden && this.save()) {
         try {
           this.store?.setItem(HANDOVER_KEY, event.newValue);

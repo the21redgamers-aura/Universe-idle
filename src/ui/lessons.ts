@@ -4,24 +4,16 @@
  */
 import { SHOWDOWN } from '../data/showdown.ts';
 import { showdownOf, showdownOpen, showdownWaits } from '../engine/showdown.ts';
-import { STICKERS } from '../data/stickers.ts';
-import { LETTERS } from '../data/letters.ts';
-import { letterOf } from '../engine/letters.ts';
 import { choices } from '../engine/specialties.ts';
 import { HATS } from '../data/hats.ts';
 import { GARAGE, PARTS } from '../data/garage.ts';
 import { garageOpen, partKnown } from '../engine/garage.ts';
-import { DARE_RULES } from '../data/dares.ts';
-import { SOUVENIR_CHOICES } from '../data/souvenirs.ts';
-import { souvenirsDue } from '../engine/souvenirs.ts';
 import { RAID } from '../data/raids.ts';
 import { raidPossible } from '../engine/raids.ts';
 import { STUNT } from '../data/stunts.ts';
 import { stuntHere } from '../engine/stunts.ts';
 import { RULES } from '../data/rules.ts';
 import { BUILD } from '../data/builds.ts';
-import { RACE } from '../data/race.ts';
-import { raceOn } from '../engine/race.ts';
 import { buildOf, buildOpen } from '../engine/builds.ts';
 import type { SpecialKind } from '../data/types.ts';
 import { atCapital, canPrestige, captainMult, conquestOrder, enemyHand, handOf, landingGift, moveUnlocked, offers, perkTotals, pockets, stanceOf, teamUpPercent } from '../engine/formulas.ts';
@@ -144,26 +136,14 @@ export const LESSONS: Lesson[] = [
     more: (s) => `A capital has a wall instead of a health bar. Your army and your bonks have ${levelOf(s).numbers.siegeSeconds} seconds to break it. If your army can win alone, it starts by itself. You can switch that off in Settings.`,
   },
   {
-    id: 'lunch', title: 'Flying lunch',
-    ready: (s) => s.run.siege !== null && s.progress.firstCapitalDone, used: (s) => s.stats.lunches > 0, stays: true,
-    note: () => 'The ruler throws lunch at Guy! Bonk just when the ring around it turns yellow, and it flies right back.',
-    more: () => `During a siege the ruler throws something about every ${RULES.lunch.everySeconds} seconds. A bonk while the ring is yellow sends it back into the wall for ${RULES.lunch.bonks} bonks plus ${RULES.lunch.armySeconds} seconds of your whole army. Holding the button down does not count, you need a fresh press. If you miss, only your hat gets dirty.`,
-  },
-  {
     id: 'weakSpot', title: 'The glowing spot',
     ready: (s) => s.run.siege !== null, used: (s) => s.progress.firstCapitalDone, urgent: true, stays: true,
     note: (_, c) => `Hit the glowing circle on the wall! It does ${RULES.bonk.weakSpotMult}x damage and the whole army joins in${c.keyboard ? ', and its letter works too' : ''}.`,
     more: (_, c) => `During a siege a glowing circle moves around the wall every ${RULES.bonk.weakSpotSeconds} seconds. Hitting it does ${RULES.bonk.weakSpotMult}x bonk damage, plus ${RULES.bonk.weakSpotArmySeconds} seconds of your whole army. Good aim can win a siege your army would lose.${c.keyboard ? ' Pressing the letter on it counts as a hit.' : ''}`,
   },
   {
-    id: 'chance', title: 'Open spots',
-    ready: (s) => s.run.chanceLeft > 0 || s.stats.chancesHit > 0, used: (s) => s.stats.chancesHit > 0, urgent: true, stays: true,
-    note: (_, c) => `They dropped their guard! Hit the glowing spot${c.keyboard ? ', or press its letter,' : ''} for a huge hit.`,
-    more: (s) => `When something takes a while, a glowing spot shows up every ${RULES.chance.everySeconds} seconds or so. A hit takes ${formatPercent(RULES.chance.healthShare)} off a ${levelOf(s).placeWord[0]} at once, or ${formatPercent(RULES.chance.wallShare)} off a wall. It only happens while you are here.`,
-  },
-  {
     id: 'siegeCamp', title: 'Lost a siege?',
-    ready: (s) => s.stats.siegesLost > 0, used: (s) => !atCapital(s), point: ['.siege-estimate', '.siege-button'],
+    ready: (s) => s.stats.siegesLost > 0, used: (s) => !atCapital(s), point: ['.siege-button'],
     note: () => 'Losing a siege costs nothing. The crew with the spoons digs all day, so the wall keeps getting weaker.',
     more: (s) => `The two guys with spoons take ${formatPercent(1 - levelOf(s).numbers.siegeCampKeepPerMinute)} off the wall every minute, even while you are away. Recruit, upgrade, and try again when the button turns yellow.`,
   },
@@ -202,12 +182,6 @@ export const LESSONS: Lesson[] = [
     more: () => `War Frenzy makes your army ${RULES.drops.frenzyMult}x as fast for a while. Bonk Fever makes every bonk count ${RULES.drops.feverMult}x, so bonk like mad. Both come from supply drops.`,
   },
   {
-    id: 'dares', title: 'Dares',
-    ready: (s) => s.run.dare !== '', used: (s) => s.stats.daresWon > 0 || (s.run.dare !== '' && s.run.dareStage !== 'offer'), point: ['.dare'],
-    note: () => 'Somebody dares you! Win and you pick a prize. Saying no or failing costs nothing.',
-    more: () => `While a place takes long, a new dare comes by about every ${formatTime(DARE_RULES.everySeconds)}. Say "Go!" and do what it asks before the time is up. Then pick your prize: loot, a big hit on the place in front of you, or all your Moves back at once.`,
-  },
-  {
     id: 'raid', title: 'Raids',
     ready: (s) => s.stats.raids > 0 || (raidPossible(s) && s.run.raidIn === 0), used: (s) => s.stats.raids > 0, point: ['.raid-button'],
     note: (_, c) => `This one takes a while. Raid the pantry! ${c.keyboard ? 'Click' : 'Tap'} the snacks out of the air, but not the boots.`,
@@ -220,22 +194,10 @@ export const LESSONS: Lesson[] = [
     more: (_, c) => `In front of every place without a wall stands something that is easy to set off. Hold it and let go when it is full, pull it back like a slingshot, shake it or bonk it: the words above it say which. ${STUNT.bonks} plain bonks${c.keyboard ? ', or the T key,' : ''} always work too. It is a hit worth ${formatTime(STUNT.armySeconds)} of your whole army, and ${formatTime(STUNT.armySeconds * STUNT.best)} when it is done perfectly. After ${formatTime(STUNT.restSeconds)} there is a new one. Every place has its own.`,
   },
   {
-    id: 'souvenirs', title: 'Souvenirs',
-    ready: (s) => s.run.souvenirs.length > 0 || souvenirsDue(s) > 0, used: (s) => s.run.souvenirs.length > 0, point: ['.souvenir-button'],
-    note: () => 'This capital has a gift shop. Pick one of three things to keep, and it helps you until Guy retires.',
-    more: () => `Every capital you take lets you pick one of ${SOUVENIR_CHOICES} souvenirs. They all work at the same time, so pick things that fit together: bonk things for a busy hand, or loot and army things when you like to watch. Guy leaves them behind when he retires, and the next shelf looks different.`,
-  },
-  {
     id: 'choose', title: 'What to attack next',
     ready: (s) => choices(s).length > 1 || s.run.order.length > 0, used: (s) => s.run.order.length > 0, point: ['.next-places', '.map'],
     note: (_, c) => `Now you are the one with the map. ${c.keyboard ? 'Click' : 'Tap'} the place you want to attack next!`,
     more: () => 'Every place is good at something, and it helps you for as long as you hold it. Between two capitals you choose the order: use the buttons above the map, or pick a place with a dashed line. Changing your mind is free, because what you have already done keeps counting. A capital always comes last.',
-  },
-  {
-    id: 'letters', title: 'Letters',
-    ready: (s) => letterOf(s) !== undefined, used: (s) => s.stats.letters > 0, point: ['.letter-button'],
-    note: () => 'A place you took wrote you a letter. Open it and pick an answer!',
-    more: () => `About every ${formatTime(LETTERS.everySeconds)} one of your places writes. Each letter has two answers, and both show what they give: loot, scrap, War Frenzy, a hit on the place you attack, or fresh Moves. Some answers are a gamble. A letter never runs away, and there is no wrong answer.`,
   },
   {
     id: 'hats', title: 'Hats',
@@ -244,16 +206,10 @@ export const LESSONS: Lesson[] = [
     more: () => `There are ${HATS.length} hats, each for something you did. They change nothing except how good Guy looks, and they stay through retirements, new levels and even a new notebook.`,
   },
   {
-    id: 'stickers', title: 'Stickers',
-    ready: (s) => s.stickers.length > 0, used: (s) => s.progress.stuck.some((weapon) => weapon >= 0) || Object.values(s.parked).some((level) => level.progress.stuck.some((weapon) => weapon >= 0)), point: ['.sticker-spot'],
-    note: () => 'You found a sticker! Put it on a weapon with the little round spot, and that weapon gets better.',
-    more: () => `There are ${STICKERS.length} stickers, and each weapon has room for one. ${STICKERS.map(({ name, text }) => `${name}: ${text}`).join(' ')} The dialog shows what each one would do on that weapon right now. You can move them as often as you like, and they stay on through retirements.`,
-  },
-  {
     id: 'garage', title: 'The Garage',
     ready: (s) => garageOpen(s), used: (s) => s.garage.built, point: ['.garage-button'],
     note: (_, c) => `Guy found a shopping cart and a very big boot. ${c.keyboard ? 'Click' : 'Tap'} Garage and build a machine that fights by itself!`,
-    more: () => `Your machine has a body, an engine and a tool. The engine decides how often it does something, the tool decides what, and the body helps all the time. You pay with scrap, which lies around in every place you take (${GARAGE.scrap.place}, or ${GARAGE.scrap.capital} in a capital). Dares and raids have some too. The machine stays yours when Guy retires, and it comes along to every level.`,
+    more: () => `Your machine has a body, an engine and a tool. The engine decides how often it does something, the tool decides what, and the body helps all the time. You pay with scrap, which lies around in every place you take (${GARAGE.scrap.place}, or ${GARAGE.scrap.capital} in a capital). Raids have some too. The machine stays yours when Guy retires, and it comes along to every level.`,
   },
   {
     id: 'gadget', title: 'Gadgets',
@@ -355,12 +311,6 @@ export const LESSONS: Lesson[] = [
     ready: buildOpen, used: (s) => s.progress.build > 0, point: ['.build-card'],
     note: (s) => `Somebody found old plans: ${buildOf(s)!.name}! Build it piece by piece. It stays yours when Guy retires.`,
     more: (s) => `A giant machine for this level. Each piece costs loot once and makes places and walls take ${formatPercent(BUILD.damage)} more damage, forever. With all ${buildOf(s)!.pieces.length} pieces it gets a button of its own: once in every siege it breaks ${formatPercent(BUILD.wallShare)} of the wall.`,
-  },
-  {
-    id: 'race', title: 'Race the last Guy',
-    ready: raceOn, used: (s) => s.run.fives > 0, point: ['.rival'],
-    note: () => 'Look who is on the map! The last Guy stands where he was at this moment of his own run. Can you beat him?',
-    more: () => `The Guy who retired last stands on the map where he was at this time of his run. Every ${RACE.every} places you are ahead of him, he gives you a high five: press him for ${formatTime(RACE.loot)} of income. He is never in your way, and nothing happens if he is faster.`,
   },
   {
     id: 'showdown', title: 'The Showdown',

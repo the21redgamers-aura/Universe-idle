@@ -1,9 +1,5 @@
 import { PARTS } from '../data/garage.ts';
 import { SHOWDOWNS } from '../data/showdown.ts';
-import { STICKERS, type StickerId } from '../data/stickers.ts';
-import { WHATS_NEW } from '../data/whats-new.ts';
-import { LETTERS } from '../data/letters.ts';
-import { DARE_RULES } from '../data/dares.ts';
 import type { Ending, Hand, LevelDef, Stance } from '../data/types.ts';
 import type { NumberStyle } from './num.ts';
 import { LEVELS } from '../data/levels/index.ts';
@@ -74,9 +70,6 @@ export interface RunState {
   nukeCooldown: number;
   /** Seconds until each of the level's Moves can be used again. */
   moves: number[];
-  /** Seconds until the enemy drops their guard, and seconds left to hit that spot (0 means no spot). */
-  chanceIn: number;
-  chanceLeft: number;
   stance: Stance;
   /** What Guy throws at the guards of the last level. */
   hand: Hand;
@@ -108,22 +101,6 @@ export interface RunState {
   road: string;
   /** The order you chose for this run, by id, or empty for the usual one. */
   order: string[];
-  /** The dare on the table ('' for none), and how far it is. A won one waits until a prize is picked. */
-  dare: string;
-  dareStage: 'offer' | 'on' | 'won';
-  /** Seconds until the next dare, and seconds left to answer or to do it. */
-  dareIn: number;
-  dareLeft: number;
-  /** What the count was when it started. */
-  dareFrom: number;
-  /** Which dare comes next. */
-  dareNext: number;
-  /** The letter that waits ('' for none), the place that wrote it, and seconds until the next one. */
-  letter: string;
-  letterFrom: string;
-  letterIn: number;
-  /** Souvenirs from the capitals of this run, oldest first. */
-  souvenirs: string[];
   /** Seconds until the pantry can be raided again, and seconds left of the raid that is going on. */
   raidIn: number;
   raidLeft: number;
@@ -133,9 +110,6 @@ export interface RunState {
   /** Bonks without a break, and how long the next one can take. */
   combo: number;
   comboLeft: number;
-  /** When each place of this run was taken, in seconds, and the high fives given by the last Guy. */
-  marks: number[];
-  fives: number;
   /** The challenge this run is, or '' for a normal one. */
   challenge: string;
 }
@@ -162,10 +136,6 @@ export interface Progress {
   /** Relics found, by the id of their place, and the ones in Guy's pockets, longest carried first. */
   relics: string[];
   carried: string[];
-  /** For every sticker the weapon it is on, or -1. */
-  stuck: number[];
-  /** Letters that came by already, so the same one does not come twice in a row. */
-  letters: string[];
   /** How often a guard showed you their favorite: rock, paper, scissors. */
   lessons: number[];
   /** This level goes on without an end. */
@@ -185,7 +155,6 @@ export interface Progress {
   recordTerritories: number;
   family: Ancestor[];
   /** The marks of the last Guy who retired here. */
-  trail: number[];
   /** Looks of the current Guy. */
   guySeed: number;
   /** One-time upgrades ever bought, so their jokes can be reread. */
@@ -222,22 +191,16 @@ export interface Stats {
   siegesLost: number;
   dropsCaught: number;
   geeseCaught: number;
-  headlinesSkipped: number;
-  chancesHit: number;
   landingsBlocked: number;
   worldsRetaken: number;
   /** Moves used, and how many of them with a perfect press. */
   movesUsed: number;
   perfectMoves: number;
   postcardsPlayed: number;
-  /** Stars won in Scrapbook games, and dares won. */
+  /** Stars won in Scrapbook games. */
   starsWon: number;
-  daresWon: number;
   /** Levels whose showdown was won. */
   bossesBeaten: number;
-  /** Letters answered. */
-  letters: number;
-  secretsFound: number;
   /** Things in front of a place that went off, and how many different ones. */
   stunts: number;
   stuntsSeen: number;
@@ -248,8 +211,6 @@ export interface Stats {
   bestRaid: number;
   /** Runs of bonks that ended in a big one. */
   megaBonks: number;
-  /** Lunches sent back to a ruler. */
-  lunches: number;
 }
 
 export const LOOKS = ['notebook', 'blocks', 'poly', 'real'] as const;
@@ -290,8 +251,6 @@ export interface Settings {
   /** Hide weapons that hardly matter anymore. */
   foldSmall: boolean;
   backupReminderDone: boolean;
-  /** How many entries of `data/whats-new.ts` this save knows. Somebody who starts today knows them all. */
-  newsSeen: number;
 }
 
 /** The machine. It stays through retirements, new levels and even a turned page. */
@@ -331,14 +290,10 @@ export interface GameState {
   garage: GarageState;
   /** Hats that were earned, by id. For good. */
   hats: string[];
-  /** Stickers that were found, by id. For good, on every level. */
-  stickers: StickerId[];
   /** Best stars in the showdown of every level, in the order of the list. For good, on every level. */
   showdowns: number[];
   /** Golden weapons, as 'earth-0'. For good, on every level. */
   golden: string[];
-  /** Little things found on the maps. */
-  secrets: string[];
   /** Places whose own thing went off at least once. */
   stunts: string[];
   /** Challenges won, by id. */
@@ -384,8 +339,6 @@ export function newRun(level: LevelDef, start: string): RunState {
     trampleTimer: 0,
     nukeCooldown: 0,
     moves: level.moves.map(() => 0),
-    chanceIn: RULES.chance.everySeconds,
-    chanceLeft: 0,
     stance: 'attack',
     hand: 'rock',
     stanceBefore: '',
@@ -404,16 +357,6 @@ export function newRun(level: LevelDef, start: string): RunState {
     crushLeft: 0,
     crushHits: 0,
     order: [],
-    dare: '',
-    dareStage: 'offer',
-    dareIn: DARE_RULES.everySeconds,
-    dareLeft: 0,
-    dareFrom: 0,
-    dareNext: 0,
-    letter: '',
-    letterFrom: '',
-    letterIn: LETTERS.firstSeconds,
-    souvenirs: [],
     raidIn: 0,
     stuntHits: 0,
     stuntIn: 0,
@@ -422,8 +365,6 @@ export function newRun(level: LevelDef, start: string): RunState {
     comboLeft: 0,
     roads: [],
     road: '',
-    marks: [],
-    fives: 0,
     challenge: '',
   };
 }
@@ -454,7 +395,6 @@ export function newSettings(): Settings {
     showBestDeal: true,
     foldSmall: false,
     backupReminderDone: false,
-    newsSeen: WHATS_NEW.length,
   };
 }
 
@@ -469,9 +409,7 @@ export function newProgress(level: LevelDef, guySeed: number): Progress {
     friends: [],
     starFriend: '',
     relics: [],
-    letters: [],
     carried: [],
-    stuck: STICKERS.map(() => -1),
     lessons: [0, 0, 0],
     endless: false,
     paused: null,
@@ -481,7 +419,6 @@ export function newProgress(level: LevelDef, guySeed: number): Progress {
     build: 0,
     recordTerritories: 0,
     family: [],
-    trail: [],
     guySeed,
     collection: [],
     cardsRead: Array(level.weapons.length).fill(false),
@@ -525,18 +462,13 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       siegesLost: 0,
       dropsCaught: 0,
       geeseCaught: 0,
-      headlinesSkipped: 0,
-      chancesHit: 0,
       landingsBlocked: 0,
       worldsRetaken: 0,
       movesUsed: 0,
       perfectMoves: 0,
       postcardsPlayed: 0,
       starsWon: 0,
-      daresWon: 0,
       bossesBeaten: 0,
-      letters: 0,
-      secretsFound: 0,
       stunts: 0,
       stuntsSeen: 0,
       stuntsPerfect: 0,
@@ -544,7 +476,6 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
       snacksCaught: 0,
       bestRaid: 0,
       megaBonks: 0,
-      lunches: 0,
     },
     settings: newSettings(),
     achievements: [],
@@ -553,10 +484,8 @@ export function newGame(seed: number, now = 0, levelId = 'earth'): GameState {
     pen: '',
     garage: newGarage(),
     hats: [],
-    stickers: [],
     showdowns: SHOWDOWNS.map(() => 0),
     golden: [],
-    secrets: [],
     stunts: [],
     trophies: [],
     parked: {},

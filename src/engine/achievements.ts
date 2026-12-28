@@ -54,7 +54,6 @@ export function isEarned(state: GameState, { need }: AchievementDef): boolean {
     && progress.medalsEarned >= (need.medals ?? 0)
     && progress.perks.length >= (need.perks ?? 0)
     && (!need.dark || settings.dark)
-    && stats.headlinesSkipped >= (need.headlinesSkipped ?? 0)
     && stats.landingsBlocked >= (need.landingsBlocked ?? 0)
     && stats.worldsRetaken >= (need.worldsRetaken ?? 0)
     && progress.friends.length >= (need.friends ?? 0)

@@ -1,5 +1,4 @@
 /** Everything that lies on top of the battlefield canvas: the target, the siege, notes and messages. */
-import { createUnveil, createVersus, type Unveiling } from './unveil.ts';
 import { toPicture } from './sprites.ts';
 import { garageHasWork, garageLines } from './machine-words.ts';
 import { SHOWDOWN } from '../data/showdown.ts';
@@ -9,23 +8,17 @@ import { garageOpen } from '../engine/garage.ts';
 import { BUILD } from '../data/builds.ts';
 import { buildOf, canFire, fireBuild } from '../engine/builds.ts';
 import { wholeMachine } from './art/machine.ts';
-import { DARE_PRIZES, DARES } from '../data/dares.ts';
-import { acceptDare, dareCount, dropDare, prizeGift, prizeHelps, takePrize } from '../engine/dares.ts';
-import { canAnswer } from '../engine/letters.ts';
-import { letterLines } from './letters.ts';
-import { SOUVENIRS } from '../data/souvenirs.ts';
-import { souvenirsDue } from '../engine/souvenirs.ts';
 import { RAID } from '../data/raids.ts';
 import { nextRaid, Raid, raidGift, raidPossible, snacksOf, startRaid } from '../engine/raids.ts';
 import { RULES } from '../data/rules.ts';
 import { frontArt } from './scrapbook.ts';
 import { newPostcard, nuke, setStance, startSiege, takeRoad, bribe, crush } from '../engine/actions.ts';
-import { HANDS, type DarePrizeDef, type Stance } from '../data/types.ts';
+import { HANDS, type Stance } from '../data/types.ts';
 import { handsAreOn, throwMult } from '../engine/guards.ts';
-import { levelOf, type GameState } from '../engine/state.ts';
+import { levelOf,  } from '../engine/state.ts';
 import { newLevelWaiting } from '../engine/travel.ts';
 import {
-  armySiegeShare, atCapital, bribeCost, canCrush, challengeOf, crushGift, ruleOf, conquestMult, conquestOrder, currentTarget, enemyHand, handOf, landingGift, levelIsDone, lootPerSec, nukeReady, perkTotals, secondsToCapture, special, stanceOf,
+  armySiegeShare, atCapital, bribeCost, canCrush, challengeOf, crushGift, ruleOf, conquestOrder, currentTarget, enemyHand, handOf, landingGift, levelIsDone, nukeReady, perkTotals, secondsToCapture, special, stanceOf,
 } from '../engine/formulas.ts';
 import { formatPercent, formatTime } from '../engine/num.ts';
 import { icon, type IconName } from './art/icons.ts';
@@ -37,21 +30,17 @@ import { bestHint } from './hint.ts';
 import { handLines, pickHand } from './guys.ts';
 import { createMoves } from './moves.ts';
 import type { Part, Ui } from './ui.ts';
-import { HAND_ICONS, HAND_NAMES, lostWorld, number, roadLine, siegeEstimate, times } from './words.ts';
+import { HAND_ICONS, HAND_NAMES, lostWorld, number, roadLine, percentDown, siegeEstimate, times } from './words.ts';
 
-const MESSAGE_MS = 5200;
-/** With more messages waiting, each one still stays this long: enough to read a joke. */
-const BUSY_MESSAGE_MS = 2600;
-const MOST_WAITING = 4;
+/** A message is one short line, one at a time. */
+const MESSAGE_MS = 2600;
+const BUSY_MESSAGE_MS = 1500;
+const MOST_WAITING = 2;
 const STANCES: Stance[] = ['attack', 'defend', 'loot'];
 
 export interface Field extends Part {
   say(text: string, kind?: 'good' | 'bad'): void;
   clearMessages(): void;
-  /** The first of a new weapon, one that turned golden, or its captain, in big. */
-  unveil(weapon: number, kind: Unveiling): void;
-  /** Introduces whoever guards a capital the family never took. Once for each of them. */
-  introduce(): void;
   /** This place was just taken, and holds out its postcard. */
   postcard(position: number): void;
   /** Stops the needle of a Move, if one is swinging. */
@@ -62,27 +51,17 @@ export interface Field extends Part {
   pressMove(index: number): void;
 }
 
-/** Late in a run the elephants do more than half of the work. Say so, or the numbers look wrong. */
-function stampedesHelp(state: GameState, seconds: number): boolean {
-  const target = currentTarget(state);
-  return target !== null && lootPerSec(state) * conquestMult(state) * seconds < (target.health - state.run.territoryDamage) / 2;
-}
-
-function prizeLine(state: GameState, prize: DarePrizeDef): string {
-  if (prize.lootSeconds) return `<b>${number(state, prizeGift(state, prize))}</b> loot, as much as your army makes in ${prize.lootSeconds} seconds.`;
-  if (prize.moves) return 'Every Move can be used again right away.';
-  return atCapital(state) ? `Breaks ${formatPercent(prize.healthShare!)} of what is left of the wall.` : `Takes ${formatPercent(prize.healthShare!)} of the full health of ${currentTarget(state)?.name}.`;
-}
-
 export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, startBonk: () => void): Field {
-  // ---- target, top right
+  // ---- what you are fighting, in a row above the fight, so nothing lies on top of it
   const name = el('div', 'target-name');
   const bar = new Bar('red');
   const status = el('div', 'target-status');
-  const siegeButton = button('siege-button big', () => {
+  const siegeButton = button('siege-button', () => {
     if (startSiege(ui.game.state, ui.game.emit)) ui.refresh();
-  }, 'Siege!');
-  const estimate = el('div', 'siege-estimate');
+  }, 'Siege! ');
+  const siegeShare = el('span', 'siege-share');
+  siegeButton.append(siegeShare);
+  withCard(siegeButton, () => ({ title: 'Siege!', lines: [siegeEstimate(ui.game.state)] }), false);
   const redButton = button('red-button', () => {
     if (nuke(ui.game.state, ui.game.emit)) ui.refresh();
   });
@@ -132,9 +111,6 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
     const def = buildOf(ui.game.state);
     return def ? { title: def.name, lines: [`Breaks <b>${formatPercent(BUILD.wallShare)}</b> of the whole wall, once in every siege.`, 'The X key works too.'] } : null;
   }, false);
-  const souvenirButton = button('mode souvenir-button ready', () => ui.openSouvenirs(), 'Pick a souvenir!');
-  const letterButton = button('letter-button', () => ui.openLetter());
-  withCard(letterButton, () => ({ title: 'A letter!', lines: letterLines(ui.game.state) }), false);
   // The place you just took sends its postcard: click it, and you play its small game.
   let card = -1;
   let cardUntil = 0;
@@ -148,21 +124,14 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
     const def = levelOf(ui.game.state).postcards[card];
     return def ? { title: def.title, lines: [def.how, `Up to 3 stars, each worth +${formatPercent(RULES.postcards.starBonus)} loot, forever. Your army keeps fighting while you play.`, 'It also waits for you in the Scrapbook.'] } : null;
   }, false);
-  const things = el('div', 'bag-things');
-  const bag = el('div', 'bag', cardButton, letterButton, things);
-  let bagKey = '';
-  const raidBoard = el('div', 'raid-board');
-  const unveil = createUnveil();
-  const versus = createVersus();
-  const met = new Set<string>();
-  const target = el('div', 'target', name, bar.root, status, duel, el('div', 'target-buttons', souvenirButton, fireButton, raidButton, redButton));
+  const target = el('div', 'target', name, bar.root, status, duel);
 
-  // ---- notes and messages, top left
+  // ---- messages, and what happens right now
   const messages = el('div', 'messages');
   messages.setAttribute('role', 'log');
   // Everything here is yours, so what is up there?
   const telescope = button('telescope-button big ready', () => ui.lookUp());
-  telescope.innerHTML = `${toPicture(icon('telescope'))}<span>Telescope: free</span>`;
+  telescope.innerHTML = `${toPicture(icon('telescope'))}<span>Telescope</span>`;
   // Somebody protests: three buttons, and no hurry.
   const protest = el('div', 'protest');
   const protestText = el('span', 'protest-text');
@@ -192,27 +161,6 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
     return rules ? { title: `Unrest: ${Math.floor(state.run.unrest)} of ${rules.full}`, lines: [`Every place you take adds ${rules.perCapture}, and the Big Red Button adds ${rules.perNuke}. It goes down by ${rules.calmPerMinute} a minute.`, `At ${rules.full}, one of your places starts to protest.`] } : null;
   });
 
-  // Somebody dares you: yes or no, then the count, then the prizes.
-  const dare = el('div', 'dare');
-  const dareText = el('span', 'dare-text');
-  const dareYes = button('mode ready', () => {
-    if (acceptDare(ui.game.state)) ui.sound.play('siege');
-    ui.refresh();
-  }, 'Go!');
-  const dareNo = button('mode', () => {
-    dropDare(ui.game.state);
-    ui.refresh();
-  }, 'No thanks');
-  const prizes = DARE_PRIZES.map((prize) => {
-    const element = button('mode ready', () => {
-      if (takePrize(ui.game.state, prize.id, ui.game.emit)) ui.sound.play('claim');
-      ui.refresh();
-    }, prize.name);
-    withCard(element, () => ({ title: prize.name, lines: [prizeLine(ui.game.state, prize)] }), false);
-    return { prize, element };
-  });
-  dare.append(dareText, dareYes, dareNo, ...prizes.map(({ element }) => element));
-
   const landing = el('div', 'landing');
   // After the last page, the pencil waits in the same corner.
   const pencil = button('pencil-button big ready', () => ui.decide());
@@ -225,8 +173,12 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
     const { how } = showdownOf(ui.game.state);
     return { title: 'Showdown!', lines: [how, `Three rounds, up to three stars, and you can't lose anything. Each star makes loot and might ${formatPercent(SHOWDOWN.starBonus)} bigger on every level, forever.`] };
   }, false);
-  const corner = el('div', 'corner', goal, unrest, rematch, telescope, pencil, landing, siegeButton, estimate, coach.note, messages);
+  const bigLoot = el('div', 'big-loot');
+  const raidBoard = el('div', 'raid-board');
   const buffs = el('div', 'buffs');
+  const head = el('div', 'fight-head', bigLoot, goal, target, raidBoard, buffs, unrest);
+  // Everything you can press right now, in one quiet row under the fight.
+  const actions = el('div', 'actions', siegeButton, fireButton, raidButton, redButton, cardButton, rematch, telescope, pencil);
 
   // ---- the one button on the first page
   const bonkButton = button('bonk-button big', (event) => {
@@ -303,10 +255,9 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   const fullButton = button('tool', () => ui.toggleFight());
   const garageButton = button('tool garage-button', () => ui.openGarage());
   withCard(garageButton, () => ({ title: 'The Garage', lines: garageLines(ui.game.state) }), false);
+  garageButton.setAttribute('aria-label', 'Garage');
   hintButton.setAttribute('aria-label', 'Hint');
   const tools = el('div', 'tools', garageButton, hintButton, fullButton);
-
-  const bigLoot = el('div', 'big-loot');
 
   const moves = createMoves(ui);
   // Late places have two roads. The box keeps its space at a capital, so nothing jumps.
@@ -330,15 +281,15 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
   roadBox.setAttribute('role', 'group');
   roadBox.setAttribute('aria-label', 'Which road to take');
 
-  const strip = el('div', 'strip', el('div', 'choices', stanceBox, roadBox, handBox), el('div', 'strip-start', moves.root), bonkButton, el('div', 'strip-end', tools));
-  const root = el('section', 'field', el('div', 'stage', battlefield.canvas, bigLoot, target, corner, bag, buffs, protest, dare, raidBoard, unveil.root, versus.root, moves.needle), strip);
+  const strip = el('div', 'strip', el('div', 'choices', protest, landing, stanceBox, roadBox, handBox), el('div', 'strip-start', moves.root, actions), bonkButton, el('div', 'strip-end', tools));
+  const root = el('section', 'field', head, el('div', 'stage', battlefield.canvas, coach.note, messages, moves.needle), strip);
   root.setAttribute('aria-label', 'Battlefield');
 
   const waiting: { text: string; kind: string }[] = [];
   const shown: { element: HTMLElement; since: number }[] = [];
   function showMessages(): void {
     const now = performance.now();
-    const room = root.clientWidth < 480 ? 1 : 2;
+    const room = 1;
     while (shown.length > 0 && now - shown[0].since > (waiting.length > 0 && shown.length >= room ? BUSY_MESSAGE_MS : MESSAGE_MS)) {
       shown.shift()!.element.remove();
     }
@@ -360,19 +311,11 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       card = next;
       cardUntil = state.run.time + RULES.postcards.offerSeconds;
       const def = levelOf(state).postcards[card];
-      const words = el('span', 'postcard-play', el('b', '', def.title), el('small', '', `Play for ${conquestOrder(state)[position].name}`));
+      const words = el('span', 'postcard-play', el('b', '', def.title), el('small', '', 'Play'));
       const art = el('span', 'postcard-pic');
       art.innerHTML = frontArt(def, state.levelId);
       cardButton.replaceChildren(art, words);
     },
-    introduce() {
-      const { state } = ui.game;
-      const place = currentTarget(state);
-      if (!place || state.run.conquered < state.progress.recordTerritories || met.has(`${state.levelId}-${place.id}`)) return;
-      met.add(`${state.levelId}-${place.id}`);
-      versus.show(...battlefield.rivals(place), place.name, place.wall ?? '');
-    },
-    unveil: (weapon, kind) => unveil.show(ui.game.state, weapon, kind),
     raid,
     pressMove: (index) => moves.press(index),
     say(text, kind = 'good') {
@@ -390,7 +333,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       const { run, progress } = state;
       const { unlocked } = progress;
       const current = currentTarget(state);
-      setHidden(target, !unlocked.shop || !current);
+      setHidden(target, !unlocked.shop || !current || battlefield.raid !== null);
       setClass(root, 'in-siege', run.siege !== null);
       const lost = run.siege ? null : lostWorld(state);
       if (lost) {
@@ -404,28 +347,24 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
         if (capital) {
           bar.set(run.siege ? run.siege.damage / run.wall : 0);
           setText(status, run.siege
-            ? `${formatTime(run.siege.left)} left, ${formatPercent(Math.floor((run.siege.damage / run.wall) * 100) / 100)} broken`
-            : `Wall: ${number(state, run.wall)}${run.bestTry > 0 ? `. Best try: ${formatPercent(Math.floor(run.bestTry * 100) / 100)}` : ''}`);
+            ? `${formatTime(run.siege.left)} left`
+            : `${number(state, run.wall)} wall`);
         } else {
           bar.set(1 - run.territoryDamage / current.health);
           const seconds = secondsToCapture(state);
-          setText(status, state.settings.showTimes && unlocked.rates && Number.isFinite(seconds) ? `falls in ${formatTime(seconds)}${stampedesHelp(state, seconds) ? ', mostly by stampede' : ''}` : `${number(state, current.health - run.territoryDamage, 'up')} health left`);
+          setText(status, state.settings.showTimes && unlocked.rates && Number.isFinite(seconds) ? formatTime(seconds) : number(state, current.health - run.territoryDamage, 'up'));
         }
       }
-      if (current) {
-        const waiting = current.capital && !run.siege;
-        setHidden(siegeButton, !waiting);
-        // The first capital has a lesson that explains sieges. One text at a time.
-        setHidden(estimate, !waiting || coach.current() === 'siege');
-        if (waiting) {
-          setText(estimate, siegeEstimate(state));
-          setClass(siegeButton, 'ready', armySiegeShare(state) >= 0.6);
-        }
+      const waits = Boolean(current?.capital) && !run.siege;
+      setHidden(siegeButton, !waits);
+      if (waits) {
+        const share = armySiegeShare(state);
+        setClass(siegeButton, 'ready', share >= 0.6);
+        setText(siegeShare, percentDown(Math.min(1, share)));
       }
-      if (!current) for (const element of [siegeButton, estimate]) setHidden(element, true);
       setHtml(buffs, [
-        run.frenzy > 0 ? `War Frenzy ${RULES.drops.frenzyMult}x: ${formatTime(run.frenzy)}` : '',
-        run.fever > 0 ? `Bonk Fever ${RULES.drops.feverMult}x: ${formatTime(run.fever)}` : '',
+        run.frenzy > 0 ? `Loot ${RULES.drops.frenzyMult}x: ${formatTime(run.frenzy)}` : '',
+        run.fever > 0 ? `Bonks ${RULES.drops.feverMult}x: ${formatTime(run.fever)}` : '',
       ].filter(Boolean).map((tag) => `<span class="tag">${tag}</span>`).join(''));
       moves.update();
       const challenge = challengeOf(state);
@@ -440,7 +379,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       const { garage } = state;
       setHidden(garageButton, !garageOpen(state));
       setClass(garageButton, 'ready', garageHasWork(state));
-      if (garageOpen(state)) setHtml(garageButton, `${toPicture(wholeMachine(garage))}<span>Garage</span>`);
+      if (garageOpen(state)) setHtml(garageButton, `${toPicture(wholeMachine(garage))}<span>${garage.scrap} scrap</span>`);
       const big = ui.fightIsBig();
       if (big) setText(bigLoot, `${number(state, run.loot, 'down')} loot`);
       setHtml(fullButton, toPicture(icon(big ? 'smaller' : 'bigger')));
@@ -462,21 +401,6 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       }
       // Saucers fly right where these buttons are.
       const skyIsFull = run.landingLeft > 0 || run.scoutLeft > 0;
-      setHidden(souvenirButton, skyIsFull || souvenirsDue(state) === 0 || battlefield.raid !== null || run.siege !== null);
-      if (bagKey !== run.souvenirs.join()) {
-        bagKey = run.souvenirs.join();
-        things.replaceChildren(...run.souvenirs.flatMap((id) => {
-          const def = SOUVENIRS.find((one) => one.id === id);
-          if (!def) return [];
-          const thing = el('span', 'bag-thing');
-          thing.innerHTML = toPicture(icon(def.id as IconName));
-          thing.setAttribute('aria-label', `${def.name}. ${def.text}`);
-          withCard(thing, () => ({ title: def.name, lines: [def.text, `<i>${def.joke}</i>`, 'Yours until Guy retires.'] }));
-          return [thing];
-        }));
-      }
-      setHidden(letterButton, !canAnswer(state) || battlefield.raid !== null);
-      if (!letterButton.hidden) setHtml(letterButton, `${toPicture(icon('letter'))}<span>Letter</span>`);
       if ((state.progress.postcards[card] ?? 1) > 0 || run.time > cardUntil) card = -1;
       setHidden(cardButton, card < 0 || battlefield.raid !== null || run.siege !== null);
       const going = battlefield.raid;
@@ -485,19 +409,9 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       setHidden(raidButton, skyIsFull || !unlocked.map || !raidPossible(state));
       setClass(raidButton, 'ready', run.raidIn === 0);
       setOff(raidButton, run.raidIn > 0);
-      setText(raidButton, going ? ({ throw: 'Catch!', hide: 'Bonk them!', rock: 'Move the rock!' }[going.kind]) : run.raidIn > 0 ? `Raid in ${formatTime(run.raidIn)}` : 'Raid!');
+      setText(raidButton, going ? ({ throw: 'Catch!', hide: 'Bonk them!', rock: 'Move the rock!' }[going.kind]) : run.raidIn > 0 ? formatTime(run.raidIn) : 'Raid!');
       setHidden(raidBoard, !going);
       if (going) setText(raidBoard, `${Math.ceil(going.left)} s, ${going.points} ${going.points === 1 ? 'point' : 'points'}${going.mult > 1 ? `, ${going.mult}x!` : ''}`);
-      const { dare: open, dareStage } = run;
-      const def = DARES.find(({ id }) => id === open);
-      setHidden(dare, !def || battlefield.raid !== null || run.rebels >= 0 || run.siege !== null);
-      if (def) {
-        const count = def.goal > 1 ? ` ${Math.floor(dareCount(state))} of ${def.goal},` : '';
-        setText(dareText, dareStage === 'offer' ? `Dare: ${def.text}` : dareStage === 'on' ? `${def.text}${count} ${formatTime(run.dareLeft)} left` : 'You did it! Pick a prize:');
-        setHidden(dareYes, dareStage !== 'offer');
-        setHidden(dareNo, dareStage !== 'offer');
-        for (const { prize, element } of prizes) setHidden(element, dareStage !== 'won' || !prizeHelps(state, prize));
-      }
       setHidden(unrest, !rebellions || !unlocked.rebellions || run.rebels >= 0 || run.unrest < rebellions.showFrom);
       if (rebellions) {
         setText(unrest, `Unrest ${Math.floor(run.unrest)}`);
@@ -526,13 +440,13 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
         const coming = run.landingLeft > 0;
         setHidden(landing, !coming);
         if (coming) {
-          setText(landing, `${invaders!.name} land on ${conquestOrder(state)[run.landingOn].name} in ${formatTime(run.landingLeft)}. ${stance.blocks ? 'You are ready.' : 'Bonk their saucers, or switch to Defend!'}`);
+          setText(landing, `${invaders!.name}: ${formatTime(run.landingLeft)}. ${stance.blocks ? 'You are ready.' : 'Bonk the saucers or Defend!'}`);
           setClass(landing, 'ready', Boolean(stance.blocks));
         }
       } else {
         // Before that, one of them only comes to have a look.
         setHidden(landing, run.scoutLeft <= 0);
-        setText(landing, 'Somebody is watching you. Bonk the saucer!');
+        setText(landing, 'Bonk the saucer!');
         setClass(landing, 'ready', false);
       }
       const theirs = enemyHand(state);
@@ -541,7 +455,7 @@ export function createField(ui: Ui, battlefield: Battlefield, coach: Coach, star
       if (theirs) {
         const mine = handOf(state);
         const mult = throwMult(state, mine, theirs);
-        setText(duel, `${HAND_NAMES[theirs]}! ${mult > 1 ? 'You win' : mult === 1 ? 'Same hand' : 'You lose'}: ${times(mult)} damage`);
+        setText(duel, `${HAND_NAMES[theirs]}! ${mult > 1 ? 'You win' : mult < 1 ? 'You lose' : 'Same hand'}: ${times(mult)}`);
         setClass(duel, 'won', mult > 1);
         const auto = perkTotals(state).autoHand;
         setHidden(autoHand, !auto);

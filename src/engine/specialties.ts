@@ -1,16 +1,16 @@
 /** Every normal place is good at something, and you may choose which one is next. The list is in data/specialties.ts. */
 import { SPECIALTIES, SPECIALTY_BONUS } from '../data/specialties.ts';
-import type { SouvenirEffect } from '../data/types.ts';
+import type { Effect } from '../data/types.ts';
 import { conquestOrder, type Territory } from './formulas.ts';
 import { levelOf, type GameState } from './state.ts';
 
-export const specialtyOf = (id: string): SouvenirEffect | undefined => SPECIALTIES[id]?.[0];
+export const specialtyOf = (id: string): Effect | undefined => SPECIALTIES[id]?.[0];
 
 /** For each effect, how many of the first n places have it. */
-const counted = new WeakMap<Territory[], Partial<Record<SouvenirEffect, number[]>>>();
+const counted = new WeakMap<Territory[], Partial<Record<Effect, number[]>>>();
 
 /** All places you hold that are good at this. One in protest, or lost, does not help. */
-export function specialtyMult(state: GameState, effect: SouvenirEffect): number {
+export function specialtyMult(state: GameState, effect: Effect): number {
   const { run } = state;
   if (run.conquered === 0) return 1;
   const order = conquestOrder(state);

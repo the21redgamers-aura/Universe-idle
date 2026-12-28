@@ -99,28 +99,6 @@ export interface PostcardDef {
   turned?: boolean;
 }
 
-/** Something to do within a few seconds. `kind` is what gets counted; `still` counts what should not happen. */
-export interface DareDef {
-  id: string;
-  kind: 'bonks' | 'perfect' | 'recruits' | 'still' | 'stars' | 'spots' | 'news' | 'snacks' | 'upgrades';
-  goal: number;
-  seconds: number;
-  text: string;
-  won: string;
-  lost: string;
-}
-
-export interface DarePrizeDef {
-  id: string;
-  name: string;
-  /** Loot worth this many seconds of your army. */
-  lootSeconds?: number;
-  /** Share of a place's full health, or of what is left of a wall. */
-  healthShare?: number;
-  /** Every Move can be used again right away. */
-  moves?: boolean;
-}
-
 /** A way to a place. Every number is a multiplier, and 1 when left out. It counts until the place is taken. */
 export interface RoadDef {
   id: string;
@@ -130,20 +108,13 @@ export interface RoadDef {
   fight?: number;
   loot?: number;
   bonk?: number;
-  /** How fast drops, glowing spots and Moves come back. */
+  /** How fast drops and Moves come back. */
   drops?: number;
-  chance?: number;
   moves?: number;
 }
 
-/** What a souvenir can make bigger: loot, damage to the place, bonks, snacks, or how fast things come back. */
-export type SouvenirEffect = 'loot' | 'fight' | 'bonk' | 'raid' | 'drops' | 'chance' | 'moves' | 'refill';
-export interface SouvenirDef extends Partial<Record<SouvenirEffect, number>> {
-  id: string;
-  name: string;
-  text: string;
-  joke: string;
-}
+/** What a part or a place can make bigger: loot, damage to the place, bonks, snacks, or how fast things come back. */
+export type Effect = 'loot' | 'fight' | 'bonk' | 'raid' | 'drops' | 'moves' | 'refill';
 
 export type PartSlot = 'body' | 'engine' | 'tool' | 'gadget';
 /** A part of the machine in the Garage. Which of the numbers it has depends on the slot. */
@@ -155,7 +126,7 @@ export interface PartDef {
   cost: number;
   text: string;
   /** Body: what it makes bigger, and by how much for every level. */
-  helps?: SouvenirEffect | 'engine';
+  helps?: Effect | 'engine';
   per?: number;
   /** Engine: seconds between two strikes, how strong they are, and which ones are special. */
   every?: [number, number];
@@ -367,43 +338,8 @@ export interface TrainingDef {
   effect: { bonkMult?: number; lootMult?: number; weaponCostMult?: number; spotMult?: number; dropRateMult?: number };
 }
 
-/** A headline for the news ticker. Every condition it has must be true. */
-export interface NewsDef {
-  text: string;
-  /** Weapon number, and how many of it the player owns at least. */
-  weapon?: [number, number];
-  /** A territory taken in this run. */
-  taken?: string;
-  /** From this many territories on, and up to this many. */
-  from?: number;
-  upTo?: number;
-  bonks?: number;
-  prestiges?: number;
-  siegesLost?: number;
-  geese?: number;
-  landingsBlocked?: number;
-  /** Shows up far less often. */
-  rare?: boolean;
-}
-
 /** Things that count the moment they happen. */
-/** One of the two answers to a letter. With a chance below 1 it can also go wrong, and then nothing happens. */
-export interface LetterAnswer {
-  label: string;
-  result: string;
-  /** Seconds of loot, pieces of scrap, seconds of War Frenzy, or a share of the health of the place under attack. */
-  loot?: number;
-  scrap?: number;
-  frenzy?: number;
-  hit?: number;
-  /** Every Move is ready again. */
-  moves?: boolean;
-  chance?: number;
-  bad?: string;
-}
-export interface LetterDef { id: string; level: string; title: string; text: string; answers: [LetterAnswer, LetterAnswer] }
-
-export type Feat = 'noHands' | 'downToTheWire' | 'overkill' | 'soClose' | 'redHanded' | 'goOutside' | 'slowNewsDay';
+export type Feat = 'noHands' | 'downToTheWire' | 'overkill' | 'soClose' | 'redHanded' | 'goOutside';
 
 /** What an achievement asks for. Everything it lists must be true at the same time. */
 export interface AchievementNeed {
@@ -430,7 +366,6 @@ export interface AchievementNeed {
   medals?: number;
   perks?: number;
   dark?: boolean;
-  headlinesSkipped?: number;
   landingsBlocked?: number;
   worldsRetaken?: number;
   friends?: number;
@@ -447,7 +382,7 @@ export interface AchievementNeed {
   carried?: number;
   carriedAtMost?: number;
   /** Any other counter in the stats, and how high it has to be. */
-  count?: ['stunts' | 'stuntsSeen' | 'stuntsPerfect' | 'megaBonks' | 'movesUsed' | 'perfectMoves' | 'postcardsPlayed' | 'snacksCaught' | 'bestRaid' | 'lunches' | 'daresWon' | 'letters', number];
+  count?: ['stunts' | 'stuntsSeen' | 'stuntsPerfect' | 'megaBonks' | 'movesUsed' | 'perfectMoves' | 'postcardsPlayed' | 'snacksCaught' | 'bestRaid', number];
   /** Levels of all parts in the Garage together, and how many different parts. */
   machineLevels?: number;
   machineParts?: number;
@@ -550,7 +485,6 @@ export interface LevelDef {
   starts: StartDef[];
   perks: PerkDef[];
   achievements: AchievementDef[];
-  news: NewsDef[];
   /** Three short lines for each captain, in weapon order. */
   captainLines: [string, string, string][];
   /** Fillers for the War Report, when nothing much happened. */

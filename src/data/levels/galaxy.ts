@@ -1,6 +1,6 @@
 import { GALAXY_POSTCARDS } from '../postcards.ts';
 import { GALAXY_MOVES } from '../moves.ts';
-import type { AchievementDef, FriendDef, LevelDef, NewsDef, PerkDef, ResearchBranch } from '../types.ts';
+import type { AchievementDef, FriendDef, LevelDef, PerkDef, ResearchBranch } from '../types.ts';
 
 /** Section 20 of GAME_PLAN.md: the solar numbers, with 1.2x output. New here: friends who join you, and the Lab. */
 
@@ -94,57 +94,6 @@ const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'mauriceTalk', name: 'Five More Minutes', text: 'Win the showdown with Maurice.', need: { showdownStars: 1 } },
   { id: 'mauriceStars', name: 'Not a Single Pillow', text: 'Win the showdown with Maurice without getting hit.', need: { showdownStars: 3 } },
   { id: 'galaxyGold', name: 'Golden Nap', text: 'Turn a weapon of the Galaxy golden.', need: { golden: 1 } },
-];
-
-const NEWS: NewsDef[] = [
-  { text: 'Galaxy found to be spiral. Straight galaxy still missing.' },
-  { text: 'Star goes out for milk. The way there is very long.' },
-  { text: 'Man asks for directions. "Left at the big hot one," says local.' },
-  { text: 'Study finds 100 billion stars. Someone counted twice to be sure.' },
-  { text: 'Light arrives late again. Says it came from far away.' },
-  { text: 'Weather tonight: starry, then more starry.' },
-  { text: 'Rent on small planet "a bit much" for no air.' },
-  { text: 'Galactic post office finds letter from before letters.' },
-  { text: 'Spaceship returns to look for its keys. They were in the ship.' },
-  { text: 'New star born. Weighs quite a lot. Parents are clouds.' },
-  { text: 'Local comet finally cuts its hair.' },
-  { text: 'Guy waves at star. Star explodes. "Not my fault," says Guy.' },
-  { text: 'Recipe of the week: soup. It is the Soup Nebula. Bring a spoon.' },
-  { text: 'Gregory sees a spiral in his tea. Feels watched.', rare: true },
-  { text: 'Goose spotted between two stars. It is not lost. It lives there now.', rare: true },
-  { text: 'Something bigger than the galaxy checks its watch.', rare: true },
-  { text: 'Neighbors "just happened to be looking" when Guy arrived.', taken: 'nextDoor' },
-  { text: 'Dust Lane swept for the first time. Dust is back by noon.', taken: 'dustLane' },
-  { text: 'Noodling wins staring contest with fork.', taken: 'soupNebula' },
-  { text: 'Traffic light turns green. Nobody remembers how to drive.', taken: 'trafficJam' },
-  { text: 'Honkers form choir. Neighbors form a petition.', taken: 'trafficJam' },
-  { text: 'Snoozer oversleeps nap. Arrives early for the next one.', taken: 'pillowNebula' },
-  { text: 'Planet Disco runs out of floor. Dancing continues on the walls.', taken: 'planetDisco' },
-  { text: 'Two suns argue over who gets to set first.', taken: 'twoSunDesert' },
-  { text: 'Prickles open hug booth. The line is short.', taken: 'twoSunDesert' },
-  { text: 'shhh.', taken: 'quietPlanet' },
-  { text: 'Blub changes water in bowl. Says it feels like a holiday.', taken: 'planetPuddle' },
-  { text: 'Cheese Moons now two moons and a half.', taken: 'cheeseMoons' },
-  { text: 'Parked car found in black hole. Ticket still valid.', taken: 'holeParking' },
-  { text: 'Stretchy ties shoes without bending down. Shoes are far away.', taken: 'holeParking' },
-  { text: 'Old whale asks if everyone could finish up by nine.', from: 8 },
-  { text: 'Old whale turns over in his sleep. Three planets move over.', from: 9 },
-  { text: 'Scientist has idea. Second scientist had it first.', from: 1 },
-  { text: 'The Lab asks for bigger blackboard. Gets a longer one.', from: 4 },
-  { text: 'Science proves the button does nothing. Science presses it again.', from: 4 },
-  { text: 'Glow Rock found under bed. Child finally sleeps.', weapon: [0, 50] },
-  { text: 'Glow Stick cracked. "It is supposed to do that," says everyone.', weapon: [1, 25] },
-  { text: 'Bubble Blaster ends argument. Everyone smells of lemon.', weapon: [2, 25] },
-  { text: 'Clone claims he is the first one. So does the other one.', weapon: [3, 10] },
-  { text: 'Clone Vat makes a clone of the Clone Vat. Nobody planned this.', weapon: [3, 50] },
-  { text: 'Robot dog buries bone. It was a moon.', weapon: [4, 10] },
-  { text: 'Star Slingshot needs new star. Old one is a dwarf now.', weapon: [5, 10] },
-  { text: 'Black Hole Net catches everything. Can\'t give any of it back.', weapon: [6, 10] },
-  { text: 'Comet cowboy asks his comet to slow down. It is ice. It can\'t hear.', weapon: [7, 10] },
-  { text: 'Death Ray set to warm. Toast is perfect.', weapon: [8, 5] },
-  { text: 'Galaxy whisked until stiff. Peaks form in the outer arm.', weapon: [9, 1] },
-  { text: 'New Guy arrives in the galaxy. Asks which star is the good one.', prestiges: 1 },
-  { text: 'Retired Guy buys small star. Complains about the light.', prestiges: 2 },
 ];
 
 export const GALAXY: LevelDef = {
@@ -300,7 +249,6 @@ export const GALAXY: LevelDef = {
   postcards: GALAXY_POSTCARDS,
   perks: PERKS,
   achievements: ACHIEVEMENTS,
-  news: NEWS,
   captainLines: [
     ['Gary is my nephew. He gets it from me.', 'This one glows. I am so proud.', 'Never lost a rock at night. Not one.'],
     ['Crack. Shake. Wave. That is the whole job.', 'I can\'t hear you. I can see you, though.', 'The neighbors asked for lights out. They got green.'],

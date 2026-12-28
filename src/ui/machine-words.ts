@@ -8,7 +8,7 @@ import { formatPercent } from '../engine/num.ts';
 import type { GameState } from '../engine/state.ts';
 import { number } from './words.ts';
 
-const HELPS = { loot: 'loot', fight: 'damage', bonk: 'for every bonk', raid: 'from raids', drops: 'supply drops', chance: 'open spots', moves: 'faster Moves', refill: 'faster pantry', engine: 'engine speed' };
+const HELPS = { loot: 'loot', fight: 'damage', bonk: 'for every bonk', raid: 'from raids', drops: 'supply drops', moves: 'faster Moves', refill: 'faster pantry', engine: 'engine speed' };
 const ENGINE_WORDS: Record<string, string> = { hamster: 'Hamster', kettle: 'Steam', rubber: 'Rubber', honker: 'Goose', toaster: 'Toaster' };
 
 /** "The Goose Bathtub", with whatever is bolted to it. */

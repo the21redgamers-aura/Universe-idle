@@ -136,3 +136,62 @@ describe('the Scrapbook', () => {
     expect(old.progress.postcards.filter((stars) => stars === 0)).toHaveLength(3);
   });
 });
+
+describe('a tower with weight', () => {
+  const card = all.find(({ card: { kind } }) => kind === 'stack')!.card;
+  const { width, misses } = PLAY.stack;
+  const middle = PLAY.width / 2;
+  /** A tower with these pieces, and one more that is just about to land. */
+  const land = (tower: number[], x: number): StackPlay => {
+    const play = new StackPlay(card, rngFor({ seed: 1 }));
+    play.tower = tower;
+    play.dropX = x;
+    play.dropY = play.topY() - 1;
+    play.step(STEP);
+    return play;
+  };
+  const settle = (play: StackPlay): void => { for (let i = 0; i < 600 && play.falling; i++) play.step(STEP); };
+
+  it('stands while the weight is over the piece below', () => {
+    const play = land([middle, middle], middle + width * 0.45);
+    expect(play.falling).toBeNull();
+    expect(play.tower).toHaveLength(3);
+    expect(play.weakest()).toMatchObject({ joint: 1 });
+    expect(play.weakest().lean).toBeCloseTo(0.9);
+  });
+
+  it('tips over when a piece sticks out too far, and costs one try', () => {
+    const play = land([middle, middle], middle + width * 0.6);
+    expect(play.falling).toMatchObject({ joint: 1, side: 1 });
+    settle(play);
+    expect(play.tower).toHaveLength(2);
+    expect(play.misses).toBe(1);
+    expect(play.lost).toHaveLength(1);
+  });
+
+  it('falls from the bottom when small steps to one side add up', () => {
+    const step = width * 0.3;
+    const play = land([middle, middle + step, middle + step * 2], middle + step * 3);
+    expect(play.falling?.joint).toBe(0);
+    settle(play);
+    expect(play.tower).toHaveLength(1);
+    expect(play.lost).toHaveLength(3);
+  });
+
+  it('can be saved with a piece on the other side', () => {
+    const step = width * 0.3;
+    const play = land([middle, middle + step, middle + step * 2], middle + step * 1.2);
+    expect(play.falling).toBeNull();
+  });
+
+  it('is over after the last try, with the stars of the highest tower', () => {
+    const play = land([middle, middle, middle, middle], middle);
+    play.misses = misses - 1;
+    play.dropX = middle + width;
+    play.dropY = play.topY() - 1;
+    play.step(STEP);
+    settle(play);
+    expect(play.done).toBe(true);
+    expect(play.stars).toBe(1);
+  });
+});

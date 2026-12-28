@@ -18,8 +18,8 @@ export const ROADS: RoadDef[] = [
     drops: 2, loot: 0.9,
   },
   {
-    id: 'scenic', name: 'Scenic Route', text: 'The enemy looks at the view, so the glowing spot opens 3x as often. So does your army, and it hits 20% softer.',
-    chance: 3, fight: 0.8,
+    id: 'scenic', name: 'Scenic Route', text: 'The enemy looks at the view, so your bonks are worth 2x as much. Your army looks too, and hits 20% softer.',
+    bonk: 2, fight: 0.8,
   },
   {
     id: 'gravel', name: 'Gravel Road', text: 'So many good rocks. Your bonks are worth 3x as much, but your army trips over them and hits 20% softer.',

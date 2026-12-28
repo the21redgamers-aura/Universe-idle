@@ -25,10 +25,10 @@
   --page: conic-gradient(#ffffff08 25%, transparent 0 50%, #ffffff05 0 75%, transparent 0) 0 0 / 32px 32px, #26252d;
   --land: #4f7a48; --sea: #1f3a66; --mine: #5b8ae0;
 }
-.look-blocks :is(.big, .mode, .switch, .tab, .weapon, .build-card, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .dare, .protest, .landing, .goal, .unrest, .needle, .red-button, .card-action, .hud, .code, .erase-word, .play-sheet, .portrait .frame) {
+.look-blocks :is(.big, .mode, .switch, .tab, .weapon, .build-card, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .protest, .landing, .goal, .unrest, .needle, .red-button, .card-action, .hud, .code, .erase-word, .play-sheet, .portrait .frame) {
   border: 3px solid #2b2420; border-radius: 0; box-shadow: inset 3px 3px 0 #ffffff59, inset -3px -3px 0 #00000026; rotate: none;
 }
-.look-blocks.dark :is(.big, .mode, .switch, .tab, .weapon, .build-card, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .dare, .protest, .landing, .goal, .unrest, .needle, .red-button, .card-action, .hud, .code, .erase-word, .play-sheet, .portrait .frame) {
+.look-blocks.dark :is(.big, .mode, .switch, .tab, .weapon, .build-card, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .protest, .landing, .goal, .unrest, .needle, .red-button, .card-action, .hud, .code, .erase-word, .play-sheet, .portrait .frame) {
   border-color: #121116; box-shadow: inset 3px 3px 0 #ffffff24, inset -3px -3px 0 #00000040;
 }
 .look-blocks :is(.mode[aria-pressed='true'], .switch[aria-pressed='true'], .tab[aria-current='true']) { background: #4c9a3a; color: #fff; }
@@ -37,7 +37,7 @@
 .look-blocks .bar { border: 3px solid #2b2420; border-radius: 0; }
 .look-blocks .bar-fill, .look-blocks .chart-bar { background: repeating-linear-gradient(90deg, var(--blue) 0 9px, var(--blue-light) 9px 11px); border-radius: 0; }
 .look-blocks .bar.red .bar-fill { background: repeating-linear-gradient(90deg, #d8372c 0 9px, #f07a6a 9px 11px); }
-.look-blocks :is(.best-deal, .offer-badge, .good-time, .news-tag, .needle-track, .needle-pin) { border-radius: 0; }
+.look-blocks :is(.best-deal, .offer-badge, .good-time, .needle-track, .needle-pin) { border-radius: 0; }
 .look-blocks .spot { border-radius: 0; }
 
 /* ---------------------------------------------------------------- low-poly: soft cards on a warm sky */
@@ -59,10 +59,10 @@
   --page: linear-gradient(115deg, transparent 0 48%, #ffffff0a 48% 70%, transparent 70%), linear-gradient(35deg, #ffffff08 0 30%, transparent 30%), linear-gradient(160deg, #251f47, #3a2654 60%, #1d2a50);
   --land: #57507f; --sea: #211d45; --mine: #8a84f0;
 }
-.look-poly :is(.weapon, .build-card, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .dare, .protest, .landing, .goal, .unrest, .needle, .red-button, .hud, .code, .erase-word, .play-sheet) {
+.look-poly :is(.weapon, .build-card, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .protest, .landing, .goal, .unrest, .needle, .red-button, .hud, .code, .erase-word, .play-sheet) {
   border: 1.5px solid #ffffff66; border-radius: 14px; box-shadow: 0 2px 0 #2a234821, 0 5px 14px #2a23481f; rotate: none;
 }
-.look-poly.dark :is(.weapon, .build-card, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .dare, .protest, .landing, .goal, .unrest, .needle, .red-button, .hud, .code, .erase-word, .play-sheet) { border-color: #ffffff1f; box-shadow: 0 2px 0 #00000040, 0 5px 14px #0000003d; }
+.look-poly.dark :is(.weapon, .build-card, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .protest, .landing, .goal, .unrest, .needle, .red-button, .hud, .code, .erase-word, .play-sheet) { border-color: #ffffff1f; box-shadow: 0 2px 0 #00000040, 0 5px 14px #0000003d; }
 .look-poly :is(.big, .mode, .switch, .tab, .card-action) { border: 1.5px solid transparent; border-radius: 13px; box-shadow: 0 3px 0 #2a234838; }
 .look-poly :is(.mode[aria-pressed='true'], .switch[aria-pressed='true'], .tab[aria-current='true']) { background: #5a54d1; color: #fff; }
 /* A dialog has the color of a button, so in there the buttons get a shade of their own. */
@@ -73,7 +73,7 @@
 .look-poly .bar-fill, .look-poly .chart-bar { background: linear-gradient(#8f8af0, #5a54d1); border-radius: 99px; }
 .look-poly .bar.red .bar-fill { background: linear-gradient(#ff8a7a, #dc4456); }
 .look-poly .portrait .frame { border-radius: 14px; rotate: none; }
-.look-poly .news-tag, .look-poly .best-deal, .look-poly .offer-badge { border-radius: 99px; }
+ .look-poly .best-deal, .look-poly .offer-badge { border-radius: 99px; }
 
 /* ---------------------------------------------------------------- realistic: dark steel and brass, whatever the light outside */
 
@@ -88,25 +88,24 @@
   --page: radial-gradient(ellipse at 70% 0, #39424d66, transparent 60%), repeating-linear-gradient(90deg, #ffffff05 0 1px, transparent 1px 3px), linear-gradient(#1d2127, #14171b);
   --land: #75805c; --sea: #1f3a4d; --mine: #b08a44;
 }
-.look-real :is(.big, .part, .answer, .letter, .letter-button, .bag-thing, .mode, .switch, .tab, .weapon, .build-card, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .dare, .protest, .landing, .goal, .unrest, .needle, .red-button, .card-action, .hud, .code, .erase-word, .play-sheet, .portrait .frame) {
+.look-real :is(.big, .part, .answer, .mode, .switch, .tab, .weapon, .build-card, .offer, .buy, .captain, .move, .boss, .crew li, .skills li, .postcard, .topic, .friend, .pocket, .retire-box, .perk, .card, .dialog, .start, .desk, .collection li, .morale, .message, .note, .tag, .protest, .landing, .goal, .unrest, .needle, .red-button, .card-action, .hud, .code, .erase-word, .play-sheet, .portrait .frame) {
   border: 1px solid #56606c; border-radius: 4px; box-shadow: inset 0 1px 0 #ffffff1a, 0 2px 6px #00000066; rotate: none;
 }
 .look-real :is(.mode, .switch, .tab, .big) { background: linear-gradient(#343c46, #242a31); color: #e4e0d4; }
 .look-real :is(.mode[aria-pressed='true'], .switch[aria-pressed='true'], .tab[aria-current='true'], .big.main, .big.ready, .bonk-button) { background: linear-gradient(#ecc877, #a87f35); color: #1d1608; border-color: #f0d99a; }
-.look-real :is(.offer.ready, .fire-button, .raid-button.ready, .souvenir-button.ready, .garage-up.ready, .part.ready .part-tag, .buy[aria-disabled='false'], .move.ready, .perk.ready, .topic.ready, .friend.star, .tag, .best-deal, .good-time, .card-action:not([aria-disabled='true']), .start[aria-checked='true']) { background: linear-gradient(#e6c06c, #b28a40); border-color: #f0d99a; }
-.look-real :is(.offer.ready, .fire-button, .raid-button.ready, .souvenir-button.ready, .garage-up.ready, .part.ready .part-tag, .buy[aria-disabled='false'], .tag, .perk.ready, .topic.ready, .best-deal, .good-time) { --blue: #2f240c; --red: #7a1a10; --green: #1f4a1c; --gray: #2b2410; color: #1d1608; }
+.look-real :is(.offer.ready, .fire-button, .raid-button.ready, .garage-up.ready, .part.ready .part-tag, .buy[aria-disabled='false'], .move.ready, .perk.ready, .topic.ready, .friend.star, .tag, .best-deal, .good-time, .card-action:not([aria-disabled='true']), .start[aria-checked='true']) { background: linear-gradient(#e6c06c, #b28a40); border-color: #f0d99a; }
+.look-real :is(.offer.ready, .fire-button, .raid-button.ready, .garage-up.ready, .part.ready .part-tag, .buy[aria-disabled='false'], .tag, .perk.ready, .topic.ready, .best-deal, .good-time) { --blue: #2f240c; --red: #7a1a10; --green: #1f4a1c; --gray: #2b2410; color: #1d1608; }
 .look-real .buy[aria-disabled='false'] .buy-gain, .look-real .offer.ready .offer-price { color: #1d1608; }
 .look-real .offer-badge { background: #1b1f25; color: #e3c27a; border: 1px solid #a98a4c; border-radius: 3px; }
 .look-real .bar { border: 1px solid #0c0e11; border-radius: 3px; background: #0f1215; box-shadow: 0 1px 0 #ffffff1f; }
 .look-real .bar-fill, .look-real .chart-bar { background: linear-gradient(#efd08a, #9a7430); border-radius: 0; }
 .look-real .bar.red .bar-fill { background: linear-gradient(#d8604c, #8a2418); }
-.look-real .news-tag { background: #a8803a; color: #15110a; border-radius: 3px; }
 
 /* ---------------------------------------------------------------- the same in all three */
 
 :is(.look-blocks, .look-poly, .look-real) :is(body, button, input, textarea) { font-family: var(--font); font-size: 16px; }
 .look-blocks :is(body, button, input, textarea) { font-size: 19px; }
-.look-blocks :is(.about, .buy-gain, .weapon-share, .perk-does, .topic-does, .topic-price, .chart-value, .portrait, .news-tag) { font-size: 17px; }
+.look-blocks :is(.about, .buy-gain, .weapon-share, .perk-does, .topic-does, .topic-price, .chart-value, .portrait) { font-size: 17px; }
 :is(.look-blocks, .look-poly, .look-real) :is(h2, h3, b, .big, .tab, .weapon-name, .build-name, .target-name, .big-number, .mid-number, .buy-cost, .perk-name, .duel) { font-weight: var(--bold); }
 :is(.look-blocks, .look-poly, .look-real) .page { background: var(--page); }
 :is(.look-blocks, .look-poly, .look-real) .page.fight-big .field { background: var(--page); }
@@ -122,12 +121,11 @@
 :is(.look-blocks, .look-poly, .look-real) .mid-number { font-size: 24px; }
 :is(.look-blocks, .look-poly, .look-real) .topbar { column-gap: 8px; }
 :is(.look-blocks, .look-poly, .look-real) .target { text-shadow: none; }
-:is(.look-blocks, .look-poly, .look-real) :is(.target-name, .target-status, .siege-estimate, .duel) { text-shadow: none; }
+:is(.look-blocks, .look-poly, .look-real) :is(.target-name, .target-status, .duel) { text-shadow: none; }
 :is(.look-blocks, .look-poly, .look-real) .strip .tool { background: var(--sheet); border-radius: var(--wonky); padding-inline: 8px; }
 :is(.look-blocks, .look-poly, .look-real) .page.fight-big .field { padding: 10px 22px 16px; }
 :is(.look-blocks, .look-poly, .look-real) .buy-cost { font-size: 17px; }
 /* Words that stand on the sky get a card of their own. */
-:is(.look-blocks, .look-poly, .look-real) .siege-estimate { padding: 4px 10px 5px; background: var(--sheet); border-radius: var(--wonky); }
 :is(.look-blocks, .look-poly, .look-real) .perk { padding-inline: 1px; }
 :is(.look-blocks, .look-poly, .look-real) .perk-name { font-size: 14px; }
 .look-blocks .perk-name { font-size: 16px; }
@@ -137,9 +135,6 @@
 :is(.look-blocks, .look-poly, .look-real) .map-world { background: var(--sea); border-radius: var(--wonky); overflow: hidden; }
 :is(.look-blocks, .look-poly, .look-real) .land-shape { fill: var(--land); stroke: #0000005c; }
 :is(.look-blocks, .look-poly, .look-real) .coast { fill: var(--coast); }
-:is(.look-blocks, .look-poly, .look-real) .campaign-crew { filter: drop-shadow(0 2px 2px #0006); }
-:is(.look-blocks, .look-poly, .look-real) .campaign-leg { stroke: #ffffffd9; }
-:is(.look-blocks, .look-poly, .look-real) .campaign-leg.now { stroke: #ffd23f; }
 :is(.look-blocks, .look-poly, .look-real) .land.taken .land-shape { fill: var(--mine); stroke: #ffffffb0; }
 :is(.look-blocks, .look-poly, .look-real) .land.target .land-shape { fill: #e2574a; stroke: #fff; }
 :is(.look-blocks, .look-poly, .look-real) .land.taken .land-scribble { display: none; }
@@ -150,5 +145,3 @@
 /* The words of the retirement film lie on a whole sky. */
 :is(.look-blocks, .look-poly, .look-real) .scene:not(.reveal) .scene-text { left: 50%; right: auto; translate: -50%; width: max-content; max-width: 90%; padding: 6px 22px; background: var(--sheet); border-radius: var(--wonky); text-shadow: none; }
 /* His picture is painted, so it needs something light behind it, also in space. */
-:is(.look-blocks, .look-poly, .look-real) .rival { background: #efe7d6; border-color: #8d8576; }
-:is(.look-blocks, .look-poly, .look-real) .rival.ready { background: #ffd75e; border-color: #2a2230; }

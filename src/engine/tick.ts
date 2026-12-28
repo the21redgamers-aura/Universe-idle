@@ -1,16 +1,13 @@
 import { tickCombo } from './combo.ts';
 import { turnGolden } from './golden.ts';
 import { RULES } from '../data/rules.ts';
-import { autoBuy, claimDrop, dealDamage, dropWait, endRebellion, findPostcards, findRelics, gainLoot, land, meetFriends, scoutLeaves, sendScout, spawnDrop, startRebellion, startSiege, strike, warnOfLanding, winChallenge } from './actions.ts';
-import { tickLetters } from './letters.ts';
-import { dropDare, tickDare } from './dares.ts';
+import { autoBuy, claimDrop, dealDamage, dropWait, endRebellion, findPostcards, findRelics, gainLoot, land, landingOver, meetFriends, scoutLeaves, sendScout, spawnDrop, startRebellion, startSiege, strike, warnOfLanding, winChallenge } from './actions.ts';
 import { checkAchievements, doFeat } from './achievements.ts';
 import { ignoreEvents, type EventSink } from './events.ts';
-import { armySiegeShare, atCapital, bonkValue, canPrestige, capitalsTaken, chanceHelps, conquestMult, currentTarget, levelIsDone, might, offers, ownBonks, roadOf, ruleOf, special } from './formulas.ts';
+import { armySiegeShare, atCapital, bonkValue, canPrestige, capitalsTaken, conquestMult, currentTarget, levelIsDone, might, offers, ownBonks, roadOf, ruleOf, special } from './formulas.ts';
 import { findHats } from './hats.ts';
-import { findStickers } from './stickers.ts';
 import { strikeEvery } from './garage.ts';
-import { gearMult } from './souvenirs.ts';
+import { gearMult } from './gear.ts';
 import { pow } from './num.ts';
 import { between, type Rng } from './rng.ts';
 import { levelOf, type GameState, type UnlockId } from './state.ts';
@@ -59,16 +56,11 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
   autoBuy(state, emit);
   if (!options.offline) {
     tickDrops(state, dt, rng, emit);
-    tickChance(state, dt);
     tickInvaders(state, dt, rng, emit);
     tickRebels(state, dt, rng, emit);
-    tickDare(state, dt, emit);
-    tickLetters(state, dt, emit);
   } else {
     // Nothing bad happens while you are away: they get bored and go home.
     endRebellion(state, 'ignored');
-    // A prize that was won keeps waiting.
-    if (state.run.dare && state.run.dareStage !== 'won') dropDare(state);
   }
   checkUnlocks(state, emit);
   // Not while away: the report should be about one run.
@@ -77,7 +69,6 @@ export function tick(state: GameState, dt: number, rng: Rng, options: TickOption
   if (Math.floor(run.time) !== Math.floor(run.time - dt)) {
     checkAchievements(state, emit);
     findHats(state, emit);
-    findStickers(state, emit);
     turnGolden(state, emit);
   }
 }
@@ -162,18 +153,6 @@ function tickDrops(state: GameState, dt: number, rng: Rng, emit: EventSink): voi
   if (run.dropIn <= 1e-9) spawnDrop(state, rng, emit);
 }
 
-/** Only for someone who is watching, so playing always beats being away. */
-function tickChance(state: GameState, dt: number): void {
-  const { run } = state;
-  if (run.chanceLeft > 0) {
-    run.chanceLeft = chanceHelps(state) ? Math.max(0, run.chanceLeft - dt) : 0;
-    if (run.chanceLeft === 0) run.chanceIn = RULES.chance.everySeconds;
-    return;
-  }
-  run.chanceIn = Math.max(0, run.chanceIn - dt * (roadOf(state).chance ?? 1) * gearMult(state, 'chance'));
-  if (run.chanceIn === 0 && chanceHelps(state)) run.chanceLeft = RULES.chance.staySeconds;
-}
-
 /** Protests start and end only while someone is playing. */
 function tickRebels(state: GameState, dt: number, rng: Rng, emit: EventSink): void {
   const { rebellions } = levelOf(state);
@@ -211,6 +190,8 @@ function tickInvaders(state: GameState, dt: number, rng: Rng, emit: EventSink): 
     run.scoutIn -= dt;
     if (run.scoutIn <= 0) sendScout(state, emit);
   }
+  // With everything taken there is nothing left to land for.
+  if (levelIsDone(state) && run.landingLeft > 0) landingOver(state);
   if (run.lost >= 0 || run.conquered <= numbers.capitals[0] || levelIsDone(state)) return;
   if (run.landingLeft > 0) {
     run.landingLeft -= dt;

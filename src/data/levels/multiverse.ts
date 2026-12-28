@@ -1,6 +1,6 @@
 import { MULTIVERSE_POSTCARDS } from '../postcards.ts';
 import { MULTIVERSE_MOVES } from '../moves.ts';
-import type { AchievementDef, LevelDef, NewsDef, PerkDef } from '../types.ts';
+import type { AchievementDef, LevelDef, PerkDef } from '../types.ts';
 
 /** Section 20 of GAME_PLAN.md: the solar numbers, with 1.6x output. New here: your own old Guys guard every page. The last level. */
 
@@ -47,52 +47,6 @@ const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'mirrorTalk', name: 'Good Talk With Myself', text: 'Win the showdown with the other Guy.', need: { showdownStars: 1 } },
   { id: 'mirrorStars', name: 'Better Than Me', text: 'Win the showdown with the other Guy without getting hit.', need: { showdownStars: 3 } },
   { id: 'multiverseGold', name: 'Gold in Every Copy', text: 'Turn a weapon of the Multiverse golden.', need: { golden: 1 } },
-];
-
-const NEWS: NewsDef[] = [
-  { text: 'Every version of this newspaper runs the same headline.' },
-  { text: 'Weather in the multiverse: yes, no, and frogs.' },
-  { text: 'Scientists open door to another world. It is also a Thursday there.' },
-  { text: 'Guy meets Guy. Both say "Nice rock" at the same time.' },
-  { text: 'In another notebook, geese run the government. No changes reported.' },
-  { text: 'Local page turns itself. Everybody blames the wind.' },
-  { text: 'Straight blue lines seen across the sky. Experts call them "very straight."' },
-  { text: 'Spelling mistake loose in the Comic Page. Do not aproach it.' },
-  { text: 'Two versions of the same dog chase each other. Both win.' },
-  { text: 'Lost: one plot. Last seen on page 40.' },
-  { text: 'Study finds most universes are 90% margin.' },
-  { text: 'Ink shortage. Night to be drawn in gray until Friday.' },
-  { text: 'Paper cut takes down whole army. Two of them needed a bandage.' },
-  { text: 'Sky has three round holes on the left side. Nobody has ever asked why.' },
-  { text: 'Something big and pink moves across the sky. It looks like a thumb.', rare: true },
-  { text: 'Goose found in all known universes. Always the same goose.', rare: true },
-  { text: 'Gregory sends a letter to every Gregory. All of them want fish.', rare: true },
-  { text: 'Blank Page not blank anymore. Critics: "It was better before."', taken: 'blankPage' },
-  { text: 'Greetings from the Backwards Page: ".doog era sgnihT"', taken: 'backwardsPage' },
-  { text: 'Coffee Stain declared a lake. Swimmers cannot sleep.', taken: 'coffeeStain' },
-  { text: 'Homework Page finished. Dog says it was delicious.', taken: 'homework' },
-  { text: 'Doorways on the Big Head Page to get wider. Much wider.', taken: 'bigHead' },
-  { text: 'Crossed-out Guy says he feels fine. He looks a little scratched.', taken: 'crossedOut' },
-  { text: 'Paper Airplane lands safely in third row. Teacher not amused.', taken: 'paperPlane' },
-  { text: 'BAM! KAPOW! Quiet evening on the Comic Page.', taken: 'comicPage' },
-  { text: 'Grocery List grows by one item. Someone wrote "candy" in tiny letters.', taken: 'groceryList' },
-  { text: 'Other half of the Torn Page found. It just says "OK."', taken: 'tornPage' },
-  { text: 'Tiny doodles in the Margin ask for a bigger margin.', taken: 'margin' },
-  { text: 'Old Guys agree: rocks were heavier back then.', from: 3 },
-  { text: 'First Guy still on Page One. Still has the rock. Still looks calm.', from: 7 },
-  { text: 'Everyone can hear the pencil now. It sounds close.', from: 9 },
-  { text: 'Crumpled Paper beats rock. Rock wants to see the rules.', weapon: [0, 50] },
-  { text: 'Rubber Band snaps back. So does everyone it hit.', weapon: [1, 25] },
-  { text: 'Ink Blot asked what it looks like. "A moth," says everyone.', weapon: [2, 10] },
-  { text: 'Army marches into Plot Hole, comes out in another war.', weapon: [3, 10] },
-  { text: 'Paper Bomber folds under pressure. That is how it flies.', weapon: [4, 10] },
-  { text: 'Copy-Paste Gun fires. Copy-Paste Gun fires. Copy-Paste Gun fires.', weapon: [5, 10] },
-  { text: 'Staple Gator bites two pages together. They are friends now.', weapon: [6, 10] },
-  { text: 'Spoiler Cannon tells whole town the butler did it. The butler is upset.', weapon: [7, 10] },
-  { text: 'Nothing happened here yesterday. The Eraser says so.', weapon: [8, 5] },
-  { text: 'The Pencil draws itself a sharpener. Smart pencil.', weapon: [9, 1] },
-  { text: 'New Guy looks at old Guys. "Do I get that bald?"', prestiges: 1 },
-  { text: 'Yesterday\'s Guy guards a page today. He asks you to go easy on him.', prestiges: 2 },
 ];
 
 export const MULTIVERSE: LevelDef = {
@@ -252,7 +206,6 @@ export const MULTIVERSE: LevelDef = {
   postcards: MULTIVERSE_POSTCARDS,
   perks: PERKS,
   achievements: ACHIEVEMENTS,
-  news: NEWS,
   captainLines: [
     ['I had a plan. I crumpled it. Then I threw it. That was the plan.', 'Paper beats rock. I have waited years to say that.', 'The bin is over there. I never miss it by much.'],
     ['Stand back. Further. That is where it comes back to.', 'Twang. That is all I have to say.', 'I wear one on my wrist for luck. And for emergencies.'],

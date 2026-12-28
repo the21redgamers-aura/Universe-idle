@@ -5,7 +5,7 @@ import { EARTH_MOVES } from '../moves.ts';
 import type { LevelDef } from '../types.ts';
 import { EARTH_PERKS } from '../perks.ts';
 import { EARTH_ACHIEVEMENTS } from './earth-achievements.ts';
-import { EARTH_CAPTAIN_LINES, EARTH_NEWS } from './earth-news.ts';
+import { EARTH_CAPTAIN_LINES } from './earth-captains.ts';
 
 /** Sections 5 to 8 of GAME_PLAN.md. The numbers were tuned with simulated players. */
 export const EARTH: LevelDef = {
@@ -170,7 +170,7 @@ export const EARTH: LevelDef = {
       ],
       special: {
         kind: 'trample', name: 'Trample', everySeconds: 120, healthShare: 0.2,
-        text: "Every 2 minutes, a stampede takes 20% of the current normal territory's full health.",
+        text: 'Every 2 minutes, a stampede takes 20% of a territory. Not capitals.',
       },
     },
     {
@@ -187,7 +187,7 @@ export const EARTH: LevelDef = {
       ],
       special: {
         kind: 'wallBreaker', name: 'Wall Breaker', perUnit: 0.01, max: 0.5,
-        text: '+1% damage to capital walls for each one you own, up to +50%.',
+        text: '+1% damage to walls for each one you own, up to +50%.',
       },
     },
     {
@@ -256,7 +256,7 @@ export const EARTH: LevelDef = {
       ],
       special: {
         kind: 'cargoHold', name: 'Cargo Hold', perUnit: 0.01, max: 0.5,
-        text: 'Supply crates are worth 1% more for each one you own, up to +50%.',
+        text: 'Crates hold 1% more for each one you own, up to +50%.',
       },
     },
     {
@@ -299,7 +299,7 @@ export const EARTH: LevelDef = {
       ],
       special: {
         kind: 'pickupCrew', name: 'Pickup Crew', afterSeconds: 8,
-        text: 'Supply drops you miss are collected for you after 8 seconds.',
+        text: 'Grabs supply drops for you after 8 seconds.',
       },
     },
     {
@@ -316,7 +316,7 @@ export const EARTH: LevelDef = {
       ],
       special: {
         kind: 'bigRedButton', name: 'Big Red Button', cooldownSeconds: 600,
-        text: 'Captures the current normal territory at once. 10-minute cooldown. Does nothing to capitals.',
+        text: 'Takes a territory at once, every 10 minutes. Not capitals.',
       },
     },
     {
@@ -455,11 +455,10 @@ export const EARTH: LevelDef = {
   postcards: EARTH_POSTCARDS,
   perks: EARTH_PERKS,
   achievements: EARTH_ACHIEVEMENTS,
-  news: EARTH_NEWS,
   captainLines: EARTH_CAPTAIN_LINES,
   quietLines: [
     'It rained once. The army hid under one umbrella.',
-    'Someone taught the troops a card game. Nobody agrees on the rules.',
+    'The troops learned a card game. Nobody agrees on the rules.',
     'A dog visited the camp. It was the best part of the day.',
     'Lunch was soup. Then it was soup again.',
     'Guy practiced holding the rock with the other hand.',
@@ -468,7 +467,7 @@ export const EARTH: LevelDef = {
   goodbye: '{guy} walks into the sunset with {medals}.',
   ending: {
     start: 'It started with one guy and one rock.',
-    text: 'Emperor Gregory would like his fish back. He also left something on the roof of his palace: a telescope. It is free.',
+    text: 'Gregory left something on the roof of his palace: a free telescope.',
     button: 'I own the world',
   },
 };

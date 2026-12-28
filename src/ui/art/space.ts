@@ -1,5 +1,5 @@
 /** Who and what waits out there: the Blorbs, three walls, ten captains and the small pictures. */
-import { face, HEAD, stickman, hats } from './figures.ts';
+import { face, stickman, hats } from './figures.ts';
 import { doodle, type Doodle, type Pen } from './pen.ts';
 import { cow, fishbowl, moon, spaceRock, spark } from './space-weapons.ts';
 
@@ -16,14 +16,14 @@ interface Blorb {
   onHead?: Draw;
   tie?: boolean;
 }
-function blorb(p: Pen, { r = 34, hands = [40, -34, -40, -30], mood = 'sorry', onHead, tie = true }: Blorb = {}, body: Draw = () => {}): void {
+export function blorb(p: Pen, { r = 34, hands = [40, -34, -40, -30], mood = 'angry', onHead, tie = true }: Blorb = {}, body: Draw = () => {}): void {
   const y = -r - 9;
   for (const x of [-r * 0.38, r * 0.38]) p.line([x, y + r * 0.86, x, -1], { width: 4 }).line([x, -1, x + 8, -1], { width: 4 });
   for (const side of [-1, 1]) p.curve([side * r * 0.3, y - r * 0.9, side * r * 0.42, y - r * 1.25, side * r * 0.62, y - r * 1.4], { width: W }).circle(side * r * 0.64, y - r * 1.46, 4, { fill: 'main' });
   p.curve([-r * 0.86, y + 4, (hands[2] - r) / 2, (y + hands[3]) / 2 + 5, hands[2], hands[3]]);
   p.oval(0, y, r * 1.04, r);
   body(p);
-  const eye = r * 0.3;
+  const eye = r * 0.34;
   for (const x of [-r * 0.24, r * 0.4]) {
     p.circle(x, y - r * 0.18, eye, { width: W }).dot(x + eye * 0.25, y - r * 0.12, eye * 0.4);
     if (mood === 'angry') p.line([x - eye, y - r * (x < 0 ? 0.62 : 0.46), x + eye, y - r * (x < 0 ? 0.46 : 0.62)], { width: 3.4 });
@@ -57,10 +57,11 @@ export const SPACE_DEFENDERS: Record<string, Draw> = {
     blorb(p, { hands: [40, -42, -42, -30], mood: 'angry' });
     p.blob([32, -26, 34, -62, 66, -52, 66, -24], { fill: 'yellow' }).circle(46, -46, 4.6, { width: 2 }).circle(56, -36, 3.4, { width: 2 }).circle(42, -34, 2.8, { width: 2 });
   },
-  // A very tired astronaut with a clipboard.
+  // Very tired, very round, and in charge of the clipboard.
   station: (p) => {
-    p.blob([-20, -70, -22, -30, -10, -28, 14, -28, 24, -32, 22, -70]);
-    stickman(p, { front: [30, -50], back: [-22, -44], face: 'worried' }, { hat: () => p.circle(HEAD.x + 3, HEAD.y, 23, { fill: null, width: 4 }).arc(HEAD.x + 3, HEAD.y, 17, 200, 250, { width: 2 }) });
+    p.blob([-24, -66, -40, -62, -42, -22, -24, -16], { fill: 'main' });
+    blorb(p, { r: 30, hands: [38, -44, -36, -28], mood: 'sorry', tie: false });
+    p.circle(0, -42, 45, { fill: null, width: 4 }).arc(0, -42, 37, 200, 250, { width: 2 });
     p.at(38, -54, () => p.rect(-13, -17, 27, 34, { fill: 'paper' }).rect(-5, -21, 11, 7, { fill: 'main' }).line([-7, -7, 8, -7], { width: 2 }).line([-7, 1, 8, 1], { width: 2 }).line([-7, 9, 3, 9], { width: 2 }), 8);
   },
   // Too hot on one side, too cold on the other.

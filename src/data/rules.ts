@@ -17,17 +17,6 @@ export const RULES = {
   /** Bonks without a break. Every so many of them is a MEGA BONK: worth this many bonks, plus this many seconds of the army. */
   combo: { every: 50, keepSeconds: 0.7, bonks: 10, armySeconds: 0.6, showFrom: 10 },
 
-  /** In a siege the ruler throws lunch at Guy. A bonk at the right moment sends it back into the wall. */
-  lunch: {
-    firstAfter: 3.5,
-    everySeconds: 4.5,
-    flightSeconds: 1.6,
-    /** A bonk counts during this last part of the flight. */
-    window: 0.32,
-    armySeconds: 0.9,
-    bonks: 8,
-  },
-
   autoBuy: {
     /** Captains and the Quartermaster only spend up to this share of the loot, until the player picks another one. */
     maxShareOfLoot: 0.25,
@@ -61,17 +50,6 @@ export const RULES = {
   siege: {
     /** The very first capital waits this long for the player before the normal auto-win rule applies. */
     firstGuidedWaitSeconds: 45,
-  },
-
-  /** While something takes long, the enemy drops their guard now and then. Being there to hit that spot saves time. */
-  chance: {
-    everySeconds: 18,
-    staySeconds: 6,
-    /** Share of a territory's full health, and of what is left of a wall. */
-    healthShare: 0.04,
-    wallShare: 0.03,
-    /** Not worth it when the territory falls this soon anyway. */
-    minSecondsLeft: 20,
   },
 
   /** Moves: press a weapon's button, then stop the needle. */
@@ -150,16 +128,6 @@ export const RULES = {
   /** How long the zoom through the Telescope takes. */
   reveal: { seconds: 11 },
 
-  /** The news ticker. */
-  news: {
-    everySeconds: 12,
-    noRepeat: 10,
-    /** How often a captain gets the word, and how often one of the odd ones runs. */
-    captainShare: 0.25,
-    rareShare: 0.03,
-    /** How often the news is about something you own, took or did, when there is such news. */
-    yoursShare: 0.75,
-  },
   drops: {
     firstDelaySeconds: 90,
     staySeconds: 15,

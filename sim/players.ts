@@ -1,6 +1,6 @@
 /** Fake players from section 21. They play the real engine, so this is how we know the game is not boring. */
 import {
-  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, crush, hitChance, hitSaucer, nuke, prestige, setStance, scorePostcard, startChallenge, startSiege, study, takeRoad, throwHand, train, useMove,
+  bonk, buyOffer, buyPerk, buyWeapon, claimDrop, crush, hitSaucer, nuke, prestige, setStance, scorePostcard, startChallenge, startSiege, study, takeRoad, throwHand, train, useMove,
 } from '../src/engine/actions.ts';
 import { RULES } from '../src/data/rules.ts';
 import { LEVELS } from '../src/data/levels/index.ts';
@@ -10,15 +10,10 @@ import {
   armySiegeDamage, atCapital, bestRelics, bonkValue, canPrestige, conquestMult, enemyHand, isGoodTimeToRetire, levelIsDone,
   lootPerSec, might, moveReady, nextMilestone, offers, ruleOf, runWithOffer, siegeSeconds, trainingToBuy, unitGains, weaponCost, weaponCostMult, weaponUnlocked,
 } from '../src/engine/formulas.ts';
-import { answerLetter } from '../src/engine/letters.ts';
-import { highFive } from '../src/engine/race.ts';
 import { buyPiece, fireBuild } from '../src/engine/builds.ts';
 import { buildMachine, buyPart } from '../src/engine/garage.ts';
 import { raidCatch, startRaid } from '../src/engine/raids.ts';
 import { nudgeStunt } from '../src/engine/stunts.ts';
-import { souvenirShelf, takeSouvenir } from '../src/engine/souvenirs.ts';
-import { STICKERS } from '../src/data/stickers.ts';
-import { stick, stickerWorth, stuckOn } from '../src/engine/stickers.ts';
 import { RAID } from '../src/data/raids.ts';
 import { beaterOf } from '../src/engine/guards.ts';
 import { rngFor } from '../src/engine/rng.ts';
@@ -34,8 +29,8 @@ export interface Player {
   siegeBonks: number;
   /** Share of drops this player catches, and of landings where they switch to Defend in time. */
   catchesDrops: number;
-  /** Share of the open spots this player hits. */
-  hitsChances: number;
+  /** Share of the passing saucers this player goes for. */
+  hitsSaucers: number;
   /** Share of the time this player presses a Move once it is ready, always with a good press. */
   usesMoves: number;
   /** Stars this player wins on a new postcard. */
@@ -48,26 +43,26 @@ export interface Player {
   buysPerLook: number;
   /** How many of one weapon a single purchase can be: one click, or one short hold on the button. */
   handful: number;
-  /** Points in every raid, one after the other. Left out: never raids, and never takes a souvenir. */
+  /** Points in every raid, one after the other. Left out: never raids. */
   raidPoints?: number;
 }
 
 export const PLAYERS: Record<'active' | 'casual' | 'checkIn', Player> = {
   active: {
     name: 'Active', openingBonks: 5, openingSeconds: 300, laterBonks: 1, siegeBonks: 6,
-    catchesDrops: 0.8, hitsChances: 0.6, usesMoves: 0.2, postcardStars: 2, looksEvery: 0, buysPerLook: Infinity, handful: 1,
+    catchesDrops: 0.8, hitsSaucers: 0.6, usesMoves: 0.2, postcardStars: 2, looksEvery: 0, buysPerLook: Infinity, handful: 1,
   },
   casual: {
     name: 'Casual', openingBonks: 3, openingSeconds: 180, laterBonks: 0, siegeBonks: 4,
-    catchesDrops: 0.35, hitsChances: 0.25, usesMoves: 0.07, postcardStars: 1, looksEvery: 45, buysPerLook: 15, handful: 1,
+    catchesDrops: 0.35, hitsSaucers: 0.25, usesMoves: 0.07, postcardStars: 1, looksEvery: 45, buysPerLook: 15, handful: 1,
   },
   checkIn: {
     name: 'Check-in', openingBonks: 2, openingSeconds: 120, laterBonks: 0, siegeBonks: 0,
-    catchesDrops: 0.05, hitsChances: 0, usesMoves: 0, postcardStars: 0, looksEvery: 1800, buysPerLook: 60, handful: 5,
+    catchesDrops: 0.05, hitsSaucers: 0, usesMoves: 0, postcardStars: 0, looksEvery: 1800, buysPerLook: 60, handful: 5,
   },
 };
 
-/** The active player who also raids every pantry, takes a souvenir from every capital, answers letters and builds a machine. */
+/** The active player who also raids every pantry and builds a machine. */
 export const KEEN: Player = { ...PLAYERS.active, name: 'Keen', raidPoints: 32 };
 
 export interface RunReport {
@@ -168,7 +163,6 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
   let started = -1;
   let playingUntil = 0;
   let willCatch: boolean | null = null;
-  let willHit: boolean | null = null;
   let willShoot: boolean | null = null;
   let willDefend: boolean | null = null;
   let firstOwned: (number | null)[] = [];
@@ -250,16 +244,8 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
       buildMachine(state);
       if (now % 1 < STEP) buyPiece(state, emit);
       fireBuild(state, emit);
-      highFive(state, emit);
       if (now % 10 < STEP) for (const slot of ['tool', 'engine', 'body'] as const) buyPart(state, state.garage[slot]);
       if (now % 10 < STEP) buyPart(state, state.garage.gadget || 'dish');
-      if (now % 30 < STEP) for (const id of state.stickers) {
-        const worth = run.owned.map((count, i) => (count > 0 && !STICKERS.some((other) => other.id !== id && stuckOn(state, other.id) === i) ? stickerWorth(state, id, i) : 0));
-        stick(state, id, worth.indexOf(Math.max(...worth)));
-      }
-      if (run.letter) answerLetter(state, luck.next() < 0.5 ? 0 : 1, rng, emit);
-      const [gift] = souvenirShelf(state);
-      if (gift) takeSouvenir(state, gift.id);
     }
 
     if (run.drop) {
@@ -267,13 +253,9 @@ export function play(player: Player, seed: number, start = 'rome', levelId = 'ea
       // Two seconds to notice it. A goose takes a few more clicks.
       if (willCatch && run.drop.age >= 2) claimDrop(state, rng, emit);
     } else willCatch = null;
-    if (run.chanceLeft > 0) {
-      willHit ??= luck.next() < player.hitsChances;
-      if (willHit) hitChance(state, emit);
-    } else willHit = null;
-    // A saucer flies past, and the ones who aim at open spots aim at that too. A few bonks a second.
+    // A saucer flies past, and some bonk it. A few bonks a second.
     if (run.scoutLeft > 0) {
-      willShoot ??= luck.next() < player.hitsChances;
+      willShoot ??= luck.next() < player.hitsSaucers;
       if (willShoot && now % 0.3 < STEP) hitSaucer(state, 0, emit);
     } else willShoot = null;
 

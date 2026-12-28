@@ -22,12 +22,12 @@ const FOG = [3.1, 15];
 const LAND_TALL = 400;
 /** People and things turn a little toward you, so there is a front and a side to see. */
 const TURN = { person: 0.62, thing: 0.34 };
-/** From nice to fast. The first ones are for a good graphics card. */
+/** From nice to fast. The first ones are for a good graphics card. Never less than one pixel per pixel: a blurry fight is worse than one without shadows. */
 const QUALITIES = [
-  { pixels: 1.5, shadow: 2048, grass: 1 },
-  { pixels: 1, shadow: 1024, grass: 0.6 },
-  { pixels: 0.75, shadow: 1024, grass: 0.35 },
-  { pixels: 0.6, shadow: 0, grass: 0.2 },
+  { pixels: 2, shadow: 2048, grass: 1 },
+  { pixels: 1.5, shadow: 1024, grass: 0.5 },
+  { pixels: 1.25, shadow: 512, grass: 0.2 },
+  { pixels: 1, shadow: 0, grass: 0 },
 ];
 /** How long the light takes to change when you move on, in seconds. */
 const DUSK = 1.6;
@@ -39,7 +39,7 @@ const FEWEST_TO_JUDGE = 5;
 /** One gap this long is a hidden page or a new land. Two in a row are a slow computer. */
 const PAUSE_MS = 700;
 /** Which quality worked last time. Only a hint for the next start, so it is not part of the save. */
-const HINT = 'one-guy-3d-quality';
+const HINT = 'one-guy-3d-sharp';
 function lastQuality(): number {
   try {
     // One step nicer than last time: maybe the computer was just busy.

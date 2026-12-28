@@ -5,8 +5,9 @@ import { GALAXY_DEFENDERS } from './galaxy-places.ts';
 import { GUARDS, MULTIVERSE_DEFENDERS } from './multiverse-places.ts';
 import { onHead, type Looks } from './scene.ts';
 import { UNIVERSE_DEFENDERS } from './universe-places.ts';
-import { SPACE_DEFENDERS } from './space.ts';
+import { SPACE_DEFENDERS, visitorArt } from './space.ts';
 
+const shade = (hex: string, by: number): string => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * by).toString(16).padStart(2, '0')).join('')}`;
 const person = (p: Pen, pose: Pose, hat?: () => void): void =>
   stickman(p, pose, hat && { hat: () => { p.at(HEAD.x + (pose.lean ?? 3), HEAD.y, hat); } });
 
@@ -144,10 +145,36 @@ const DEFENDERS: Record<string, (p: Pen) => void> = {
   penguinEmpire: (p) => penguin(p),
 };
 
+/** In the 3D looks everybody on the other side has a loud color of their own, so nobody mistakes them for your army. */
+const RED_TEAM = ['#d8432f', '#e0632c', '#c93a55'];
+const TEAMS: [Record<string, unknown>, string[]][] = [
+  [SPACE_DEFENDERS, ['#86c93f', '#e8527f', '#f28a30', '#a65fe6']],
+  [GALAXY_DEFENDERS, ['#f2703a', '#93d64a', '#f04d5e', '#f4b52f']],
+  [UNIVERSE_DEFENDERS, ['#f05a4a', '#b9e04a', '#ff9340', '#d56bf0']],
+];
+function teamColor(id: string): string {
+  const [all, colors] = TEAMS.find(([team]) => id in team) ?? [DEFENDERS, RED_TEAM];
+  return colors[Object.keys(all).indexOf(id) % colors.length];
+}
+/** Bodies and legs in the color of their team, white eyes, black pupils. What they carry stays what it is. */
+function inTeamColors(art: Doodle, color: string): Doodle {
+  const dark = shade(color, 0.55);
+  for (const shape of art.shapes) {
+    if (shape.color || shape.tag) continue;
+    const xs = shape.points.filter((_, i) => i % 2 === 0);
+    const ys = shape.points.filter((_, i) => i % 2);
+    const area = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));
+    if (!shape.fill) { if (shape.ink === 'red') shape.color = shape.width >= 3 ? dark : '#2a1420'; }
+    else if (shape.fill === 'paper') { if (area > 1300 || (shape.smooth && area > 650)) shape.color = color; else shape.color = '#fbfaf5'; }
+    else if (shape.fill === 'red') shape.color = !shape.ink && area < 60 ? '#17101c' : dark;
+  }
+  return art;
+}
+
 const cache = new Map<string, Doodle>();
 export function defenderArt(id: string): Doodle {
   let art = cache.get(id);
-  if (!art) cache.set(id, (art = doodle(DEFENDERS[id], 'red')));
+  if (!art) cache.set(id, (art = inTeamColors(doodle(DEFENDERS[id], 'red'), teamColor(id))));
   return art;
 }
 /** One of your own old Guys, on the page he guards. */
@@ -158,9 +185,16 @@ export function guardArt(id: string, looks: Looks): Doodle {
   return art;
 }
 
+/** The Blorbs who come back for a place they lost. */
+export function invaderArt(): Doodle {
+  let art = cache.get('invader');
+  if (!art) cache.set('invader', (art = inTeamColors(visitorArt(), '#86c93f')));
+  return art;
+}
+
 export function gregoryArt(): Doodle {
   let art = cache.get('gregory');
-  if (!art) cache.set('gregory', (art = doodle((p) => penguin(p, true), 'red')));
+  if (!art) cache.set('gregory', (art = inTeamColors(doodle((p) => penguin(p, true), 'red'), RED_TEAM[0])));
   return art;
 }
 /** Someone from that place, but on your side now: in blue pen. */

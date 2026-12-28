@@ -3,7 +3,7 @@ import type { PostcardDef } from './types.ts';
 
 export const EARTH_POSTCARDS: PostcardDef[] = [
   { place: 'italy', title: 'Al Dente', how: 'Press when the pasta is just right. Not a second later.', kind: 'stop', hero: 'pot' },
-  { place: 'belgium', title: 'Waffle Tower', how: 'Press to drop each waffle on the stack.', kind: 'stack', good: ['waffle'] },
+  { place: 'belgium', title: 'Waffle Tower', how: 'Press to drop each waffle. Too far to one side, and it all falls over.', kind: 'stack', good: ['waffle'] },
   { place: 'norway', title: 'Fish Delivery', how: 'Catch the fish. The boots are not fish.', kind: 'catch', hero: 'bucket', good: ['fish', 'fish', 'shrimp'], bad: ['boot'] },
   { place: 'france', title: 'Which Cheese Was It?', how: 'Find the pairs. Count the holes.', kind: 'memory', good: ['cheese1', 'cheese2', 'cheese3', 'cheese4', 'cheese5', 'cheese6'] },
 
@@ -113,7 +113,8 @@ export const PLAY = {
   /** How fast the pointer moves with the arrow keys. */
   keySpeed: 460,
   stop: { rounds: 3, seconds: [2.6, 1.9, 1.35], zone: 0.17, perfect: 0.06, from: 0.55, to: 0.86, slide: 0.16, slideSeconds: 0.55, pause: 1, stars: [2, 4, 5] },
-  stack: { pieces: 8, width: 116, height: 27, swing: 215, speed: 1.75, faster: 0.13, fall: 780, hold: 0.52, misses: 3, stars: [4, 6, 8] },
+  /** A piece lands when it still touches the one below. The tower stands while the weight above every joint rests on it (lean 1 is the edge). `tip` is how fast it goes over, `far` the turn at which it comes apart. */
+  stack: { pieces: 8, width: 116, height: 27, swing: 215, speed: 1.75, faster: 0.13, fall: 780, hold: 0.88, misses: 3, stars: [4, 6, 8], warn: 0.6, tip: 5, far: 1.1, sway: 0.05 },
   catch: { seconds: 15, every: 0.58, fall: [150, 235], bad: 0.27, reach: 50, line: 292, cost: 2, stars: [0.45, 0.65, 0.85] },
   memory: { columns: 4, rows: 3, show: 0.85, mistakes: [99, 10, 6] },
   odd: { rounds: 3, seconds: [9, 8, 7], columns: [8, 11, 14], rows: [3, 4, 5], size: [78, 60, 47], cost: 2 },

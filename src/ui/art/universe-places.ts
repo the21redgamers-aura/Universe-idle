@@ -1,5 +1,6 @@
 /** Who lives in the universe, their three walls, the floor plan, and the small pictures. */
 import { face, stickman } from './figures.ts';
+import { blorb } from './space.ts';
 import { smallGuy, star } from './galaxy.ts';
 import type { Pen } from './pen.ts';
 import { spark } from './space-weapons.ts';
@@ -40,7 +41,7 @@ const clerk: Draw = (p) => {
   p.rect(-44, -52, 26, 12, { width: 2 }).line([-44, -46, -18, -46], { width: 1.8 }).at(50, -52, () => p.blob([-6, 9, -8, -2, 0, -8, 8, -2, 6, 9], { fill: 'yellow', width: 2 }));
 };
 const headstander: Draw = (p) => {
-  p.at(0, -108, () => stickman(p, { front: [26, -34], back: [-24, -34], feet: [-16, 18], lean: 0, face: 'happy' }), 0, 1, -1);
+  p.at(0, -104, () => blorb(p, { hands: [36, -84, -36, -84], tie: false }), 0, 1, -1);
   p.at(34, -72, () => p.blob([-16, 4, 16, 4, 9, -11, -9, -11], { fill: 'yellow' })).at(30, -52, () => p.curve([0, -10, 4, 0, 0, 12], { ink: 'red', width: 5 }).dot(1, 24, 3.4, 'red').dot(-6, 38, 2.6, 'red'));
 };
 const echoBat: Draw = (p) => {

@@ -17,7 +17,7 @@ export const number = (state: GameState, value: number, rounding: Rounding = 'ro
 export const cost = (state: GameState, value: number): string => number(state, value, 'up');
 
 /** 74.9% shows as 74%, and 99.9% never shows as 100%. */
-const percentDown = (share: number): string => formatPercent(share < 0.1 ? Math.floor(share * 1000) / 1000 : Math.floor(share * 100) / 100);
+export const percentDown = (share: number): string => formatPercent(share < 0.1 ? Math.floor(share * 1000) / 1000 : Math.floor(share * 100) / 100);
 
 const bold = (text: string): string => `<b>${text}</b>`;
 const change = (state: GameState, before: number, after: number): string =>
@@ -137,7 +137,7 @@ export function offerLines(state: GameState, offer: Offer): string[] {
   }
   if (offer.kind === 'captain') {
     const weapon = weapons[offer.index];
-    lines.push(`${weapon.captain}${weapon.captainNote ? ` (${weapon.captainNote})` : ''} buys ${weapon.plural} for you when one costs ${formatPercent(state.settings.captainShare)} or less of your loot, even while you are away. Captains agree on the best deal first.`);
+    lines.push(`${weapon.captain}${weapon.captainNote ? ` (${weapon.captainNote})` : ''} buys one when it costs ${formatPercent(state.settings.captainShare)} of your loot or less.`);
   }
   return lines;
 }
@@ -148,7 +148,7 @@ export function priceLine(state: GameState, price: number): string {
   const base = `Costs ${bold(cost(state, price))} loot.`;
   if (missing <= 0) return base;
   const income = lootPerSec(state);
-  return income > 0 && state.settings.showTimes ? `${base} Your army earns that in ${formatTime(missing / income)}.` : base;
+  return income > 0 && state.settings.showTimes ? `${base} Ready in ${formatTime(missing / income)}.` : base;
 }
 
 export function weaponLines(state: GameState, i: number, count: number): string[] {
@@ -159,21 +159,21 @@ export function weaponLines(state: GameState, i: number, count: number): string[
   const mine = weaponMight(state, i) * globalMult(state);
   const lines = [`<i>${weapon.shopLine}</i>`];
   if (run.owned[i] > 0) {
-    lines.push(`Your ${run.owned[i]} make ${bold(number(state, mine))} might, ${formatPercent(total > 0 ? mine / total : 0)} of the army.`);
+    lines.push(`You own ${run.owned[i]}: ${bold(number(state, mine))} might, ${formatPercent(total > 0 ? mine / total : 0)} of the army.`);
   }
-  lines.push(`${count} more ${count === 1 ? 'adds' : 'add'} ${bold(number(state, mightGain(state, i, count)))} might. Each might earns 1 loot a second.`);
+  lines.push(`${count} more: ${bold(`+${number(state, mightGain(state, i, count))}`)} might. 1 might earns 1 loot a second.`);
   const at = nextMilestone(state, i);
   if (at !== null) {
     const tier = numbers.upgradeAt.indexOf(at);
     const things: string[] = [];
-    if (tier >= 0) things.push(`the upgrade "${weapon.upgrades[tier]}"`);
-    if (at === RULES.golden.at) things.push(`it turns golden: +${formatPercent(RULES.golden.bonus)} loot and might on every level, forever`);
-    if (at === numbers.captainAt && !run.captains[i] && state.progress.unlocked.captains) things.push(`the captain ${weapon.captain}`);
-    lines.push(`At ${at} owned: ${things.join(' and ') || 'something new'}.`);
+    if (tier >= 0) things.push(`"${weapon.upgrades[tier]}", 2x as strong`);
+    if (at === RULES.golden.at) things.push(`golden, +${formatPercent(RULES.golden.bonus)} loot and might forever`);
+    if (at === numbers.captainAt && !run.captains[i] && state.progress.unlocked.captains) things.push(`captain ${weapon.captain}`);
+    lines.push(`At ${at}: ${things.join(' and ') || 'something new'}.`);
   }
-  if (isGolden(state, i)) lines.push(`${bold('Golden:')} +${formatPercent(RULES.golden.bonus)} loot and might on every level, forever.`);
+  if (isGolden(state, i)) lines.push(`${bold('Golden:')} +${formatPercent(RULES.golden.bonus)} loot and might on every level.`);
   if (weapon.special) lines.push(`${bold(`${weapon.special.name}:`)} ${weapon.special.text}`);
-  if (bestDeal(state) === i) lines.push('Best deal: right now, nothing else gives you more might for your loot. The B key buys one.');
+  if (bestDeal(state) === i) lines.push('<b>Best deal:</b> the most might for your loot. Press B to buy.');
   lines.push(priceLine(state, weaponCost(state, i, count)));
   return lines;
 }
@@ -193,7 +193,7 @@ export function stuckLine(state: GameState): string | null {
   const wait = atCapital(state) ? secondsToWall(state) : secondsToCapture(state);
   if (levelIsDone(state) || wait < RULES.goals.stuckSeconds || !canPrestige(state)) return null;
   const ratio = medalMult(state, state.progress.medalsEarned + medalsFor(state)) / medalMult(state);
-  return ratio >= RULES.goals.stuckRetireMult ? `Stuck? Retiring makes everything ${number(state, ratio)}x stronger. See Legends.` : null;
+  return ratio >= RULES.goals.stuckRetireMult ? `Stuck? Retire and be ${number(state, ratio)}x stronger.` : null;
 }
 
 export function siegeEstimate(state: GameState): string {
@@ -202,12 +202,12 @@ export function siegeEstimate(state: GameState): string {
   if (share >= 1) {
     return settings.autoSiege && state.progress.firstCapitalDone
       ? 'Your army can do this alone.'
-      : 'Your army can do this alone. Go on, start it.';
+      : 'Your army can do this alone. Start it!';
   }
   const start = percentDown(share) === '0%' ? 'Your army alone barely scratches it.' : `Your army can do ${percentDown(share)} alone.`;
   const needed = ((1 - share) * run.wall) / weakSpotDamage(state) / siegeSeconds(state);
-  if (needed <= 2) return `${start} Hit the glowing spot and you can win this!`;
-  if (needed <= 5) return `${start} You'd need to bonk hard: about ${Math.ceil(needed)} hits a second on the glowing spot.`;
+  if (needed <= 2) return `${start} Hit the glowing spot and you win!`;
+  if (needed <= 5) return `${start} Hit the glowing spot about ${Math.ceil(needed)} times a second.`;
   const wait = secondsToWall(state);
   const stronger = `Get ${number(state, 1 / share, 'up')}x stronger`;
   if (!Number.isFinite(wait)) return start;
@@ -231,9 +231,9 @@ export function lostWorld(state: GameState): { name: string; share: number; stat
 
 export function siegeLostLine(share: number): string {
   const percent = percentDown(Math.min(share, 0.999));
-  if (share >= 0.9) return `So close! ${percent} of the wall was gone. You lost nothing.`;
-  if (share >= 0.5) return `${percent} of the wall was gone. You lost nothing, and the guys with spoons keep digging.`;
-  return `${percent} of the wall was gone. Nothing lost. Come back with more friends.`;
+  if (share >= 0.9) return `So close! ${percent} of the wall was gone.`;
+  if (share >= 0.5) return `${percent} of the wall was gone. The spoons keep digging.`;
+  return `${percent} of the wall was gone. Bring more friends.`;
 }
 
 // ---------------------------------------------------------------- the War Report
@@ -251,17 +251,17 @@ export function reportLines(state: GameState, report: AwayReport, random: () => 
     lines.push(pick([
       `${weapon.captain} bought ${what} and says they were on sale.`,
       `${weapon.captain} bought ${what}. The receipt is very long.`,
-      `${weapon.captain} came back from the shop with ${what} and no snacks.`,
+      `${weapon.captain} came back with ${what} and no snacks.`,
     ]));
   }
   if (report.territories.length > 1) {
     lines.push(pick([
       `The army took ${report.territories.length} places and only got lost twice.`,
-      `${report.territories.length} places were taken. Somebody forgot to bring enough flags.`,
+      `${report.territories.length} places taken. Somebody forgot the flags.`,
     ]));
   }
   if (report.upgrades.length > 0) {
-    lines.push(`The ${buyerName(state)} signed for ${report.upgrades.length} ${report.upgrades.length === 1 ? 'upgrade' : 'upgrades'}, including "${offerName(state, parseOffer(report.upgrades[report.upgrades.length - 1]))}".`);
+    lines.push(`The ${buyerName(state)} bought ${report.upgrades.length} ${report.upgrades.length === 1 ? 'upgrade' : 'upgrades'}, also "${offerName(state, parseOffer(report.upgrades[report.upgrades.length - 1]))}".`);
   }
   const quiet = [...level.quietLines];
   while (lines.length < 2) lines.push(...quiet.splice(Math.floor(random() * quiet.length), 1));
@@ -294,7 +294,7 @@ export function specialtyLine(id: string): string {
   const much = formatPercent(SPECIALTY_BONUS[effect]);
   const what = {
     loot: `+${much} loot`, fight: `Your army hits ${much} harder`, bonk: `Bonks are worth ${much} more`, raid: `Raids pay ${much} more`,
-    drops: `Supply drops come ${much} faster`, chance: `Open spots come ${much} more often`, moves: `Moves rest ${much} faster`, refill: `The pantry fills ${much} faster`,
+    drops: `Supply drops come ${much} faster`, moves: `Moves rest ${much} faster`, refill: `The pantry fills ${much} faster`,
   }[effect];
   return `<b>${what}</b> while you hold it. <i>${why}</i>`;
 }
@@ -304,7 +304,7 @@ export const inText = (place: string): string => place.replace(/^The /, 'the ');
 export const withPlace = (text: string, place: string): string =>
   text.replace(/\{place\}/g, (_, at: number) => /(^|[.?!] )$/.test(text.slice(0, at)) ? place : inText(place));
 
-const ROAD_WORDS = { fight: 'army', loot: 'loot', bonk: 'bonks', drops: 'drops', chance: 'spots', moves: 'Moves' } as const;
+const ROAD_WORDS = { fight: 'army', loot: 'loot', bonk: 'bonks', drops: 'drops', moves: 'Moves' } as const;
 /** "3x bonks, -20% army": what a road gives and costs, short enough for its button. */
 export function roadLine(road: RoadDef): string {
   return (Object.keys(ROAD_WORDS) as (keyof typeof ROAD_WORDS)[])

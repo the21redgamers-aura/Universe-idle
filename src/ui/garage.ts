@@ -71,7 +71,7 @@ export function openGarage(ui: Ui): void {
     }
     setText(title, machineName(state));
     setHtml(about, strikeLine(state));
-    setHtml(scrap, `You have <b>${garage.scrap}</b> scrap. A place has ${GARAGE.scrap.place}, a capital ${GARAGE.scrap.capital}, a dare you win ${GARAGE.scrap.dare}, and good raids have some too.`);
+    setHtml(scrap, `<b>${garage.scrap}</b> scrap to spend. You find ${GARAGE.scrap.place} in every place you take, ${GARAGE.scrap.capital} in a capital, and 1 for every ${GARAGE.scrap.raidPointsPerPiece} points in a raid.`);
     for (const { slot, act, line, parts } of rows) {
       const now = garage[slot];
       setHidden(act, !now);

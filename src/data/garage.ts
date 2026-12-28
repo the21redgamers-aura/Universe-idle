@@ -5,7 +5,7 @@ import type { PartDef } from './types.ts';
  * retirement. The engine decides how often it does something, the tool decides what, the body helps all the time.
  */
 export const GARAGE = {
-  scrap: { place: 1, capital: 4, dare: 3, lunch: 1, raidPointsPerPiece: 12, /** For places taken before there was a Garage. */ head: 60 },
+  scrap: { place: 1, capital: 4, raidPointsPerPiece: 12, /** For places taken before there was a Garage. */ head: 60 },
   /** Places taken in the first run before the door opens: just before the first really long wall. */
   fromTaken: 6,
   topLevel: 10,

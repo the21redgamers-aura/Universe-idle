@@ -4,11 +4,11 @@ import { RULES } from '../data/rules.ts';
 import { BUILD, BUILDS } from '../data/builds.ts';
 import { buildArt, buildShot } from './art/builds.ts';
 import type { GameEvent } from '../engine/events.ts';
-import { atCapital, conquestOrder, currentTarget, enemyHand, might, retakeHealth, ruleOf, type Territory } from '../engine/formulas.ts';
+import { atCapital, conquestOrder, currentTarget, enemyHand, might, retakeHealth, type Territory } from '../engine/formulas.ts';
 import { guardAt } from '../engine/guards.ts';
-import { format, formatPercent } from '../engine/num.ts';
+import { format,  } from '../engine/num.ts';
 import { generationOf, levelOf, type GameState } from '../engine/state.ts';
-import { defenderArt, friendArt, guardArt } from './art/defenders.ts';
+import { defenderArt, friendArt, guardArt, invaderArt } from './art/defenders.ts';
 import { COLORS, WOBBLE_FRAMES, wobbleFrame, type Doodle } from './art/pen.ts';
 import {
   boxArt, burstArt, crateArt, flagArt, gooseArt, guyArt, looksOf, ourFlagArt, plainGooseArt, poofArt, spoonGuyArt,
@@ -17,11 +17,11 @@ import {
 import { handArt } from './art/icons.ts';
 import { bitArt } from './art/bits.ts';
 import { machineBase, machineTool, toolSpot } from './art/machine.ts';
-import { NOT_SNACKS, RAID, SNACKS } from '../data/raids.ts';
+import { RAID,  } from '../data/raids.ts';
 import { HAND_WORDS, HANDS, STUNT, STUNTS, type Hand } from '../data/stunts.ts';
 import { stuntHere } from '../engine/stunts.ts';
 import type { Catch, Raid, Slam, Snack } from '../engine/raids.ts';
-import { saucerArt, visitorArt } from './art/space.ts';
+import { saucerArt } from './art/space.ts';
 import { gagArt, wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
 import { captainOnFoot, finaleArt, lookOf, projectileArt, goldenArt, weaponArt } from './art/looks.ts';
 import { figureCounts, formation, ROW_STEP, type Formation, type Slot } from './formation.ts';
@@ -64,7 +64,7 @@ const VIEW_BACK = 0.95;
 const GIANT = { x: 0.43, tall: 0.6, back: 0.6, units: 190, hopMs: 900, copies: 9 };
 /** The count over Guy's head, and the rock that comes down at the end of it. */
 /** The thing in front of a place: where it stands, how big it is, and how much it swells before it goes off. */
-const STAND = { x: 0.585, size: 0.62, swells: 0.55, hopEvery: 2600, locals: 5, many: 11 };
+const STAND = { x: 0.585, size: 0.47, swells: 0.55, hopEvery: 2600, locals: 5, many: 11 };
 /** The slingshot. Lengths in heights of the fight, `range` in widths: how far the hardest shot goes. `aims` is where the target walks up and down. */
 const SLING = { pull: 0.3, range: 0.56, gravity: 2.4, aims: [0.79, 0.1], aimMs: 1500, near: 0.35, off: 1.7, dots: 13, least: 0.18 };
 /** A press shorter than this is a click. */
@@ -170,8 +170,6 @@ export interface BattlefieldHooks {
   /** Returns the loot, or null if it did not count. */
   bonk(weakSpot: boolean): number | null;
   claimDrop(): void;
-  /** The ruler's lunch goes back. Returns the share of the wall it broke. */
-  returnLunch(): number;
   /** Something was caught in a raid. Returns the loot. */
   caught(points: number): number;
   raidOver(raid: Raid): void;
@@ -200,8 +198,8 @@ const random = (low: number, high: number): number => low + Math.random() * (hig
 /** Where the gags land on a wall, in parts of its width and height. */
 const GAG_SPOTS: [number, number][] = [[-0.38, 0.3], [0.34, 0.52], [-0.2, 0.68], [0.36, 0.16], [-0.4, 0.5], [0.08, 0.34], [0.2, 0.74]];
 
-/** Captains on foot: how many at most, how big next to a soldier and in the picture, and how long they talk. */
-const CREW = { most: 4, share: 0.95, least: 0.15, tall: 0.25, units: 122, talkMs: 4200, near: 0.055 };
+/** Captains on foot: how many at most, how big next to a soldier and in the picture. */
+const CREW = { most: 4, share: 0.95, least: 0.15, tall: 0.25, units: 122, near: 0.055 };
 
 /** How full it is after being held this long: up to 1, down again, and so on. */
 function windUp(ms: number): number {
@@ -238,9 +236,6 @@ export class Battlefield {
   private looks: Looks = { hair: 0, hat: 0 };
   private looksKey = '';
   private hops: number[] = [];
-  /** Who was hired at the last look, and the captain who is talking. */
-  private crew = '';
-  private talk: { who: number; text: string; since: number } | null = null;
 
   private squad: Squad | null = null;
   private leaving: Squad[] = [];
@@ -261,8 +256,6 @@ export class Battlefield {
   private grip: Grip | null = null;
   private hover: { x: number; y: number } | null = null;
   /** What the ruler threw, and what happened to it: 0 is still coming, or when Guy hit it. */
-  private lunch: { art: Doodle; born: number; back: number; spin: number } | null = null;
-  private nextLunch = 0;
   /** The last place that was taken. */
   private won = { at: -1e9, big: false, party: false };
   private machineHit = { at: -1e9, big: false };
@@ -283,7 +276,6 @@ export class Battlefield {
       const box = canvas.getBoundingClientRect();
       this.held = { id: event.pointerId, x: event.clientX - box.left, y: event.clientY - box.top };
       this.nextHold = performance.now() + 1000 / RULES.bonk.holdPerSecond;
-      this.swat();
       if (this.grab(event.pointerId, this.held.x, this.held.y)) {
         this.held = null;
         canvas.setPointerCapture(event.pointerId);
@@ -435,8 +427,6 @@ export class Battlefield {
     if (stunt && this.onStunt(x, y)) return void this.nudge();
     const saucer = this.saucers().find((s) => Math.hypot(x - s.x, y - s.y) < s.radius);
     if (saucer) return this.shoot(saucer);
-    const captain = this.captains().find((c) => Math.abs(x - c.x) < c.size * 0.36 && y < c.y && y > c.y - c.size * 1.2);
-    if (captain) this.say(captain.who);
     const weak = this.weakSpot();
     this.bonk(weak !== null && Math.hypot(x - weak.x, y - weak.y) < weak.radius * 1.15);
   }
@@ -1045,157 +1035,17 @@ export class Battlefield {
       .filter(({ x }) => x > size * 0.35);
   }
 
-  private say(who: number): void {
-    const lines = levelOf(this.state).captainLines[who];
-    const next = this.talk?.who === who ? lines.indexOf(this.talk.text) + 1 : Math.floor(random(0, lines.length));
-    this.talk = { who, text: lines[next % lines.length], since: this.now };
-  }
-
   private drawCaptains(frame: number): void {
-    const { run, levelId } = this.state;
-    const crew = `${levelId}/${this.state.progress.guySeed}/${run.captains.map(Number).join('')}`;
-    if (crew !== this.crew) {
-      // Somebody new says hello, but only when it is one person and not a whole loaded save.
-      const [before, after] = [this.crew, crew].map((text) => text.split('/').pop()!);
-      const fresh = [...after].flatMap((on, i) => (on === '1' && before[i] === '0' ? [i] : []));
-      if (fresh.length === 1 && crew.startsWith(this.crew.slice(0, -before.length))) this.say(fresh[0]);
-      this.crew = crew;
-    }
+    const { levelId } = this.state;
     // In 3D, closer to you is lower on the screen and a bit bigger.
     const share = 1 + CREW.near / HORIZON;
     for (const { who, x, y, size } of this.captains()) {
       const art = captainOnFoot(levelId, who);
-      const talking = this.talk?.who === who && this.now - this.talk.since < 700;
-      const hop = this.motion.still ? 0 : Math.abs(Math.sin(this.now / (talking ? 90 : 420) + who * 1.7)) * size * (talking ? 0.12 : 0.025);
+      const hop = this.motion.still ? 0 : Math.abs(Math.sin(this.now / 420 + who * 1.7)) * size * 0.025;
       const scene = this.scene();
       if (scene) this.put(art, this.width / 2 + (x - this.width / 2) / share, this.height * GROUND - hop, size / share / CREW.units, frame, { depth: this.height * CAMERA * (1 / share - 1) });
       else this.put(art, x, y - hop, size / CREW.units, (frame + who) % WOBBLE_FRAMES);
     }
-  }
-
-  /** What a captain has to say, in a bubble over the head. */
-  private drawTalk(): void {
-    const { ctx, talk } = this;
-    if (!talk) return;
-    const age = this.now - talk.since;
-    const captain = this.captains().find(({ who }) => who === talk.who);
-    if (!captain || age > CREW.talkMs) {
-      this.talk = null;
-      return;
-    }
-    const size = clamp(this.height * 0.042, 15, 24);
-    ctx.save();
-    ctx.font = fontNow(size);
-    const lines = [''];
-    for (const word of talk.text.split(' ')) {
-      const longer = `${lines.at(-1)} ${word}`.trim();
-      if (ctx.measureText(longer).width > size * 13 && lines.at(-1)) lines.push(word);
-      else lines[lines.length - 1] = longer;
-    }
-    const wide = Math.max(...lines.map((line) => ctx.measureText(line).width)) + size * 1.3;
-    const tall = lines.length * size * 1.2 + size * 0.7;
-    const left = clamp(captain.x - wide * 0.3, 6, this.width - wide - 6);
-    const tip = captain.y - captain.size * 1.12;
-    const top = Math.max(4, tip - tall - size * 0.7);
-    ctx.globalAlpha = Math.min(1, age / 120, (CREW.talkMs - age) / 300);
-    ctx.fillStyle = COLORS.paper;
-    ctx.strokeStyle = COLORS.blue;
-    ctx.lineWidth = 2.5;
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.roundRect(left, top, wide, tall, size * 0.5);
-    ctx.fill();
-    ctx.stroke();
-    const at = clamp(captain.x, left + size, left + wide - size);
-    ctx.beginPath();
-    ctx.moveTo(at - size * 0.4, top + tall - 1.5);
-    ctx.lineTo(at, top + tall + size * 0.6);
-    ctx.lineTo(at + size * 0.4, top + tall - 1.5);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(at - size * 0.4, top + tall);
-    ctx.lineTo(at, top + tall + size * 0.6);
-    ctx.lineTo(at + size * 0.4, top + tall);
-    ctx.stroke();
-    ctx.fillStyle = COLORS.blue;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    lines.forEach((line, i) => ctx.fillText(line, left + size * 0.65, top + size * 0.35 + (i + 0.5) * size * 1.2));
-    ctx.restore();
-  }
-
-  // ---- the ruler throws lunch
-
-  /** How far the lunch has come, from 0 to 1 at Guy. */
-  private lunchAt(): number {
-    return this.lunch ? (this.now - this.lunch.born) / 1000 / RULES.lunch.flightSeconds : 0;
-  }
-
-  /** A fresh press, not a held one: that is what makes it a matter of timing. */
-  swat(): void {
-    const { lunch } = this;
-    if (!lunch || lunch.back > 0 || this.lunchAt() < 1 - RULES.lunch.window) return;
-    const share = this.hooks.returnLunch();
-    if (share <= 0) return;
-    lunch.back = this.now;
-    const { x, y } = this.lunchPlace();
-    this.addStars(x, y, 6);
-    this.effects = this.effects.filter((effect) => effect.kind !== 'word');
-    this.lastWord = performance.now();
-    this.add({ kind: 'word', text: 'RETURN TO SENDER!', x: clamp(x, 150, this.width - 150), y: y - this.guyUnit() * 0.7, vx: 0, vy: -26, size: clamp(this.height * 0.08, 20, 38), turn: -0.05, life: 900, color: COLORS.red });
-    this.add({ kind: 'number', text: `-${formatPercent(share)} wall`, x: this.wallPlace().x, y: this.height * GROUND * 0.5, vx: 0, vy: -40, size: clamp(this.height * 0.06, 18, 28), turn: 0, life: 1300, color: COLORS.green });
-  }
-
-  private lunchPlace(): { x: number; y: number } {
-    const { lunch } = this;
-    const { x, scale } = this.wallPlace();
-    const top = this.height * GROUND - (WALL_HEIGHT + 20) * scale;
-    const [guyX, guyY] = [this.guyX + this.guyUnit() * 0.25, this.height * GROUND - this.guyUnit() * 0.55];
-    if (lunch!.back > 0) {
-      const t = clamp((this.now - lunch!.back) / 320, 0, 1);
-      return { x: guyX + (x - guyX) * t, y: guyY + (this.height * GROUND - WALL_HEIGHT * 0.5 * scale - guyY) * t };
-    }
-    const t = clamp(this.lunchAt(), 0, 1);
-    return { x: x + (guyX - x) * t, y: top + (guyY - top) * t - Math.sin(t * Math.PI) * Math.min(this.height * 0.2, Math.max(0, top - 30)) };
-  }
-
-  private drawLunch(frame: number): void {
-    const { siege } = this.state.run;
-    const { lunch, ctx } = this;
-    if (!siege) {
-      this.lunch = null;
-      return;
-    }
-    if (!lunch) {
-      const since = siege.total - siege.left;
-      if (since < 0.5) this.nextLunch = this.now + RULES.lunch.firstAfter * 1000;
-      if (this.now < this.nextLunch || since < RULES.lunch.firstAfter || siege.left < RULES.lunch.flightSeconds || !this.playsLunch()) return;
-      const foods = [...SNACKS[this.state.levelId], ...NOT_SNACKS];
-      this.lunch = { art: bitArt(foods[Math.floor(Math.random() * foods.length)]), born: this.now, back: 0, spin: random(-5, 5) };
-      this.nextLunch = this.now + RULES.lunch.everySeconds * 1000;
-      return;
-    }
-    const { x, y } = this.lunchPlace();
-    const at = this.lunchAt();
-    if (lunch.back > 0 ? this.now - lunch.back >= 320 : at >= 1) {
-      this.add({ kind: 'burst', x, y, vx: 0, vy: 0, size: this.guyUnit() * (lunch.back > 0 ? 1.2 : 0.6), turn: random(0, 1), life: 160 });
-      if (lunch.back > 0) this.addStars(x, y, 6);
-      else this.add({ kind: 'word', text: 'SPLAT!', x, y: y - this.guyUnit() * 0.5, vx: 0, vy: -20, size: clamp(this.height * 0.07, 18, 32), turn: 0.1, life: 600, color: COLORS.blue });
-      this.lunch = null;
-      return;
-    }
-    const size = clamp(this.height * 0.14, 38, 90);
-    if (lunch.back === 0) {
-      // The ring closes in on it. Once it is yellow, a bonk counts.
-      const near = 1 - RULES.lunch.window;
-      const ready = at >= near;
-      ctx.strokeStyle = ready ? COLORS.yellow : COLORS.red;
-      ctx.lineWidth = ready ? 6 : 3;
-      ctx.beginPath();
-      ctx.arc(x, y, size * (ready ? 0.66 : 0.66 + 0.9 * (1 - at / near)), 0, TAU);
-      ctx.stroke();
-    }
-    this.drawBit(lunch.art, x, y, size, this.motion.still ? 0 : lunch.spin * at, frame);
   }
 
   /** A small picture around its middle instead of its feet. */
@@ -1204,11 +1054,6 @@ export class Battlefield {
     const scale = size / Math.max(right - left, bottom - top);
     const [mx, my] = [((left + right) / 2) * scale, ((top + bottom) / 2) * scale];
     this.put(art, x - mx * Math.cos(turn) + my * Math.sin(turn), y - mx * Math.sin(turn) - my * Math.cos(turn), scale, frame, { turn });
-  }
-
-  /** Nobody throws at someone with their hands in their pockets. */
-  private playsLunch(): boolean {
-    return !ruleOf(this.state).noBonking;
   }
 
   /** The letter that hits the weak spot right now, for keyboard players. */
@@ -1257,7 +1102,7 @@ export class Battlefield {
     else if (event.type === 'fired') this.giantFires();
     else if ((event.type === 'captured' || event.type === 'worldRetaken') && this.squad) {
       if (event.type === 'captured' && (event.how === 'nuke' || event.capital)) {
-        this.add({ kind: 'poof', x: this.width * 0.8, y: this.height * GROUND, vx: 0, vy: -6, size: this.height * 0.5, turn: 0, life: 1100 });
+        for (const side of [-1, 0, 1]) this.add({ kind: 'poof', x: this.width * (0.81 + side * 0.07), y: this.height * GROUND, vx: side * 50, vy: -6, size: this.height * 0.17, turn: 0, life: 800 });
       }
       if (event.type === 'captured') this.won = { at: now, big: event.capital, party: now - this.won.at > PARTY.calmMs };
       this.squad.leftAt = now;
@@ -1316,12 +1161,7 @@ export class Battlefield {
   }
 
   private enemyUnit(): number {
-    return Math.min(clamp(this.unit * 1.05, this.height * 0.22, this.height * 0.34), this.width * 0.17);
-  }
-
-  /** The two sides of a siege, for the card before it. */
-  rivals(territory: Territory): [Doodle, Doodle] {
-    return [guyArt(this.looks, 'lift', lookOf(this.state.levelId).space), this.ruler(territory).art];
+    return Math.min(clamp(this.unit * 1.4, this.height * 0.3, this.height * 0.44), this.width * 0.2);
   }
 
   /** Who looks over the wall, and how high their feet are. Some walls are lower than others. */
@@ -1343,10 +1183,10 @@ export class Battlefield {
     return { x, left: x - (WALL_WIDTH / 2) * scale, scale };
   }
 
-  /** The glowing spot: on a wall during a siege, or where the enemy just dropped their guard. */
+  /** The glowing spot: on a wall during a siege. */
   private weakSpot(): { x: number; y: number; radius: number; key: string } | null {
     const siege = this.state?.run.siege;
-    if (!siege) return this.chanceSpot();
+    if (!siege) return null;
     const step = Math.floor((siege.total - siege.left) / RULES.bonk.weakSpotSeconds);
     const spread = (salt: number): number => Math.abs(Math.sin((step + 1) * 12.9898 + salt + this.state.run.conquered) * 43758.5453) % 1;
     const { x, scale } = this.wallPlace();
@@ -1358,19 +1198,6 @@ export class Battlefield {
     };
   }
 
-  private chanceSpot(): { x: number; y: number; radius: number; key: string } | null {
-    const { run, stats } = this.state ?? {};
-    if (!run || run.chanceLeft <= 0) return null;
-    const spread = (salt: number): number => Math.abs(Math.sin((stats!.chancesHit + 1) * 12.9898 + salt + run.conquered) * 43758.5453) % 1;
-    const radius = Math.max(24, this.height * 0.07);
-    const key = WEAK_KEYS[Math.floor(spread(3) * WEAK_KEYS.length)];
-    const ground = this.height * GROUND;
-    if (atCapital(this.state)) {
-      const { x, scale } = this.wallPlace();
-      return { x: x + (spread(1) - 0.5) * WALL_WIDTH * 0.6 * scale, y: ground - (0.2 + spread(2) * 0.5) * WALL_HEIGHT * scale, radius, key };
-    }
-    return { x: this.width * (0.72 + 0.2 * spread(1)), y: ground - this.enemyUnit() * (0.45 + 0.35 * spread(2)), radius, key };
-  }
 
   private dropPlace(): { x: number; y: number; radius: number; scale: number; flip: boolean } | null {
     const drop = this.state?.run.drop;
@@ -1440,13 +1267,11 @@ export class Battlefield {
     if (started) this.drawStunt(frame);
     if (started) this.drawShots(frame);
     this.drawSaucers(frame);
-    if (started) this.drawLunch(frame);
     this.drawDrop(frame);
     this.drawRaid(frame, dt);
     this.drawEffects(frame, dt);
     if (started) this.drawCombo();
     this.drawPaper();
-    if (started) this.drawTalk();
     ctx.restore();
     if (scene) {
       scene.canvas.style.transform = this.shaken ? `translate(${this.shaken}px, ${-this.shaken * 0.6}px)` : '';
@@ -1799,7 +1624,7 @@ export class Battlefield {
   }
 
   private makeSquad(territory: Territory): Squad {
-    const art = territory.id === INVADERS ? visitorArt() : this.enemyArt(territory.id === REBELS ? conquestOrder(this.state)[territory.position] : territory);
+    const art = territory.id === INVADERS ? invaderArt() : this.enemyArt(territory.id === REBELS ? conquestOrder(this.state)[territory.position] : territory);
     const wide = (art.box[2] - art.box[0]) / 100;
     const count = territory.capital ? 0 : wide > 1.1 ? 3 : 5;
     const members = Array.from({ length: count }, (_, i) => ({

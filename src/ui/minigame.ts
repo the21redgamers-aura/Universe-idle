@@ -108,14 +108,18 @@ function drawStop(s: Stage, play: StopPlay): void {
   s.line([x0 + play.at * long, y - 22, x0 + play.at * long, y + 22], COLORS.red, 5);
 }
 
-function drawStack(s: Stage, play: StackPlay): void {
+function drawStack(s: Stage, play: StackPlay, still: boolean): void {
   const pieces = play.card.good!;
   const ref = (i: number): string => pieces[i % pieces.length];
   s.line([60, GROUND, W - 60, GROUND], COLORS.gray, 4);
   s.line([W / 2 - 70, GROUND + 9, W / 2 + 70, GROUND + 9], COLORS.faint, 4);
-  play.tower.forEach((x, i) => s.stand(ref(i), x, play.topY(i)));
-  for (const piece of play.lost) s.stand(ref(play.piece), piece.x, piece.y, 1, piece.side * Math.min(1.4, piece.speed / 500));
+  play.tower.forEach((_, i) => {
+    const { x, y, turn } = play.place(i, still);
+    s.stand(ref(i), x, y, 1, turn);
+  });
+  for (const { piece, x, y, turn } of play.lost) s.stand(ref(piece), x, y, 1, turn);
   if (play.done) return;
+  if (play.falling) return;
   if (play.dropY >= 0) s.stand(ref(play.piece), play.dropX, play.dropY);
   else {
     s.line([play.x, 0, play.x, 20], COLORS.gray, 3);
@@ -245,10 +249,10 @@ export function drawPlace(s: Stage, far = 0, lines = true): void {
   s.ctx.globalAlpha = 1;
 }
 
-function drawPlay(s: Stage, play: Play): void {
+function drawPlay(s: Stage, play: Play, still: boolean): void {
   drawBackdrop(s, play);
   if (play instanceof StopPlay) drawStop(s, play);
-  else if (play instanceof StackPlay) drawStack(s, play);
+  else if (play instanceof StackPlay) drawStack(s, play, still);
   else if (play instanceof CatchPlay) drawCatch(s, play);
   else if (play instanceof MemoryPlay) drawMemory(s, play);
   else if (play instanceof OddPlay) drawOdd(s, play);
@@ -334,7 +338,7 @@ export function createPlaySheet(levelId: string, card: PostcardDef, rng: Rng, so
     ctx.clearRect(0, 0, W, H);
     // No peeking before the clock runs.
     if (phase === 'ready' && (play instanceof OddPlay || play instanceof MemoryPlay)) drawBackdrop(stage, play);
-    else drawPlay(stage, play);
+    else drawPlay(stage, play, still());
     notes = notes.filter((note) => (note.age += dt) < NOTE_SECONDS);
     for (const note of notes) {
       ctx.globalAlpha = Math.min(1, (NOTE_SECONDS - note.age) * 3);

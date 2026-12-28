@@ -14,9 +14,6 @@ import { buyerName, levelOf } from '../engine/state.ts';
 import { icon } from './art/icons.ts';
 import { captainArt, teamUpArt, weaponArt } from './art/looks.ts';
 import { type Doodle } from './art/pen.ts';
-import { stickerArt } from './art/stickers.ts';
-import { openStickers, stickerLine } from './stickers.ts';
-import { stickerOf } from '../engine/stickers.ts';
 import { toPicture } from './sprites.ts';
 import { withCard } from './cards.ts';
 import { Bar, button, el, holdToRepeat, setClass, setHidden, setHtml, setOff, setText } from './dom.ts';
@@ -146,7 +143,7 @@ export function createShop(ui: Ui): Part {
             cards[i] = new WeaponCard(ui, i, () => mode);
             list.append(cards[i]!.root);
           }
-          cards[i]!.update(total, buyCount(state, i, mode), i === best);
+          cards[i]!.update(buyCount(state, i, mode), i === best);
         }
         if (cards[i]) setHidden(cards[i]!.root, !visible || (settings.foldSmall && foldable && isSmall[i]));
       }
@@ -230,7 +227,6 @@ class WeaponCard {
   readonly root: HTMLElement;
   private readonly owned = el('span', 'owned');
   private readonly best = el('span', 'best-deal', 'best deal');
-  private readonly share = el('div', 'weapon-share');
   private readonly buy: HTMLButtonElement;
   private readonly buyCountText = el('span', 'buy-count');
   private readonly buyCost = el('span', 'buy-cost');
@@ -238,8 +234,6 @@ class WeaponCard {
   private readonly bar = new Bar();
   private readonly barText = el('span', 'bar-text');
   private readonly captain: HTMLButtonElement;
-  private readonly spot: HTMLButtonElement;
-  private spotKey = '';
   private readonly captainState = el('span', 'captain-state');
   private readonly ui: Ui;
   private readonly i: number;
@@ -250,7 +244,7 @@ class WeaponCard {
     const weapon = levelOf(ui.game.state).weapons[i];
     const picture = el('div', 'weapon-icon');
     picture.innerHTML = toPicture(weaponArt(ui.game.state.levelId, i, 'item'));
-    const info = el('div', 'weapon-info', el('div', 'weapon-name', weapon.name), this.owned, this.best, this.share);
+    const info = el('div', 'weapon-info', el('div', 'weapon-name', weapon.name), this.owned, this.best);
     const about = el('div', 'weapon-about', picture, info);
     about.tabIndex = 0;
     about.setAttribute('role', 'group');
@@ -284,13 +278,7 @@ class WeaponCard {
       return done;
     });
 
-    this.spot = button('sticker-spot', () => openStickers(ui, i));
-    withCard(this.spot, () => {
-      const def = stickerOf(ui.game.state, i);
-      return def ? { title: def.name, lines: [def.text, stickerLine(ui.game.state, def, i), 'Click to change it.'] }
-        : { title: 'A spot for a sticker', lines: [`Click to stick one on your ${weapon.plural}.`] };
-    }, false);
-    this.root = el('div', 'weapon', about, this.spot, this.buy, el('div', 'weapon-bar', this.bar.root, this.barText), this.captain);
+    this.root = el('div', 'weapon', about, this.buy, el('div', 'weapon-bar', this.bar.root, this.barText), this.captain);
     if (weapon.special) this.root.dataset.special = weapon.special.kind;
     const content = () => ({
       title: weapon.name,
@@ -304,25 +292,14 @@ class WeaponCard {
     withCard(this.buy, read, false);
   }
 
-  update(total: number, count: number, best: boolean): void {
+  update(count: number, best: boolean): void {
     const { state } = this.ui.game;
     const { run } = state;
     const { i } = this;
     const price = weaponCost(state, i, count);
     const owned = run.owned[i];
     setText(this.owned, `${owned} owned`);
-    setHidden(this.spot, state.stickers.length === 0 || owned === 0);
-    const sticker = stickerOf(state, i);
-    const spotKey = `${sticker?.id ?? ''}/${state.settings.look}`;
-    if (spotKey !== this.spotKey) {
-      this.spotKey = spotKey;
-      this.spot.innerHTML = sticker ? toPicture(stickerArt(sticker.id)) : '';
-      setClass(this.spot, 'empty', !sticker);
-      this.spot.setAttribute('aria-label', sticker ? `${sticker.name} on ${levelOf(state).weapons[i].plural}` : `Stick something on ${levelOf(state).weapons[i].plural}`);
-    }
     setHidden(this.best, !best);
-    const mine = weaponMight(state, i) * globalMult(state);
-    setText(this.share, state.progress.unlocked.rates && owned > 0 && total > 0 ? `${formatPercent(mine / total)} of might` : '');
     setText(this.buyCountText, `Recruit${count > 1 ? ` ${count}` : ''}`);
     setText(this.buyCost, `${cost(state, price)} loot`);
     setText(this.buyGain, state.progress.unlocked.rates ? `+${number(state, mightGain(state, i, count))} might` : '');

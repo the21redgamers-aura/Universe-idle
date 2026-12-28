@@ -1,7 +1,6 @@
 /** The More tab: the Collection of jokes, the stats, and the settings. */
 import { can3D } from './three/stage.ts';
 import { CLOTHS, HATS, SIGNS } from '../data/hats.ts';
-import { SECRETS } from '../data/secrets.ts';
 import { STUNTS } from '../data/stunts.ts';
 import { RULES } from '../data/rules.ts';
 import { goldenMult } from '../engine/golden.ts';
@@ -239,8 +238,6 @@ function statRows(state: GameState): [string, string][] {
   const { medalWord, placeWord, invaders } = levelOf(state);
   if (unlocked.map) rows.push(['Places ever taken', n(stats.territoriesEver)]);
   if (unlocked.siege) rows.push(['Sieges won', n(stats.siegesWon)], ['Sieges lost', n(stats.siegesLost)]);
-  if (stats.lunches > 0) rows.push(['Lunches returned to sender', n(stats.lunches)]);
-  if (stats.letters > 0) rows.push(['Letters answered', n(stats.letters)]);
   if (stats.raids > 0) rows.push(['Pantries raided', n(stats.raids)], ['Snacks caught', n(stats.snacksCaught)], ['Best raid', `${n(stats.bestRaid)} points`]);
   if (unlocked.drops) rows.push(['Supply drops caught', n(stats.dropsCaught)], ['Geese caught', n(stats.geeseCaught)]);
   if (progress.prestiges > 0) {
@@ -248,7 +245,6 @@ function statRows(state: GameState): [string, string][] {
       [`Most ${placeWord[1]} in one run`, ofAll(state, Math.max(progress.recordTerritories, run.conquered))]);
   }
   if (invaders && unlocked.stance) rows.push([`${invaders.name} sent home`, n(stats.landingsBlocked)], [`${capitalized(placeWord[1])} taken back`, n(stats.worldsRetaken)]);
-  if (state.secrets.length > 0) rows.push(['Little things found on the maps', `${state.secrets.length} of ${SECRETS.length}`]);
   if (state.stunts.length > 0) rows.push(['Different things that went off in front of a place', `${state.stunts.length} of ${Object.keys(STUNTS).length}${state.stats.stuntsPerfect > 0 ? `, ${number(state, state.stats.stuntsPerfect)} times perfectly` : ''}`]);
   if (state.golden.length > 0) rows.push(['Golden weapons', `${state.golden.length} (+${formatPercent(goldenMult(state) - 1)} loot and might)`]);
   if (state.progress.fastest > 0) rows.push([`Fastest ${levelOf(state).name}`, formatTime(state.progress.fastest)]);

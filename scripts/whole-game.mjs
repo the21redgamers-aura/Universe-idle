@@ -52,7 +52,7 @@ const step = () => page.evaluate(() => {
   };
   if (dialog) return result;
   const siege = all('.siege-button')[0];
-  const estimate = Number(all('.siege-estimate')[0]?.innerText.match(/([\d.]+)%/)?.[1] ?? 0);
+  const estimate = Number(all('.siege-share')[0]?.innerText.match(/([\d.]+)%/)?.[1] ?? 0);
   if (siege && (siege.classList.contains('ready') || estimate > 45)) press(siege);
   for (const letter of 'fjdkslag') key(letter);
   key('c');

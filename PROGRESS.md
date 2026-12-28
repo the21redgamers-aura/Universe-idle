@@ -140,6 +140,32 @@ In this order. Tick off here when it was used in a real browser.
 - [x] Only after all that: a setting for another graphics style (3D)
 - [x] Four graphics styles that change everything, also in fullscreen, with Blocky and Low-poly further apart
 
+## The big cleanup (25 December, after the user played it again)
+"Too much stuff happening on the map, the notifications, too many buttons, too much text, slim it down." The wish outranks
+the plan and everything built before. One rule for all of it: as little as possible covers the fight.
+
+Taken out for good (old saves load, the fields are dropped): letters, dares, the race with the last Guy, the army that
+marched over the map, the little secrets on the maps, stickers on weapons, souvenirs after a capital, the lunch the ruler
+threw, the glowing spot in ordinary fights, the news line at the bottom, captains who talk in the fight, the "What's new"
+page, the versus card and the burst for a new weapon.
+
+Do not bring any of these back, and do not add another side system without a wish for it.
+
+What the fight looks like now:
+- One row above the picture (name, health with the number next to it), nothing on top of the picture but one short message at a
+  time near the ground. All buttons are below. The siege button says how far the army gets alone, its card has the details.
+- The map is only the map, with the choice of the next place above it.
+- The Garage button shows your scrap. Its card says where scrap comes from.
+- Opponents are a third bigger, and in the 3D looks they have loud colors of their own (`inTeamColors` in `art/defenders.ts`):
+  reds on Earth, aliens in green, pink, orange and violet from the Solar System on. No more stickmen among the aliens, because the 3D looks
+  turn every stickman into a regular person. The Multiverse is the exception: there the opponents are your old Guys.
+- Ruled lines stay in space. 3D is drawn at up to 2x the pixels, also in fullscreen.
+
+Stacking games (waffles, blocks, pillows...) have weight: a piece lands anywhere it touches the one below, but when the middle of
+all weight above a joint hangs over the edge, everything above it tips over and costs one of three tries. The stars count the highest tower.
+
+Numbers moved because of the removals: some places are good at something else now, and the scenic road doubles bonks.
+
 ## Decisions
 - **Captains cooperate (change from the plan).** The plan says each captain buys its weapon whenever one costs 25% or
   less of your loot. Played literally, captains keep spending a quarter of the savings on weak old weapons, so nobody can

@@ -3,7 +3,7 @@ import { CHALLENGES } from '../src/data/challenges.ts';
 import { EARTH } from '../src/data/levels/earth.ts';
 import { RULES } from '../src/data/rules.ts';
 import {
-  autoBuy, bonk, dealDamage, endChallenge, hitChance, prestige, spawnDrop, startChallenge, startSiege, turnedPage, wantsToRetire,
+  autoBuy, bonk, dealDamage, endChallenge, prestige, spawnDrop, startChallenge, startSiege, turnedPage, wantsToRetire,
 } from '../src/engine/actions.ts';
 import {
   armySiegeDamage, bonkValue, canPrestige, currentTarget, fullWall, might, offers, ownBonks, weaponCost, weaponCostMult, weaponUnlocked,
@@ -104,9 +104,7 @@ describe('challenges', () => {
     expect(weaponCost(cuts, 0)).toBeCloseTo(N.weaponBaseCost[0] * weaponCostMult(cuts) * 1.2 ** 11, 6);
 
     const calm = into('pacifist');
-    calm.run.chanceLeft = 5;
     expect(bonk(calm)).toBe(0);
-    expect(hitChance(calm)).toBe(false);
     expect(calm.stats.bonks).toBe(0);
 
     const strike = into('noCaptains');

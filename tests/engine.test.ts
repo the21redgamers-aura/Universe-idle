@@ -2,11 +2,10 @@ import { specialtyMult } from '../src/engine/specialties.ts';
 import { goals } from '../src/engine/formulas.ts';
 import { describe, expect, it } from 'vitest';
 import {
-  autoBuy, bonk, buyAllOffers, buyOffer, buyPerk, buyWeapon, capture, claimDrop, crateLoot, gainLoot, hitChance, nuke, prestige, spawnDrop, startSiege,
+  autoBuy, bonk, buyAllOffers, buyOffer, buyPerk, buyWeapon, capture, claimDrop, crateLoot, gainLoot, nuke, prestige, spawnDrop, startSiege,
 } from '../src/engine/actions.ts';
-import { armySiegeShare, chanceHelps, conquestMult, lootPerSec, medalsToSpend, might, mightGain, offers, weaponCost } from '../src/engine/formulas.ts';
+import { armySiegeShare, conquestMult, lootPerSec, medalsToSpend, might, mightGain, offers, weaponCost } from '../src/engine/formulas.ts';
 import { RULES } from '../src/data/rules.ts';
-import { levelOf } from '../src/engine/state.ts';
 import { catchUp } from '../src/engine/offline.ts';
 import { fromCode, toCode } from '../src/engine/save.ts';
 import { rngFor } from '../src/engine/rng.ts';
@@ -103,44 +102,6 @@ describe('bonking', () => {
     expect(s.run.siege!.damage).toBeCloseTo((loot * 5 + army) * specialtyMult(s, 'fight'));
     s.run.fever = 0;
     expect(bonk(s)).toBeCloseTo(loot / 20);
-  });
-});
-
-describe('open spots', () => {
-  const waiting = () => {
-    const s = armyAt(6, 1);
-    s.progress.unlocked.map = true;
-    return s;
-  };
-
-  it('show up during a long wait, take a share of the health, and go away again', () => {
-    const s = waiting();
-    run(s, RULES.chance.everySeconds + 0.5);
-    expect(s.run.chanceLeft).toBeGreaterThan(0);
-    const before = s.run.territoryDamage;
-    expect(hitChance(s)).toBe(true);
-    const full = levelOf(s).numbers.territoryHealth[6];
-    expect((s.run.territoryDamage - before) / full).toBeCloseTo(RULES.chance.healthShare);
-    expect(hitChance(s)).toBe(false);
-
-    const ignored = waiting();
-    run(ignored, RULES.chance.everySeconds + RULES.chance.staySeconds + 0.5);
-    expect(ignored.run.chanceLeft).toBe(0);
-    expect(ignored.stats.chancesHit).toBe(0);
-  });
-
-  it('never show up when the territory falls soon, in a siege, or while the player is away', () => {
-    const quick = waiting();
-    quick.run.territoryDamage = levelOf(quick).numbers.territoryHealth[6] * 0.999999;
-    expect(chanceHelps(quick)).toBe(false);
-
-    const siege = armyAt(3, 1);
-    startSiege(siege);
-    expect(chanceHelps(siege)).toBe(false);
-
-    const away = waiting();
-    run(away, 60, { offline: true });
-    expect(away.run.chanceLeft).toBe(0);
   });
 });
 

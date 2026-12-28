@@ -1,5 +1,4 @@
-/** Uses the built game like a careful player would, and fails loudly when something is off: node scripts/check.mjs [part of a name] */
-import { DARES } from '../src/data/dares.ts';
+/** Uses the built game like a careful player would, and fails loudly when something is off: node scripts/check.mjs ["part of a name|part of another"] */
 import { resolve } from 'node:path';
 import { openChrome, servePreview, URL_BUILT, watchErrors } from './browser.mjs';
 import { EARTH } from '../src/data/levels/earth.ts';
@@ -140,13 +139,15 @@ const CHECKS = {
     is(state.run.captainOn[0] === false && state.settings.captainsOn === false, 'the switches did nothing');
   }],
   'losing a siege costs nothing': [WIDE, { weapons: [60, 40, 10, 2], conquered: 7, loot: 10 }, async (page) => {
-    is(/Your army can do [\d.]+% alone/.test(await page.locator('.siege-estimate').innerText()), 'no honest estimate');
+    is(/^[\d.]+%$/.test(await page.locator('.siege-share').innerText()), 'the button does not say how far the army gets');
+    await page.locator('.siege-button').hover();
+    await page.getByText(/Your army can do [\d.]+% alone/).waitFor({ timeout: 4000 });
     const before = await hideThen(page);
     await page.locator('.siege-button').click();
     await wait(300);
     is(!(await page.locator('.siege-button').isVisible()), 'the siege button is still there');
     await page.waitForSelector('.message.bad', { timeout: 32_000 });
-    is(/lost/i.test(await page.locator('.message.bad').innerText()), 'it does not say how close it was');
+    is(/\d%/.test(await page.locator('.message.bad').innerText()), 'it does not say how close it was');
     const after = await hideThen(page);
     is(after.stats.siegesLost === 1 && after.run.loot > before.run.loot && after.run.conquered === 7, 'losing took something');
   }],
@@ -161,15 +162,6 @@ const CHECKS = {
     await page.evaluate(() => clearInterval(window.keys));
     const { stats } = await hideThen(page);
     is(stats.siegesWon === 1, 'the win was not counted');
-  }],
-  'open spots during a long wait': [WIDE, () => { const s = moment({ weapons: [60, 52, 45, 38, 12], conquered: 6, captains: 2, loot: 10 }); s.run.chanceIn = 1; return s; }, async (page) => {
-    await wait(1800);
-    for (const key of 'fjdkslag') await page.keyboard.press(key);
-    await wait(200);
-    const state = await hideThen(page);
-    is(state.stats.chancesHit === 1, `hit ${state.stats.chancesHit} open spots instead of 1`);
-    const share = state.run.territoryDamage / EARTH.numbers.territoryHealth[6];
-    is(share > 0.04 && share < 0.06, `the hit and 2 seconds of army took ${share} instead of a bit over 4%`);
   }],
   'the end of Earth waits for its button': [WIDE, () => { const s = moment({ ...LATE, conquered: 25 }); s.progress.notesDone.world = false; return s; }, async (page) => {
     const dialog = page.locator('.dialog');
@@ -284,18 +276,6 @@ const CHECKS = {
     const wall = await page.locator('.family').innerText();
     is(/Guy II\s+Working on it/.test(wall) && /Guy\s+Took 8/.test(wall), `the family wall says: ${wall}`);
     is((await hideThen(page)).stats.bonks === 321, 'skipping the scene bonked');
-  }],
-  'the news changes with a click and never moves the page': [WIDE, MIDDLE, async (page) => {
-    const news = page.locator('.news');
-    const seen = new Set();
-    for (let i = 0; i < 15; i++) {
-      seen.add(await page.locator('.news-text').innerText());
-      const box = await news.boundingBox();
-      is(box.y + box.height <= 769, 'the news is below the page');
-      await news.click();
-      await wait(40);
-    }
-    is(seen.size > 10, `only ${seen.size} different headlines in 15`);
   }],
   'War Report after a break': [WIDE, () => { const s = moment(MIDDLE); s.savedAt -= 2 * 3600 * 1000; return s; }, async (page) => {
     const text = await page.locator('.dialog').innerText();
@@ -569,11 +549,11 @@ const CHECKS = {
     is(await page.locator('.elsewhere').isVisible(), 'the way back to space is gone after a refresh');
   }],
   'a landing: warned, blocked, paid': [WIDE, { ...SPACE, landingLeft: 6 }, async (page) => {
-    is(/Blorbs land on Mars in \ds/.test(await page.locator('.landing').innerText()), 'no warning');
+    is(/Blorbs: \ds/.test(await page.locator('.landing').innerText()), 'no warning');
     await page.getByRole('button', { name: 'Defend' }).click();
     await wait(150);
     is((await page.locator('.landing').innerText()).includes('You are ready'), 'Defend does not show');
-    await page.waitForFunction(() => document.querySelector('.messages')?.innerText.includes('gift'), null, { timeout: 9000 });
+    await page.waitForFunction(() => document.querySelector('.messages')?.innerText.includes('went home'), null, { timeout: 9000 });
     const state = await hideThen(page);
     is(state.stats.landingsBlocked === 1 && state.run.lost === -1, 'the landing was not blocked');
   }],
@@ -587,7 +567,7 @@ const CHECKS = {
     const state = await hideThen(page);
     is(state.stats.landingsBlocked === 1 && state.run.lost === -1 && state.run.stance === 'attack', 'they did not go home');
     // Messages take turns, so it may have to wait for the ones before it.
-    await page.locator('.messages').getByText('dents').waitFor({ timeout: 6000 });
+    await page.locator('.messages').getByText('went home').waitFor({ timeout: 9000 });
   }],
   'protest: win the bonk fight': [WIDE, { weapons: [150, 140, 130, 120, 110], conquered: 13, prestiges: 3, medals: 40, unrest: 100 }, async (page) => {
     await page.locator('.protest').waitFor();
@@ -704,9 +684,9 @@ const CHECKS = {
     await page.locator('.elsewhere').click();
     is((await page.locator('.dialog .start').count()) === 4, 'not every level can be visited');
   }],
-  'relics: pockets, swapping, and no swapping in a siege': [WIDE, { ...UNIVERSE, conquered: 7 }, async (page) => {
+  'relics: pockets, swapping, and no swapping in a siege': [WIDE, { ...UNIVERSE, weapons: [130, 115, 100, 80, 60, 45], conquered: 7 }, async (page) => {
     await tab(page, 'Relics');
-    const strength = () => page.locator('.siege-estimate').innerText();
+    const strength = () => page.locator('.siege-share').innerText();
     const before = await strength();
     is((await page.locator('.pocket:visible').count()) === 3, 'there are not 3 pockets');
     await page.locator('#relic-frontDesk').click();
@@ -883,7 +863,7 @@ const CHECKS = {
     await page.locator('.raid-button').click();
     await page.getByText('Bonk them!').waitFor();
     const { x, y, width, height } = await page.locator('.battlefield').boundingBox();
-    const points = async () => Number(/(\d+) points/.exec(await page.locator('.raid-board').innerText())[1]);
+    const points = async () => Number(/(\d+) point/.exec(await page.locator('.raid-board').innerText())[1]);
     for (let i = 0; i < 60 && !(await points()); i++) {
       await page.mouse.click(x + width * [0.1, 0.29, 0.48, 0.67, 0.86][i % 5], y + height * 0.72);
       await wait(60);
@@ -908,33 +888,6 @@ const CHECKS = {
     }
     is(await points() > 0, 'the rock landed on nobody');
     await page.getByText(/Raid over: \d+ snack/).waitFor({ timeout: 20000 });
-  }],
-  'a souvenir after a capital, and it is still there after a reload': [WIDE, () => {
-    const s = MOMENTS.late.state();
-    s.settings.tutorial = false;
-    return s;
-  }, async (page) => {
-    await page.locator('.souvenir-button').click();
-    await wait(1000);
-    is((await page.locator('.souvenir').count()) === 3, 'there are not three souvenirs');
-    await page.locator('.souvenir').first().click();
-    await page.locator('.bag-thing').first().waitFor();
-    await page.reload();
-    await wait(800);
-    is((await page.locator('.bag-thing').count()) === 1, 'the souvenir is gone');
-  }],
-  'the ruler throws lunch, and a bonk sends it back': [WIDE, () => {
-    const s = MOMENTS.middle.state();
-    Object.assign(s.run, { conquered: 7, wall: 5e7 });
-    s.progress.firstCapitalDone = true;
-    return s;
-  }, async (page) => {
-    await page.locator('.siege-button').click();
-    for (let i = 0; i < 110; i++) {
-      await page.keyboard.press(' ');
-      await wait(100);
-    }
-    is((await hideThen(page)).stats.lunches > 0, 'no lunch went back');
   }],
   'the music slider is kept, and the band plays without errors': [WIDE, () => MOMENTS.late.state(), async (page) => {
     await tab(page, 'More');
@@ -981,32 +934,9 @@ const CHECKS = {
     is(dialog.y >= 0 && dialog.y + dialog.height <= WIDE.viewport.height, 'the Garage does not fit on the screen');
     is((await hideThen(page)).garage.gadget === 'crank', 'the crank is not saved');
   }],
-  'a sticker goes on a weapon, helps, and is still there after a reload': [WIDE, () => {
-    const s = MOMENTS.spaceLate.state();
-    s.settings.tutorial = false;
-    return s;
-  }, async (page) => {
-    await page.locator('.sticker-spot').nth(1).click({ timeout: 8000 });
-    await page.locator('.start.sticker', { hasText: 'Gold Star' }).click();
-    is((await page.locator('.sticker-spot').nth(1).getAttribute('aria-label')) === 'Gold Star on Laser Pointers', 'the star is not on the weapon');
-    is((await hideThen(page)).progress.stuck[0] === 1, 'the sticker was not saved');
-    await page.locator('.sticker-spot').nth(2).click();
-    await page.locator('.start.sticker', { hasText: 'Gold Star' }).click();
-    is(await page.locator('.sticker-spot:not(.empty)').count() === 1, 'the star is on two weapons');
-  }],
-  'a dare about the news: skip six headlines and pick a prize': [WIDE, () => {
-    const s = moment({ level: 'galaxy', weapons: [70, 55, 40, 28, 14, 4], conquered: 5, loot: 5e6, captains: 4 });
-    Object.assign(s.run, { dareIn: 0.5, dareNext: DARES.findIndex(({ id }) => id === 'news') });
-    return s;
-  }, async (page) => {
-    await page.locator('.dare').getByRole('button', { name: 'Go!' }).click();
-    for (let i = 0; i < 6; i++) await page.getByRole('button', { name: /^News/ }).click();
-    await page.getByText('You did it! Pick a prize:').waitFor();
-  }],
   'the keyboard shops too: B recruits the best deal, U buys the upgrades': [WIDE, () => {
     const s = MOMENTS.middle.state();
     s.settings.tutorial = false;
-    s.settings.newsSeen = 99;
     s.run.loot = 1e12;
     // They would unlock new upgrades while we count.
     s.settings.captainsOn = false;
@@ -1027,7 +957,6 @@ const CHECKS = {
   'no upgrades left: the shop shows what is close, and a press recruits what is missing': [WIDE, () => {
     const s = MOMENTS.middle.state();
     s.settings.tutorial = false;
-    s.settings.newsSeen = 99;
     s.settings.captainsOn = false;
     s.run.loot = 1e13;
     return s;
@@ -1046,31 +975,9 @@ const CHECKS = {
     await page.locator('.offer:not(.goal-chip):visible').first().waitFor();
     is(await page.locator('.goal-chip:visible').count() === 0, 'both rows at once');
   }],
-  'the first of a new weapon drops onto the fight, and never catches a click': [WIDE, () => {
-    const s = MOMENTS.middle.state();
-    s.settings.tutorial = false;
-    s.settings.newsSeen = 99;
-    s.run.loot = 1e12;
-    s.run.owned[8] = 0;
-    s.progress.ownedEver.fill(true);
-    s.progress.ownedEver[8] = false;
-    return s;
-  }, async (page) => {
-    const reveal = page.locator('.unveil');
-    is(await reveal.isHidden(), 'it shows before anything was bought');
-    await page.locator('#buy-8').click();
-    await reveal.waitFor();
-    is(/War Elephant/.test(await reveal.innerText()), await reveal.innerText());
-    is(await reveal.evaluate((node) => getComputedStyle(node).pointerEvents) === 'none', 'it catches clicks');
-    await reveal.waitFor({ state: 'hidden' });
-    await page.locator('#buy-8').click();
-    await page.waitForTimeout(300);
-    is(await reveal.isHidden(), 'the second one is news too');
-  }],
   'a place you just took holds out its postcard, and one click plays it': [WIDE, () => {
     const s = MOMENTS.middle.state();
     s.settings.tutorial = false;
-    s.settings.newsSeen = 99;
     s.progress.postcards.fill(0);
     s.run.territoryDamage = 1e300;
     return s;
@@ -1092,81 +999,23 @@ const CHECKS = {
   'the thing in front of a place: a few bonks right on it, and it goes off': [WIDE, () => {
     const s = MOMENTS.middle.state();
     s.settings.tutorial = false;
-    s.settings.newsSeen = 99;
     s.stats.territoriesEver = 20;
     s.run.conquered = 12;
     s.run.territoryDamage = 0;
     return s;
   }, async (page) => {
     const { x, y, width, height } = await page.locator('.battlefield').boundingBox();
-    const said = page.getByText('It was very small at the top of the hill.').first();
-    for (let i = 0; i < 25 && !(await said.isVisible()); i++) {
+    for (let i = 0; i < 25; i++) {
       await page.mouse.click(x + width * 0.585, y + height * 0.8);
       await wait(90);
     }
-    is(await said.isVisible(), 'the snowball did not roll');
-    is((await hideThen(page)).stats.stunts === 1, 'it went off more than once');
-  }],
-  'little things on the map: one click finds one, and it pays once': [WIDE, () => {
-    const s = MOMENTS.middle.state();
-    s.settings.tutorial = false;
-    s.settings.newsSeen = 99;
-    return s;
-  }, async (page) => {
-    await page.locator('#secret-bottle').click();
-    is(/bigger bottle/.test(await page.locator('.dialog').textContent()), 'no story');
-    is(/are 4 more on this map/.test(await page.locator('.dialog').textContent()), 'wrong count');
-    await page.getByRole('button', { name: 'Nice' }).click();
-    is(await page.locator('.secret.found').count() === 1, 'it does not stay found');
-    await page.locator('#secret-bottle').click();
-    is(await page.locator('.dialog-layer').isHidden(), 'it pays again');
-  }],
-  'the army marches over the map while the health drops, and never catches a click': [WIDE, () => {
-    const s = MOMENTS.middle.state();
-    s.settings.tutorial = false;
-    s.settings.newsSeen = 99;
-    s.run.territoryDamage = 0;
-    // A place that takes them minutes: they walk all the time, and nobody gets to a wall meanwhile.
-    s.run.conquered = 8;
-    return s;
-  }, async (page) => {
-    const army = page.locator('.campaign-army');
-    await page.locator('.campaign-guy').locator('svg, img').first().waitFor();
-    const legs = await page.locator('.campaign-leg:not([hidden])').count();
-    is(legs >= 4 && legs <= 7, `${legs} legs`);
-    is(await page.locator('.campaign-leg.now').count() === 1, 'no way to the target');
-    is(await page.locator('.campaign').evaluate((node) => getComputedStyle(node).pointerEvents) === 'none', 'it catches clicks');
-    const from = await army.getAttribute('style');
-    for (let i = 0; i < 60 && await army.getAttribute('style') === from; i++) await page.waitForTimeout(200);
-    is(await army.getAttribute('style') !== from, 'nobody marches');
-  }],
-  'a captain nobody ever hired gets a big entrance, and an old friend does not': [WIDE, () => {
-    const s = MOMENTS.middle.state();
-    s.settings.tutorial = false;
-    s.settings.newsSeen = 99;
-    s.run.loot = 1e14;
-    s.run.owned[0] = s.run.owned[1] = 60;
-    s.run.captains[0] = s.run.captains[1] = false;
-    s.progress.hiredEver[0] = false;
-    s.progress.hiredEver[1] = true;
-    s.progress.unlocked.captains = true;
-    return s;
-  }, async (page) => {
-    const reveal = page.locator('.unveil');
-    await page.locator('[id="offer-captain-1"]').click();
-    await page.getByText('joins:', { exact: false }).first().waitFor();
-    is(await reveal.isHidden(), 'an old friend makes a big entrance');
-    // The row slides together first, and does not take a click meanwhile.
-    await page.locator('[id="offer-captain-1"]').waitFor({ state: 'detached' });
-    await page.waitForTimeout(500);
-    await page.locator('[id="offer-captain-0"]').click();
-    await reveal.waitFor();
-    is(/New captain!\s*Gary/.test(await reveal.innerText()), await reveal.innerText());
+    const { stunts } = (await hideThen(page)).stats;
+    is(stunts > 0, 'the snowball did not roll');
+    is(stunts === 1, 'it went off more than once');
   }],
   'fifty bonks without a break land a MEGA BONK, and a pause starts the count over': [WIDE, () => {
     const s = MOMENTS.middle.state();
     s.settings.tutorial = false;
-    s.settings.newsSeen = 99;
     return s;
   }, async (page) => {
     const bonk = page.locator('#bonk');
@@ -1181,28 +1030,9 @@ const CHECKS = {
     await page.mouse.up();
     is((await hideThen(page)).stats.megaBonks === 1, 'it was not counted');
   }],
-  'a new capital: Guy and its ruler are introduced once, and the siege goes on underneath': [WIDE, () => {
-    const s = MOMENTS.siege.state();
-    s.settings.tutorial = false;
-    s.settings.newsSeen = 99;
-    s.settings.autoSiege = false;
-    s.progress.recordTerritories = s.run.conquered;
-    return s;
-  }, async (page) => {
-    const card = page.locator('.versus');
-    is(await card.isHidden(), 'it shows before the siege');
-    await page.locator('.siege-button').click();
-    await card.waitFor();
-    is(/VS/.test(await card.innerText()) && /China/.test(await card.innerText()), await card.innerText());
-    is(await card.evaluate((node) => getComputedStyle(node).pointerEvents) === 'none', 'it catches clicks');
-    is(await card.locator('svg, img').count() === 2, 'somebody is missing');
-    await card.waitFor({ state: 'hidden' });
-    is(Boolean((await hideThen(page)).run.siege), 'no siege');
-  }],
   'a weapon turns golden at 250: big news, a golden card, and it stays after a reload': [WIDE, () => {
     const s = MOMENTS.late.state();
     s.settings.tutorial = false;
-    s.settings.newsSeen = 99;
     s.settings.captainsOn = false;
     s.run.loot = 1e40;
     s.run.owned[0] = 249;
@@ -1211,47 +1041,15 @@ const CHECKS = {
     const card = page.locator('.weapon', { has: page.locator('#buy-0') });
     is(/249 \/ 250/.test(await card.innerText()), await card.innerText());
     await page.locator('#buy-0').click();
-    await page.locator('.unveil.golden').waitFor();
-    is(/Solid gold!\s*Rock/.test(await page.locator('.unveil').innerText()), await page.locator('.unveil').innerText());
+    await page.locator('.messages').getByText('Golden Rocks!').waitFor({ timeout: 9000 });
     await page.locator('.weapon.golden').waitFor();
     await page.waitForTimeout(1200);
     await page.reload();
     await page.locator('.weapon.golden').waitFor();
   }],
-  'the race: the last Guy stands on the map, and gives a high five to whoever is ahead': [WIDE, () => {
-    const s = MOMENTS.middle.state();
-    s.settings.tutorial = false;
-    s.settings.newsSeen = 99;
-    s.run.time = 250;
-    s.progress.prestiges = 1;
-    s.progress.family = [{ generation: 1, seed: 12345, medals: 5, territories: 7, seconds: 1500, bonks: 3 }];
-    s.progress.trail = [30, 100, 300, 600, 900, 1200, 1500];
-    return s;
-  }, async (page) => {
-    const rival = page.locator('.rival');
-    // He walks to his place first. A pointer that got there before him would miss him.
-    let before = '';
-    for (let now = JSON.stringify(await rival.boundingBox()); now !== before; now = JSON.stringify(await rival.boundingBox())) {
-      before = now;
-      await page.waitForTimeout(250);
-    }
-    // The page moves a little when a siege starts, so a pointer can miss him once.
-    const wish = page.getByText('He wants to give you a high five.');
-    for (let i = 0; i < 8 && !(await wish.isVisible()); i++) {
-      await rival.hover({ force: true });
-      await page.waitForTimeout(400);
-    }
-    await wish.waitFor({ timeout: 2000 });
-    await rival.click({ force: true });
-    await page.getByText('High five!', { exact: false }).first().waitFor();
-    const { fives } = (await hideThen(page)).run;
-    is(fives === 1, `${fives} high fives`);
-    is(!(await rival.evaluate((node) => node.classList.contains('ready'))), 'he wants another one');
-  }],
   'the giant machine: hidden at first, built piece by piece, and fired once in a siege': [WIDE, () => {
     const s = MOMENTS.spaceLate.state();
     s.settings.tutorial = false;
-    s.settings.newsSeen = 99;
     s.progress.prestiges = 2;
     s.progress.build = 0;
     s.run.conquered = 7;
@@ -1322,28 +1120,14 @@ const CHECKS = {
     const state = await hideThen(page);
     is(state.showdowns[0] > 0 && state.stats.bossesBeaten === 1 && state.hats.includes('fish'), `stars ${state.showdowns}`);
   }],
-  'an older save hears what is new, once': [WIDE, () => {
-    const s = MOMENTS.late.state();
-    s.settings.tutorial = false;
-    s.settings.newsSeen = 0;
-    s.stats.territoriesEver = 30;
-    return s;
-  }, async (page) => {
-    await page.locator('.news-list').waitFor();
-    is(await page.locator('.news-list li').count() === 6, 'there are not six things in the news');
-    await wait(1000);
-    await page.getByRole('button', { name: 'Show me' }).click();
-    is((await hideThen(page)).settings.newsSeen > 5, 'the news will come again');
-  }],
   'hats: earn one, put it on, and it is still there after a reload': [WIDE, () => {
     const s = MOMENTS.middle.state();
     s.stats.siegesWon = 3;
-    s.stats.letters = 3;
     s.settings.tutorial = false;
     return s;
   }, async (page) => {
-    await wait(1500);
-    is((await page.locator('.messages').innerText()).includes('New hat: Cooking Pot'), 'nobody said there is a new hat');
+    // Messages take turns, so it may have to wait for the ones before it.
+    await page.locator('.messages').getByText('New hat: Cooking Pot').waitFor({ timeout: 9000 });
     await tab(page, 'More');
     await page.getByRole('button', { name: 'Dress up', exact: true }).click();
     await page.getByRole('button', { name: 'Goose', exact: true }).click();
@@ -1351,7 +1135,7 @@ const CHECKS = {
     const pot = page.locator('.hat', { hasText: 'Cooking Pot' });
     await pot.click();
     is(await pot.getAttribute('aria-pressed') === 'true', 'the pot is not on');
-    is((await page.locator('.hat', { hasText: 'Paper Boat' }).innerText()).includes('3 of 4'), 'the boat does not say how far it is');
+    is((await page.locator('.hat', { hasText: 'Paper Boat' }).innerText()).includes('0 of 8'), 'the boat does not say how far it is');
     await page.locator('.hat', { hasText: 'Paper Boat' }).click({ force: true });
     is(await pot.getAttribute('aria-pressed') === 'true', 'a hat that was not earned can be worn');
     const { settings } = await hideThen(page);
@@ -1376,20 +1160,6 @@ const CHECKS = {
     const { run } = await hideThen(page);
     is(run.order[4] === 'kenya', `wrong order: ${run.order}`);
   }],
-  'a letter: read it, answer it, get the loot': [WIDE, () => {
-    const s = MOMENTS.late.state();
-    Object.assign(s.run, { letter: 'statueNose', letterFrom: 'egypt', drop: null });
-    return s;
-  }, async (page) => {
-    await page.locator('.letter-button').click();
-    await wait(300);
-    is((await page.locator('.letter-text').innerText()).includes('in Egypt.'), 'the letter does not say who wrote it');
-    await page.getByRole('button', { name: 'Big nose' }).click();
-    is((await page.locator('.letter-gift').innerText()).includes('loot'), 'no gift');
-    await page.getByRole('button', { name: 'Nice' }).click();
-    is(await page.locator('.letter-button').isHidden(), 'the letter is still there');
-    is((await hideThen(page)).stats.letters === 1, 'the letter was not counted');
-  }],
   'Buy all buys every yellow upgrade': [WIDE, () => MOMENTS.spaceLate.state(), async (page) => {
     const ready = page.locator('.offer.ready:not(.gone)');
     is((await ready.count()) > 2, 'too little to buy for this check');
@@ -1397,23 +1167,6 @@ const CHECKS = {
     await wait(1200);
     is((await ready.count()) < 2, 'yellow upgrades are left');
     is(!(await page.locator('.offers-all').isVisible()), 'the button stayed');
-  }],
-  'a dare: say go, do it, pick a prize': [WIDE, () => {
-    const s = moment({ level: 'galaxy', weapons: [70, 55, 40, 28, 14, 4], conquered: 5, loot: 5e6, captains: 4 });
-    s.run.dareIn = 0.5;
-    return s;
-  }, async (page) => {
-    await page.getByText('Dare: Bonk 45 times').waitFor();
-    await page.getByRole('button', { name: 'Go!' }).click();
-    // As fast as a quick hand, not faster: more than 15 bonks a second do not count.
-    await page.evaluate(() => { const hand = setInterval(() => document.querySelector('#bonk').click(), 90); setTimeout(() => clearInterval(hand), 7000); });
-    await page.getByText('You did it! Pick a prize:').waitFor();
-    const before = await barLeft(page);
-    await page.getByRole('button', { name: 'One big bonk' }).click();
-    is(await page.locator('.dare').isHidden(), 'the note stays after the prize');
-    await page.waitForTimeout(600);
-    const after = await barLeft(page);
-    is(after < before - 0.04, `the prize did nothing: ${before} to ${after}`);
   }],
   ...Object.fromEntries(['earth', 'solar', 'galaxy', 'universe', 'multiverse'].map((level) => [`two bonuses at once cover no button: ${level}`, [WIDE, () => {
     const s = moment({ level, weapons: [160, 150, 130, 110, 90, 70, 50, 32, 14, 3], conquered: 9, loot: 4e11, captains: 8, upgrades: 4, prestiges: 4, medals: 300, perks: level === 'multiverse' ? ['paperStack', 'everyFamily', 'muscleMemory', 'ghostwriter'] : [] });
@@ -1458,7 +1211,7 @@ const CHECKS = {
 const only = process.argv[2];
 const stop = await servePreview();
 const browser = await openChrome();
-const queue = Object.entries(CHECKS).filter(([name]) => !only || name.includes(only));
+const queue = Object.entries(CHECKS).filter(([name]) => !only || only.split('|').some((part) => name.includes(part)));
 let failed = 0;
 await Promise.all(Array.from({ length: 4 }, async () => {
   for (let job = queue.shift(); job; job = queue.shift()) {
