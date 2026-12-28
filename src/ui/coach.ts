@@ -70,7 +70,7 @@ export function createCoach(ui: Ui, layer: HTMLElement): Coach {
       const top = Math.max(0, frame?.top ?? 0);
       const bottom = Math.min(innerHeight, frame?.bottom ?? innerHeight);
       if (box.top + box.height / 2 > top && box.top + box.height / 2 < bottom) {
-        inRow = selector.startsWith('.tab-') || selector === '.stances' || selector === '.switches';
+        inRow = selector.startsWith('.tab-') || selector === '.switches' || element.closest('.strip-top, .strip-start') !== null;
         return box;
       }
     }

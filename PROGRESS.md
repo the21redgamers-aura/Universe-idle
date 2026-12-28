@@ -153,7 +153,7 @@ Do not bring any of these back, and do not add another side system without a wis
 
 ## The fight comes first (28 December, "make it a lot better")
 A big army used to shrink into dots. Now few and big beats many and tiny:
-- At most 24 figures (`MAX_FIGURES`), and nobody gets smaller than `LEAST` in `battlefield.ts` (shares of the height).
+- At most 28 figures (`MAX_FIGURES`), and nobody gets smaller than `LEAST` in `battlefield.ts` (shares of the height).
 - Soldiers run over, hit somebody and run back (`CHARGE`), and enemies step forward and swing (`LUNGE`). Picture only: the
   damage still comes from might. None of it with reduced motion, and no charges at a closed wall or during a raid.
 - The fight has half of the width, and more of the height than the map. Two captains stand in front instead of four.
