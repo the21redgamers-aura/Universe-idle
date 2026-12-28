@@ -100,7 +100,7 @@ export const UNIVERSE: LevelDef = {
     siegeCampKeepPerMinute: 0.85,
     normalTerritoryBonus: 0.08,
     capitalBonus: 0.2,
-    medalScale: 4e7,
+    medalScale: 6e7,
     medalPower: 0.29,
     medalBonus: 0.1,
     dropSeconds: [180, 360],

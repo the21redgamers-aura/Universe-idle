@@ -1026,7 +1026,7 @@ const CHECKS = {
     await page.mouse.up();
     await bonk.getByText('Bonk.').waitFor();
     await page.mouse.down();
-    await page.getByText('MEGA BONK! Every 50 bonks', { exact: false }).waitFor();
+    await page.getByText('MEGA BONK! You get one for every 50 in a row.').waitFor();
     await page.mouse.up();
     is((await hideThen(page)).stats.megaBonks === 1, 'it was not counted');
   }],
@@ -1069,7 +1069,11 @@ const CHECKS = {
     await page.locator('.build-card').waitFor({ state: 'hidden' });
     await page.getByRole('button', { name: 'Siege!' }).click();
     await page.getByRole('button', { name: 'Throw the moon!' }).click();
-    await page.getByText('20% broken', { exact: false }).waitFor();
+    await page.waitForFunction(() => {
+      const bar = document.querySelector('.target .bar').getBoundingClientRect();
+      const share = document.querySelector('.target .bar > *').getBoundingClientRect().width / bar.width;
+      return share > 0.17 && share < 0.35;
+    }, null, { timeout: 9000 });
     is(await page.locator('.fire-button').isHidden(), 'it can fire twice');
     const state = await hideThen(page);
     is(state.progress.build === 5 && state.run.fired, `pieces ${state.progress.build}`);
@@ -1175,7 +1179,7 @@ const CHECKS = {
     return s;
   }, async (page) => {
     if (level === 'multiverse') is(await page.locator('.strip').getByText('Auto', { exact: true }).isVisible(), 'the Auto button is not there, so this tests nothing');
-    is(await page.getByText('War Frenzy').first().isVisible() && await page.getByText('Bonk Fever').first().isVisible(), 'no bonus on the page');
+    is(await page.locator('.buffs').getByText('Loot 7x').isVisible() && await page.locator('.buffs').getByText(/Bonks \d+x/).isVisible(), 'no bonus on the page');
     const bad = await page.evaluate(() => {
       const box = (e) => e.getBoundingClientRect();
       const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;

@@ -292,12 +292,12 @@ b { font-weight: 400; color: var(--blue); }
 .fire-button, .raid-button { min-height: 36px; padding: 0 14px; font-variant-numeric: tabular-nums; }
 .fire-button, .raid-button.ready { background: var(--yellow); color: #333; border-color: var(--gray); }
  .postcard-button { display: flex; align-items: center; gap: 4px; min-height: 34px; padding: 1px 8px 1px 4px; background: var(--note); color: var(--note-ink); border: 2px solid var(--gray); border-radius: 9px; cursor: pointer; font-weight: 600; }
-.postcard-button { animation: card-lands 0.5s ease-out; line-height: 1.05; text-align: left; }
+.postcard-button { animation: card-lands 0.4s ease-out; line-height: 1.05; text-align: left; }
 .postcard-pic { width: 36px; height: 32px; }
 .postcard-pic :is(svg, img) { display: block; width: 100%; height: 100%; }
 .postcard-play b, .postcard-play small { display: block; }
 .postcard-button:hover { background: var(--yellow); color: #333; }
-@keyframes card-lands { from { opacity: 0; translate: 30px -90px; rotate: 24deg; } }
+@keyframes card-lands { from { opacity: 0; } }
 .still .postcard-button { animation: none; }
 .answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 .answer { display: grid; gap: 2px; padding: 10px 8px; background: var(--paper); color: inherit; border: 2px solid var(--blue); border-radius: var(--wonky2); cursor: pointer; line-height: 1.2; }
