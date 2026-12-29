@@ -159,7 +159,8 @@ The user asked to go through every graphics style because they looked bad.
 - **Blocks:** finer cubes that no longer fall apart, square sun and stars, eyes on every creature.
 - **Notebook:** everything is colored in with pencil and has a paper edge, so an army is no longer a tangle (`paintPencil` in `pen.ts`). The land behind the fight is `art/page.ts`; the ruled lines shine through. People wear shirts, Guy's is yellow.
 - Two equal dots next to each other count as eyes in 3D (`eyesOf` in `things.ts`), dots on top of each other are buttons.
-- Not measured: speed on a real graphics card. The quality still lowers itself when frames get slow.
+- Postcards and the showdown get the colored land on paper too (`landNow`). In windows shorter than 640 px the map makes room for the fight, which used to shrink to nothing there.
+- Speed: about as many triangles and the same time per frame as before (software renderer). Leaves and grass use a plain material (`plain`), only people and things mirror the sky. Not measured: a real graphics card. The quality still lowers itself when frames get slow.
 
 ## The fight comes first (28 December, "make it a lot better")
 A big army used to shrink into dots. Now few and big beats many and tiny:

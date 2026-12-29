@@ -1,5 +1,5 @@
 /** The land behind a fight on paper, in colored pencil. The ruled lines of the notebook shine through everywhere. */
-import { landOf, type LandDef } from '../../data/lands.ts';
+import type { LandDef } from '../../data/lands.ts';
 import { COLORS } from './pen.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -181,9 +181,9 @@ function ground(ctx: Ctx, def: LandDef, width: number, height: number, floor: nu
 let kept: { key: string; canvas: HTMLCanvasElement } | null = null;
 
 /** Draws the land of a place across the page. `floor` is where people stand, in pixels from the top. */
-export function drawPage(ctx: Ctx, width: number, height: number, floor: number, level: string, place: string, night: boolean): void {
+export function drawPage(ctx: Ctx, width: number, height: number, floor: number, def: LandDef, night: boolean): void {
   const sharp = Math.max(1, Math.abs(ctx.getTransform().a));
-  const key = [Math.round(width), Math.round(height), Math.round(floor), level, place, night, COLORS.paper, sharp].join('/');
+  const key = [Math.round(width), Math.round(height), Math.round(floor), def.ground, def.leaf, night, COLORS.paper, sharp].join('/');
   if (kept?.key !== key) {
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil(width * sharp);
@@ -191,8 +191,7 @@ export function drawPage(ctx: Ctx, width: number, height: number, floor: number,
     const p = canvas.getContext('2d')!;
     p.scale(sharp, sharp);
     p.lineCap = p.lineJoin = 'round';
-    const def = landOf(level, place);
-    const roll = dice([...`${level}${place}`].reduce((sum, c) => sum * 31 + c.charCodeAt(0), 7) % 100_003);
+    const roll = dice([...`${def.ground}${def.leaf}`].reduce((sum, c) => sum * 31 + c.charCodeAt(0), 7) % 100_003);
     const space = Boolean(def.stars);
     // Dark paper swallows color, light paper shows it.
     const strength = night || space ? 0.5 : 0.62;

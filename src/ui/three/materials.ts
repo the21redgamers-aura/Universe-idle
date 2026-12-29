@@ -10,7 +10,7 @@ float grain(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f
 `;
 
 /** Pixels on cubes, or dirt and scratches. `size` is how big the grain is in the model's own units. */
-function textured(material: MeshLambertMaterial | MeshStandardMaterial, look: Look3D, size: number, sway: { value: number } | null, rim: number, bump: number): void {
+function textured(material: MeshLambertMaterial | MeshStandardMaterial, look: Look3D, size: number, sway: { value: number } | null, rim: number, bump: number, plain: boolean): void {
   material.onBeforeCompile = (shader) => {
     if (sway) shader.uniforms.time = sway;
     shader.vertexShader = shader.vertexShader
@@ -24,7 +24,7 @@ function textured(material: MeshLambertMaterial | MeshStandardMaterial, look: Lo
     if (look === 'blocks') {
       shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb *= 0.86 + 0.24 * grainHash(floor(vGrain / ${size.toFixed(2)} + 0.01) + 3.0);`);
-    } else if (look === 'real') {
+    } else if (look === 'real' && !plain) {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
           float rough1 = grain(vGrain / ${size.toFixed(2)}), rough2 = grain(vGrain / ${(size * 0.27).toFixed(2)});
@@ -42,7 +42,7 @@ function textured(material: MeshLambertMaterial | MeshStandardMaterial, look: Lo
         outgoingLight += (diffuseColor.rgb * 0.75 + 0.12) * pow(edge, 2.6) * smoothstep(-0.5, 0.7, normal.y) * ${rim.toFixed(2)}; }
       #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey = () => `${look}/${size}/${sway !== null}/${rim}/${bump}`;
+  material.customProgramCacheKey = () => `${look}/${size}/${sway !== null}/${rim}/${bump}/${plain}`;
 }
 
 export interface PaintOptions {
@@ -54,14 +54,16 @@ export interface PaintOptions {
   rim?: number;
   /** How rough it feels, in the realistic look. */
   bump?: number;
+  /** Leaves and grass: too small for dirt and scratches, and there are too many of them to look closely at each. */
+  plain?: boolean;
 }
 
-export function painted(look: Look3D, { grain = look === 'blocks' ? 2.2 : 9, sway, both = false, smooth = false, rim = 0, bump = 1 }: PaintOptions = {}): Material {
+export function painted(look: Look3D, { grain = look === 'blocks' ? 2.2 : 9, sway, both = false, smooth = false, rim = 0, bump = 1, plain = false }: PaintOptions = {}): Material {
   const side = both ? DoubleSide : FrontSide;
-  const material = look === 'real'
+  const material = look === 'real' && !plain
     ? new MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.06, side })
     : new MeshLambertMaterial({ vertexColors: true, side, flatShading: look === 'poly' && !smooth });
-  if (look !== 'poly' || sway || rim) textured(material, look, grain, sway ?? null, rim, bump);
+  if (look !== 'poly' || sway || rim) textured(material, look, grain, sway ?? null, rim, bump, plain);
   return material;
 }
 

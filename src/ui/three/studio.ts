@@ -1,7 +1,7 @@
 /** Takes a photo of one model, for buttons, cards and every small canvas. */
 import {
   CircleGeometry, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping, NoToneMapping, OrthographicCamera,
-  PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, WebGLRenderer, type Material,
+  PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, WebGLRenderer, type Material, type ShaderMaterial,
 } from 'three';
 import type { LandDef } from '../../data/lands.ts';
 import type { Doodle } from '../art/pen.ts';
@@ -75,6 +75,7 @@ export function landPhoto(def: LandDef, look: Look3D, width: number, height: num
   const air = new HemisphereLight(new Color(def.day[0]).lerp(new Color('#ffffff'), 0.6), new Color(def.ground), 1.3);
   scene.add(land.group, light, air);
   if (sun) {
+    (land.dome.material as ShaderMaterial).uniforms.disc.value = -1;
     const size = 640;
     const disc = new Mesh(look === 'blocks' ? new PlaneGeometry(size * 1.7, size * 1.7) : new CircleGeometry(size, look === 'real' ? 64 : 12), new MeshBasicMaterial({ color: look === 'real' ? '#fff0c0' : '#ffd75e', fog: false, toneMapped: false }));
     // Far away things stay where the picture wants them: the middle of the view is the middle of the picture.

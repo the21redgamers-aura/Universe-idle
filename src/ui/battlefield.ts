@@ -28,7 +28,7 @@ import { captainOnFoot, finaleArt, lookOf, projectileArt, goldenArt, weaponArt }
 import { figureCounts, formation, ROW_STEP, type Formation, type Slot } from './formation.ts';
 import { drawDiorama } from './diorama.ts';
 import { sceneryArt } from './art/scenery.ts';
-import { airOf, DRAWN_AIR } from '../data/lands.ts';
+import { airOf, DRAWN_AIR, landOf } from '../data/lands.ts';
 import { fontNow, lookNow, Sprites } from './sprites.ts';
 import { CAMERA, can3D, HORIZON, Stage, type Pose } from './three/stage.ts';
 
@@ -1261,7 +1261,7 @@ export class Battlefield {
     const scene = this.scene();
     scene?.begin();
     if (!scene && look !== 'notebook' && outside) drawDiorama(this.ctx, this.width, this.height, GROUND, state.levelId, Boolean(lookOf(state.levelId).space), look);
-    if (!scene && look === 'notebook' && outside) drawPage(this.ctx, this.width, this.height, this.height * GROUND + 2, state.levelId, conquestOrder(state)[Math.min(state.run.conquered, conquestOrder(state).length - 1)].id, state.settings.dark);
+    if (!scene && look === 'notebook' && outside) drawPage(this.ctx, this.width, this.height, this.height * GROUND + 2, landOf(state.levelId, this.view.id || conquestOrder(state)[Math.min(state.run.conquered, conquestOrder(state).length - 1)].id), state.settings.dark);
     if (!scene && lookOf(state.levelId).space) this.drawStars();
     if (!scene && (look === 'notebook' || !outside)) this.drawGround(frame);
     const started = Boolean(state.progress.unlocked.shop);

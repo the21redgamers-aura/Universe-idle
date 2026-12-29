@@ -3,6 +3,8 @@ import { COLORS, EDGE, paintPencil, toSvg, type Doodle } from './art/pen.ts';
 import { LOOKS, type Look } from '../engine/state.ts';
 import { BLOCK_ROOM, paintBlocks } from './art/blocks.ts';
 import { paintSolid, SOLID_ROOM } from './art/solid.ts';
+import { drawPage } from './art/page.ts';
+import { PLAY } from '../data/postcards.ts';
 import type { LandDef } from '../data/lands.ts';
 import { can3D } from './three/stage.ts';
 import { landPhoto, photo } from './three/studio.ts';
@@ -60,9 +62,18 @@ export function fontNow(size: number): string {
   return font.includes('{}') ? font.replace('{}', `${Math.round(size)}px`) : `${Math.round(size)}px ${font}`;
 }
 
-/** A landscape for the 3D looks, or null where paper is the background. */
+/** A landscape for a scene that is not the fight: a photo of the 3D land, or a page colored in with pencil. */
 export function landNow(def: LandDef, width: number, height: number, options?: Parameters<typeof landPhoto>[4]): HTMLCanvasElement | null {
-  return look !== 'notebook' && can3D() ? landPhoto(def, look, width, height, options) : null;
+  if (look === 'notebook') {
+    const page = document.createElement('canvas');
+    [page.width, page.height] = [width * 2, height * 2];
+    const ctx = page.getContext('2d')!;
+    ctx.scale(2, 2);
+    // Dark paper: every color code there starts with a low number.
+    drawPage(ctx, width, height, (height * PLAY.ground) / PLAY.height, def, COLORS.paper < '#8');
+    return page;
+  }
+  return can3D() ? landPhoto(def, look, width, height, options) : null;
 }
 
 /** A drawing for the page: a doodle, or its model in the 3D look. */

@@ -55,7 +55,7 @@ function sky(look: Look3D, def: LandDef, night: boolean, time: { value: number }
     fragmentShader: `varying vec3 way; uniform vec3 high, low, sun, planet, ring; uniform float time, stars, clouds, look, disc;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
-      float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * n(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
+      float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * n(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
       void main(){
         vec3 d = normalize(way); float up = max(d.y, 0.0);
         // Below the horizon is land, no need to paint clouds there.
@@ -76,7 +76,9 @@ function sky(look: Look3D, def: LandDef, night: boolean, time: { value: number }
           if (disc > 1.5) { float band = flat1.y - 0.13 - flat1.x * 0.3; c += ring * exp(-band * band * 160.0) * (0.02 + 0.3 * pow(fbm(flat1 * 11.0), 2.0)); }
         }
         vec2 to = flat1 - vec2(disc > 1.5 ? 0.17 : -0.2, disc > 1.5 ? 0.15 : 0.155); float far = look < 0.5 ? max(abs(to.x), abs(to.y)) : length(to);
-        if (disc < 0.5) {
+        if (disc < -0.5) {
+          // Somebody else hangs up the sun.
+        } else if (disc < 0.5) {
           c += sun * (0.34 * exp(-far * 11.0) + 0.14 * exp(-far * 3.5)) * mix(vec3(1.0), low, 0.4);
           c = mix(c, mix(vec3(1.0), sun, 0.35) * 1.05, smoothstep(look > 1.5 ? 0.02 : 0.0255, look > 1.5 ? 0.013 : 0.0245, far));
         } else if (disc < 1.5) {
@@ -110,7 +112,8 @@ function sky(look: Look3D, def: LandDef, night: boolean, time: { value: number }
   });
   const mesh = new Mesh(new SphereGeometry(SKY, 32, 20), material);
   mesh.frustumCulled = false;
-  mesh.renderOrder = -10;
+  // Last of the solid things, so nothing is painted that a hill or a tree covers anyway.
+  mesh.renderOrder = 10;
   return mesh;
 }
 
@@ -320,15 +323,15 @@ function leaves(mesh: Mesher, leaf: Color, roll: () => number): void {
     const middle = V(Math.cos(turn) * ring * 40, 70 + (1 - ring * ring) * 34 + (roll() - 0.5) * 16, Math.sin(turn) * ring * 40);
     const wide = 15 + roll() * 7;
     const own = 0.82 + roll() * 0.3;
-    for (let i = 0; i < 46; i++) {
+    for (let i = 0; i < 34; i++) {
       const [a, b] = [roll() * 6.283, roll() * 2 - 1];
       const flat = Math.sqrt(1 - b * b);
       const out = V(Math.cos(a) * flat, b, Math.sin(a) * flat);
       const at = middle.clone().add(out.clone().multiplyScalar(wide * (0.72 + roll() * 0.4)).multiply(V(1, 0.68, 1)));
-      const [c, s] = [Math.cos(roll() * 6.283) * 4.6, Math.sin(roll() * 6.283) * 4.6];
+      const [c, s] = [Math.cos(roll() * 6.283) * 5.4, Math.sin(roll() * 6.283) * 5.4];
       const color = leaf.clone().multiplyScalar(own * (0.5 + 0.42 * (b * 0.5 + 0.5) + 0.3 * Math.min(1, Math.max(0, (at.y - 50) / 60)) + roll() * 0.14));
       const facing = out.clone().add(at.clone().sub(V(0, 72, 0)).multiplyScalar(0.02)).normalize();
-      mesh.quad([at.x - c, at.y - 2.6, at.z - s], [at.x + s * 0.5, at.y - 3.4, at.z - c * 0.5], [at.x + c, at.y + 2.6, at.z + s], [at.x - s * 0.5, at.y + 3.4, at.z + c * 0.5], [facing.x, facing.y, facing.z], color);
+      mesh.quad([at.x - c, at.y - 3, at.z - s], [at.x + s * 0.5, at.y - 3.4, at.z - c * 0.5], [at.x + c, at.y + 3, at.z + s], [at.x - s * 0.5, at.y + 3.4, at.z + c * 0.5], [facing.x, facing.y, facing.z], color);
     }
   }
 }
@@ -458,7 +461,7 @@ export function buildLand(def: LandDef, look: Look3D, night: boolean, rich: numb
     const kinds = look === 'real' ? 3 : 2;
     for (let k = 0; k < kinds; k++) {
       const places = Array.from({ length: Math.round((def.trees * (look === 'real' ? 2.1 : 1)) / kinds) }, () => ({ ...spot(-430, -2500), size: 1.05 + roll() * 0.9, turn: quarter(), tall: 0.85 + roll() * 0.4 }));
-      crowd(tree(def.tree, look, leaf.clone().multiplyScalar(def.tree === 'pine' && look === 'real' ? 0.62 : 1), roll), painted(look, { grain: look === 'blocks' ? 5 : 7, both: true }), places, true);
+      crowd(tree(def.tree, look, leaf.clone().multiplyScalar(def.tree === 'pine' && look === 'real' ? 0.62 : 1), roll), painted(look, { grain: look === 'blocks' ? 5 : 7, both: true, plain: look === 'real' }), places, true);
     }
   }
   for (let k = 0; k < 3; k++) {
@@ -476,7 +479,7 @@ export function buildLand(def: LandDef, look: Look3D, night: boolean, rich: numb
       const fight = z < FREE.front && z > FREE.back;
       return { x: (roll() - 0.5) * 2 * (690 + -z * 0.8), z, size: (0.75 + roll() * 0.7) * (fight ? 0.55 : z > 110 ? 0.62 : 1), turn: look === 'real' ? (roll() - 0.5) * 1.2 : quarter() };
     });
-    crowd(blades(look, leaf.clone().lerp(new Color(def.patch), look === 'real' ? 0.42 : 0.25)), painted(look, { sway: time, both: true, smooth: true, grain: look === 'blocks' ? 3 : 30 }), places, false);
+    crowd(blades(look, leaf.clone().lerp(new Color(def.patch), look === 'real' ? 0.42 : 0.25)), painted(look, { sway: time, both: true, smooth: true, plain: true, grain: look === 'blocks' ? 3 : 30 }), places, false);
   }
   def.flowers.forEach((color, k) => {
     const places = Array.from({ length: Math.round(26 * (0.4 + 0.6 * def.grass)) }, () => {
@@ -484,7 +487,7 @@ export function buildLand(def: LandDef, look: Look3D, night: boolean, rich: numb
       const z = front ? 60 + roll() * 190 : -140 - roll() * 900;
       return { x: (roll() - 0.5) * 2 * (650 + Math.max(0, -z) * 0.8) + k * 20, z, size: (front ? 0.8 : 1.15) * (0.8 + roll() * 0.5), turn: quarter() };
     });
-    crowd(flower(look, new Color(color), leaf), painted(look, { sway: time, grain: look === 'blocks' ? 2.4 : 30 }), places, false);
+    crowd(flower(look, new Color(color), leaf), painted(look, { sway: time, plain: true, grain: look === 'blocks' ? 2.4 : 30 }), places, false);
   });
   if (look !== 'real' && !def.stars) {
     const puffs = new Mesh(cloudsOf(look, roll), painted('poly', {}));

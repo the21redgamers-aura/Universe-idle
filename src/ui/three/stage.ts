@@ -3,7 +3,7 @@
  * upright plane that is parallel to the screen, so a click still lands exactly on what it looks like. Depth goes away from you.
  */
 import {
-  CircleGeometry, Color, DirectionalLight, Fog, HemisphereLight, InstancedMesh, Matrix4, NeutralToneMapping, NoToneMapping, PCFShadowMap,
+  CircleGeometry, Color, DirectionalLight, Fog, HemisphereLight, InstancedMesh, Matrix4, MeshStandardMaterial, NeutralToneMapping, NoToneMapping, PCFShadowMap,
   PerspectiveCamera, PMREMGenerator, Quaternion, Scene, ShaderMaterial, SRGBColorSpace, Vector3, WebGLRenderer, type BufferGeometry, type Material,
   type WebGLRenderTarget,
 } from 'three';
@@ -233,7 +233,7 @@ export class Stage {
     this.scene.fog = new Fog(new Color(low), this.frame.height * FOG[0], this.frame.height * FOG[1]);
     this.air.color.set(high).lerp(new Color('#ffffff'), dark ? 0.55 : 0.6);
     this.air.groundColor.set(def.ground).lerp(new Color('#7a6a6a'), 0.4);
-    this.air.intensity = night && !def.stars ? 0.85 : real ? 0.7 : 1.45;
+    this.air.intensity = night && !def.stars ? 0.85 : real ? 1.35 : 1.45;
     this.back.color.set(high).lerp(new Color('#fff4e6'), 0.7);
     this.back.position.set(1.4, 0.6, 0.75);
     this.back.intensity = dark ? 0.85 : 0.95;
@@ -246,15 +246,16 @@ export class Stage {
   private reflect(): void {
     this.mirror?.dispose();
     this.mirror = null;
-    this.scene.environment = null;
-    if (this.look !== 'real' || !this.land) return;
+    if (!(this.body instanceof MeshStandardMaterial)) return;
+    this.body.envMap = null;
+    if (!this.land) return;
     const maker = new PMREMGenerator(this.renderer);
     const around = new Scene();
     around.add(this.land.dome.clone());
     this.mirror = maker.fromScene(around, 0.04, 1, 20000);
     maker.dispose();
-    this.scene.environment = this.mirror.texture;
-    this.scene.environmentIntensity = 0.55;
+    this.body.envMap = this.mirror.texture;
+    this.body.envMapIntensity = 0.4;
   }
 
   /** What time it is here. Places in space and dark mode have their own light. */

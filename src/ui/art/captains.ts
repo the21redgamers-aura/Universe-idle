@@ -7,7 +7,7 @@ function shoulders(pen: Pen, fill: 'paper' | 'main' = 'paper'): void {
   pen.line([-3, 23, -3, 32]).line([5, 23, 5, 32]).blob([-36, 56, -33, 38, -16, 32, 18, 32, 35, 38, 38, 56, 0, 60], { fill });
 }
 function head(pen: Pen, rx = 24, ry = 25): void {
-  pen.as('skin', () => pen.oval(0, 0, rx, ry));
+  pen.as('skin', () => pen.oval(0, 0, rx, ry, { wash: null }));
 }
 function eyes(pen: Pen, look: 'dots' | 'wide' | 'sly' | 'closed' = 'dots', y = -3): void {
   for (const x of [-7, 9]) {
@@ -33,7 +33,7 @@ export const CAPTAINS: ((pen: Pen) => void)[] = [
   // Chef Paulette
   (p) => { shoulders(p); p.line([1, 34, 1, 56], { width: 2 }).dot(-5, 42).dot(-5, 50).dot(7, 42).dot(7, 50); p.blob([-24, 2, -30, 14, -24, 22, -18, 12], { fill: 'main' }).blob([24, 2, 31, 14, 25, 22, 18, 12], { fill: 'main' }); head(p); p.shape([-20, -14, -21, -28, 21, -28, 20, -14]).blob([-24, -27, -30, -42, -14, -48, 0, -54, 15, -48, 30, -42, 24, -27, 0, -30]); eyes(p, 'dots', -1); nose(p); smile(p); },
   // Long John Longer: a very long face.
-  (p) => { shoulders(p); p.oval(0, -10, 17, 38); p.blob([-17, -24, -14, -44, 0, -52, 15, -44, 17, -24, 6, -36, -8, -34], { fill: 'main' }); eyes(p, 'dots', -16); p.curve([2, -14, 10, 4, 1, 5], { width: W }).line([-6, 15, 8, 14], { width: W }); },
+  (p) => { shoulders(p); p.oval(0, -10, 17, 38, { wash: null }); p.blob([-17, -24, -14, -44, 0, -52, 15, -44, 17, -24, 6, -36, -8, -34], { fill: 'main' }); eyes(p, 'dots', -16); p.curve([2, -14, 10, 4, 1, 5], { width: W }).line([-6, 15, 8, 14], { width: W }); },
   // Timber Tina: braids, flannel.
   (p) => { shoulders(p); p.line([-20, 36, -22, 56], { width: 2 }).line([-6, 34, -6, 58], { width: 2 }).line([10, 34, 10, 58], { width: 2 }).line([24, 36, 26, 56], { width: 2 }).line([-33, 44, 34, 44], { width: 2 }); for (const x of [-25, 26]) p.circle(x, 14, 6, { fill: 'main' }).circle(x, 24, 5.5, { fill: 'main' }).circle(x, 33, 5, { fill: 'main' }).line([x - 5, 38, x + 5, 38], { ink: 'red' }); head(p); p.blob([-25, -4, -20, -24, 0, -30, 20, -24, 25, -4, 14, -14, 0, -10, -14, -14], { fill: 'main' }); eyes(p); grin(p); },
   // Robin Hoodie
@@ -43,7 +43,7 @@ export const CAPTAINS: ((pen: Pen) => void)[] = [
   // Peanut, who is the elephant
   (p) => { p.blob([-20, -22, -46, -34, -52, -6, -40, 18, -20, 12]).blob([20, -22, 46, -34, 52, -6, 40, 18, 20, 12]).curve([-26, -18, -40, -20, -42, 0, -34, 10], { width: 2, ink: 'faint' }).curve([26, -18, 40, -20, 42, 0, 34, 10], { width: 2, ink: 'faint' }); p.oval(0, -2, 26, 27).blob([-9, 8, -10, 34, -2, 50, 14, 50, 18, 42, 8, 42, 9, 30, 10, 8]).line([-9, 20, 8, 20], { width: 1.8 }).line([-9, 29, 8, 29], { width: 1.8 }).dot(-12, -5, 3).dot(13, -5, 3); p.blob([-14, -24, -10, -38, 10, -38, 15, -24, 0, -28], { fill: 'main' }).curve([-16, 14, -20, 22, -26, 22], { width: 4 }).curve([16, 14, 20, 22, 26, 22], { width: 4 }); },
   // Flingus Maximus: laurel crown, big chin.
-  (p) => { shoulders(p); p.curve([-30, 40, 0, 52, 34, 36], { width: 2 }).curve([-34, 48, -4, 58, 30, 46], { width: 2 }); p.blob([-22, -10, -14, -25, 6, -27, 22, -14, 22, 8, 16, 28, 0, 32, -14, 27, -21, 8]); for (const [x, y, t] of [[-23, -10, -60], [-20, -21, -35], [-10, -28, -10], [4, -30, 15], [16, -25, 45], [23, -13, 70]]) p.at(x, y, () => p.oval(0, 0, 8, 4, { fill: 'green', width: 1.8 }), t); eyes(p, 'sly'); nose(p, 1.7); flat(p); p.line([1, 25, 1, 29], { width: 2 }); },
+  (p) => { shoulders(p); p.curve([-30, 40, 0, 52, 34, 36], { width: 2 }).curve([-34, 48, -4, 58, 30, 46], { width: 2 }); p.blob([-22, -10, -14, -25, 6, -27, 22, -14, 22, 8, 16, 28, 0, 32, -14, 27, -21, 8], { wash: null }); for (const [x, y, t] of [[-23, -10, -60], [-20, -21, -35], [-10, -28, -10], [4, -30, 15], [16, -25, 45], [23, -13, 70]]) p.at(x, y, () => p.oval(0, 0, 8, 4, { fill: 'green', width: 1.8 }), t); eyes(p, 'sly'); nose(p, 1.7); flat(p); p.line([1, 25, 1, 29], { width: 2 }); },
   // Boom Boom Brenda: hair that has seen an explosion, big earmuffs.
   (p) => { shoulders(p); p.shape([-26, -4, -42, -14, -28, -20, -40, -36, -20, -32, -20, -50, -4, -36, 6, -54, 13, -35, 32, -46, 26, -28, 44, -28, 28, -14, 40, -4, 26, 0], { fill: 'main' }); head(p); eyes(p, 'wide'); grin(p); p.oval(-27, 0, 7, 11, { fill: 'yellow' }).oval(27, 0, 7, 11, { fill: 'yellow' }).dot(-14, 9, 1.8, 'gray').dot(17, 11, 1.8, 'gray'); },
   // Colonel Reload: huge moustache, still reloading.
@@ -51,7 +51,7 @@ export const CAPTAINS: ((pen: Pen) => void)[] = [
   // Brr Bradley: winter hat, and he talks fast.
   (p) => { shoulders(p); p.blob([-30, 34, 0, 28, 32, 34, 30, 42, 0, 38, -28, 42], { ink: 'red', fill: 'pink' }); head(p); p.blob([-26, -8, -25, -26, 0, -34, 25, -26, 27, -8, 0, -13], { fill: 'main' }).blob([-26, -8, -34, 8, -26, 18, -20, 4]).blob([27, -8, 35, 8, 27, 18, 21, 4]).circle(0, -36, 6); eyes(p, 'wide', 0); p.rect(-8, 11, 19, 8, { width: W }).line([-3, 11, -3, 19], { width: 1.6 }).line([2, 11, 2, 19], { width: 1.6 }).line([7, 11, 7, 19], { width: 1.6 }); },
   // Sergeant Parallel Park: sergeant hat, whistle.
-  (p) => { shoulders(p, 'main'); p.line([-28, 42, -20, 48, -12, 42], { ink: 'yellow', width: 3 }).line([-28, 49, -20, 55, -12, 49], { ink: 'yellow', width: 3 }); p.shape([-22, -8, -22, 14, -14, 26, 15, 26, 23, 14, 23, -8]); p.oval(0, -13, 37, 6).blob([-20, -15, -16, -37, 0, -33, 16, -37, 21, -15]).line([-19, -19, 20, -19], { fill: null, width: 4 }); eyes(p, 'dots', 1); brows(p, 2.4); flat(p); p.circle(15, 19, 5, { fill: 'yellow', width: W }); },
+  (p) => { shoulders(p, 'main'); p.line([-28, 42, -20, 48, -12, 42], { ink: 'yellow', width: 3 }).line([-28, 49, -20, 55, -12, 49], { ink: 'yellow', width: 3 }); p.shape([-22, -8, -22, 14, -14, 26, 15, 26, 23, 14, 23, -8], { wash: null }); p.oval(0, -13, 37, 6).blob([-20, -15, -16, -37, 0, -33, 16, -37, 21, -15]).line([-19, -19, 20, -19], { fill: null, width: 4 }); eyes(p, 'dots', 1); brows(p, 2.4); flat(p); p.circle(15, 19, 5, { fill: 'yellow', width: W }); },
   // Admiral Bathtub: captain hat, bubbles, rubber duck.
   (p) => { shoulders(p); head(p); p.blob([-24, 4, -22, 26, 0, 36, 22, 26, 25, 4, 14, 13, 0, 9, -14, 13]); p.blob([-27, -14, -30, -30, 0, -38, 30, -30, 27, -14, 0, -18], { width: 3 }).line([-25, -14, 26, -14], { width: 6 }).dot(0, -25, 4, 'yellow'); eyes(p); nose(p); p.arc(1, 14, 6, 15, 165, { width: W }); for (const [x, y, r] of [[-40, -8, 5], [-35, -24, 3.4], [38, -30, 4], [42, -14, 5.4]]) p.circle(x, y, r, { width: 2, ink: 'faint' }); p.blob([16, 52, 14, 42, 24, 40, 24, 32, 34, 32, 36, 41, 40, 50, 28, 56], { fill: 'yellow', width: 2 }).dot(30, 37, 1.6); },
   // Loop-de-Lou: aviator goggles, and upside down.
