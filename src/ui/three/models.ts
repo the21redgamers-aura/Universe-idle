@@ -44,7 +44,7 @@ export function modelOf(art: Doodle, look: Look3D, flip: boolean): Model {
 function cloth(ink: Ink, look: Look3D, seed: number): Color {
   const color = inkPaint(ink, look);
   if (look === 'real' && ink === 'blue') color.lerp(new Color('#3a4a5c'), 0.55);
-  return color.offsetHSL(((seed % 5) - 2) * 0.014, 0, ((seed % 3) - 1) * 0.05);
+  return color.offsetHSL(((seed % 5) - 2) * 0.006, 0, ((seed % 3) - 1) * 0.05);
 }
 
 function build(art: Doodle, look: Look3D, flip: boolean): Model {
@@ -86,6 +86,8 @@ function build(art: Doodle, look: Look3D, flip: boolean): Model {
     for (const [z, group] of groups) addCubes(parts.body, group, seed, z);
   } else addThings(parts.body, things, look, seed, zOf);
 
+  const tall = Math.max(30, Math.min(120, -art.box[1]));
+  for (const mesh of [parts.body, parts.legA, parts.legB]) mesh.shade(tall, look === 'real' ? 0.42 : 0.34);
   const mirror = new Matrix4().makeScale(-1, 1, 1);
   const out: Part[] = [];
   for (const [role, mesh] of [['body', parts.body], ['legA', parts.legA], ['legB', parts.legB], ['body', parts.glass]] as const) {

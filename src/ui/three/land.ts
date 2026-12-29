@@ -1,7 +1,7 @@
 /** The land around a fight: sky, hills, trees, rocks and grass, in three very different styles. One unit is 1/400 of the screen. */
 import {
   BackSide, BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh,
-  Matrix4, Mesh, PlaneGeometry, Points, Quaternion, ShaderMaterial, SphereGeometry, Vector3, type Material, type MeshStandardMaterial,
+  Matrix4, Mesh, PlaneGeometry, Points, Quaternion, ShaderMaterial, SphereGeometry, Vector3, type Material, type MeshLambertMaterial, type MeshStandardMaterial,
 } from 'three';
 import type { AirDef, LandDef } from '../../data/lands.ts';
 import type { Look3D } from './colors.ts';
@@ -18,7 +18,8 @@ const FREE = { front: 46, back: -330 };
 export interface Land {
   group: Group;
   /** The two colors of the sky, and how many pixels tall the picture is for what is in the air. */
-  sky: { high: { value: Color }; low: { value: Color } };
+  sky: { high: { value: Color }; low: { value: Color }; sun: { value: Color } };
+  dome: Mesh;
   pixels: { value: number } | null;
   time: { value: number };
   dispose(): void;
@@ -38,34 +39,70 @@ export function groundAt(x: number, z: number, look: Look3D): number {
   return look === 'blocks' ? Math.max(0, Math.round(up / 26)) * 26 : Math.max(0, up);
 }
 
-function sky(look: Look3D, [high, low]: [string, string], stars: boolean, night: boolean, time: { value: number }): Mesh {
+function sky(look: Look3D, def: LandDef, night: boolean, time: { value: number }): Mesh {
+  const [high, low] = night ? def.night : def.day;
+  const stars = Boolean(def.stars);
+  const [planet, ring] = def.planet ?? ['#000000', '#000000'];
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false, fog: false,
-    uniforms: { high: { value: new Color(high) }, low: { value: new Color(low) }, time, stars: { value: stars || night ? 1 : 0 }, clouds: { value: stars ? 0.35 : night ? 0.4 : 1 }, look: { value: { blocks: 0, poly: 1, real: 2 }[look] } },
+    uniforms: {
+      high: { value: new Color(high) }, low: { value: new Color(low) }, sun: { value: new Color('#ffffff') }, time,
+      stars: { value: stars || night ? 1 : 0 }, clouds: { value: stars ? 0.3 : night ? 0.35 : 1 }, look: { value: { blocks: 0, poly: 1, real: 2 }[look] },
+      // By day a sun, at night a moon, and in space the planet next door.
+      disc: { value: stars ? 2 : night ? 1 : 0 }, planet: { value: new Color(planet) }, ring: { value: new Color(ring) },
+    },
     vertexShader: 'varying vec3 way; void main(){ way = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 way; uniform vec3 high, low; uniform float time, stars, clouds, look;
+    fragmentShader: `varying vec3 way; uniform vec3 high, low, sun, planet, ring; uniform float time, stars, clouds, look, disc;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
       float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * n(p); p = p * 2.03 + 7.1; a *= 0.5; } return s; }
       void main(){
         vec3 d = normalize(way); float up = max(d.y, 0.0);
-        float t = pow(clamp(up * 2.3, 0.0, 1.0), 0.65);
-        if (look < 0.5) t = floor(t * 9.0) / 9.0;
-        vec3 c = mix(low, high, t);
+        // Below the horizon is land, no need to paint clouds there.
+        if (d.y < -0.02) { gl_FragColor = vec4(low, 1.0);
+          #include <colorspace_fragment>
+          return; }
+        // Where it is on the picture itself, so nothing up there bends.
+        vec2 flat1 = d.xy / max(-d.z, 0.2); float rise = max(flat1.y, 0.0);
+        if (look < 0.5) { flat1 = (floor(flat1 / 0.006) + 0.5) * 0.006; rise = max(flat1.y, 0.0); }
+        vec3 c = mix(low, high, pow(clamp(rise * 3.3, 0.0, 1.0), 0.8));
         vec2 flat2 = d.xz / (up + 0.16);
-        if (look > 1.5) {
-          float puff = fbm(flat2 * 1.5 + vec2(time * 0.006, 0.0));
-          float cover = smoothstep(0.48, 0.78, puff) * smoothstep(0.0, 0.12, up) * clouds;
-          float shade = fbm(flat2 * 1.5 + vec2(time * 0.006 + 0.12, 0.1));
-          c = mix(c, mix(low * 1.05, vec3(1.0), 0.75 - 0.5 * shade) * mix(0.55, 1.0, clouds), cover * 0.92);
-        } else if (look > 0.5) {
-          c = mix(c, low * 1.08, smoothstep(0.35, 0.0, up) * 0.35);
-        }
         if (stars > 0.5) {
-          vec2 g = vec2(atan(d.x, -d.z), d.y) * (look < 0.5 ? 60.0 : 90.0); vec2 cell = floor(g); float r = h(cell);
+          vec2 g = (look < 0.5 ? flat1 : vec2(atan(d.x, -d.z), d.y)) * (look < 0.5 ? 55.0 : 90.0); vec2 cell = floor(g); float r = h(cell);
           vec2 off = fract(g) - 0.5 - (vec2(h(cell + 3.0), h(cell + 9.0)) - 0.5) * 0.6;
-          float dotted = look < 0.5 ? step(max(abs(off.x), abs(off.y)), 0.13) : smoothstep(0.14, 0.02, length(off));
-          c += dotted * step(0.86, r) * (0.35 + 0.65 * h(cell + 5.0)) * smoothstep(0.02, 0.25, up) * vec3(1.0, 0.95, 0.85);
+          float dotted = look < 0.5 ? step(max(abs(off.x), abs(off.y)), 0.13 + 0.09 * h(cell + 2.0)) : smoothstep(0.14, 0.02, length(off));
+          c += dotted * step(look < 0.5 ? 0.92 : 0.86, r) * (0.35 + 0.65 * h(cell + 5.0)) * smoothstep(0.02, 0.25, up) * vec3(1.0, 0.95, 0.85);
+          // A pale river of far away stars.
+          if (disc > 1.5) { float band = flat1.y - 0.13 - flat1.x * 0.3; c += ring * exp(-band * band * 160.0) * (0.02 + 0.3 * pow(fbm(flat1 * 11.0), 2.0)); }
+        }
+        vec2 to = flat1 - vec2(disc > 1.5 ? 0.17 : -0.2, disc > 1.5 ? 0.15 : 0.155); float far = look < 0.5 ? max(abs(to.x), abs(to.y)) : length(to);
+        if (disc < 0.5) {
+          c += sun * (0.34 * exp(-far * 11.0) + 0.14 * exp(-far * 3.5)) * mix(vec3(1.0), low, 0.4);
+          c = mix(c, mix(vec3(1.0), sun, 0.35) * 1.05, smoothstep(look > 1.5 ? 0.02 : 0.0255, look > 1.5 ? 0.013 : 0.0245, far));
+        } else if (disc < 1.5) {
+          c += vec3(0.5, 0.6, 0.9) * 0.22 * exp(-far * 13.0);
+          c = mix(c, vec3(0.93, 0.95, 1.0) * (0.84 + 0.16 * smoothstep(0.35, 0.5, n(to * 130.0))), smoothstep(0.0235, 0.0225, far));
+        } else {
+          float size = 0.062; float r = length(to) / size;
+          c += planet * 0.3 * exp(-max(r - 1.0, 0.0) * 5.0);
+          vec3 ball = vec3(to / size, sqrt(max(0.0, 1.0 - r * r)));
+          float lit = clamp(dot(ball, normalize(vec3(-0.65, 0.5, 0.6))), 0.0, 1.0);
+          if (look < 1.5) lit = floor(lit * 4.0 + 0.5) / 4.0;
+          float bands = fbm(vec2(ball.x * 1.6 + time * 0.01, ball.y * 4.2) + 3.0);
+          if (look < 1.5) bands = step(0.5, bands);
+          else bands = smoothstep(0.42, 0.62, bands);
+          c = mix(c, mix(planet, ring, bands * 0.75) * (0.1 + 1.0 * lit) + planet * 0.35 * pow(clamp(r, 0.0, 1.0), 5.0), smoothstep(1.0, 0.985, r));
+        }
+        if (look > 1.5 && disc > 1.5) {
+          // Colored dust between the stars, never in front of the planet.
+          float dust = fbm(flat1 * 7.0 + fbm(flat1 * 16.0)); c += mix(planet, high * 3.0 + low, 0.6) * smoothstep(0.42, 0.8, dust) * 0.3 * smoothstep(0.98, 1.04, length(to) / 0.062);
+        } else if (look > 1.5) {
+          // Heaped clouds: bright where the light comes from, blue below.
+          vec2 p = flat2 * 1.25 + vec2(time * 0.006, 0.0);
+          float puff = fbm(p + 0.35 * fbm(p * 2.1));
+          float cover = smoothstep(0.5, 0.72, puff) * smoothstep(0.02, 0.16, up) * clouds;
+          float lit = clamp(0.62 + 2.4 * (puff - fbm(p + vec2(-0.1, 0.12) + 0.35 * fbm(p * 2.1))), 0.0, 1.0);
+          c = mix(c, mix(mix(high, vec3(0.8), 0.62), vec3(1.0) * mix(vec3(1.0), sun, 0.5), lit) * mix(0.4, 1.0, clouds), cover * 0.94);
         }
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
@@ -234,13 +271,14 @@ function tree(kind: LandDef['tree'], look: Look3D, leaf: Color, roll: () => numb
   if (kind === 'round') {
     mesh.add(look === 'blocks' ? box : new CylinderGeometry(0.7, 1, 1, real ? 9 : 5), bark, along(V(0, -4, 0), V(0, 62, 0), look === 'blocks' ? 15 : 6.5));
     if (look === 'blocks') for (const [x, y, z, w, h] of [[0, 66, 0, 70, 26], [0, 90, 0, 48, 26], [0, 108, 0, 24, 14]]) mesh.add(box, vary(), at(x, y, z, w, h, w));
-    else for (let i = 0; i < (real ? 16 : 5); i++) {
+    else if (real) leaves(mesh, leaf, roll);
+    else for (let i = 0; i < 7; i++) {
       const turn = i * 2.4;
-      const out = i === 0 ? 0 : real ? 27 : 20;
-      const r = (real ? 17 : 25) * (0.8 + roll() * 0.4);
-      const ball = new IcosahedronGeometry(1, real ? 5 : 1);
+      const out = i === 0 ? 0 : 23;
+      const r = 24 * (0.8 + roll() * 0.4);
+      const ball = new IcosahedronGeometry(1, 1);
       if (real) { const q = ball.getAttribute('position'); for (let k = 0; k < q.count; k++) { const [bx, by, bz] = [q.getX(k), q.getY(k), q.getZ(k)]; const s = 0.84 + 0.16 * Math.sin(bx * 6.1 + i) * Math.sin(by * 5.3 + i * 2) + 0.16 * Math.abs(Math.sin(bx * 13 + by * 17) * Math.sin(bz * 15 + by * 11)); q.setXYZ(k, q.getX(k) * s, q.getY(k) * s, q.getZ(k) * s); } }
-      mesh.add(ball, vary(0.3), at(Math.cos(turn) * out, 74 + (i % 3) * 14, Math.sin(turn) * out, r, r * 0.8, r), real ? 'smooth' : 'flat');
+      mesh.add(ball, vary(0.3).offsetHSL(((i % 3) - 1) * 0.012, 0, ((i % 3) - 1) * 0.03), at(Math.cos(turn) * out, 72 + (i % 3) * 15, Math.sin(turn) * out, r, r * 0.84, r));
     }
     return mesh.done();
   }
@@ -270,6 +308,41 @@ function tree(kind: LandDef['tree'], look: Look3D, leaf: Color, roll: () => numb
         mesh.quad(root, middle(1), tip, middle(-1), [c * 0.6, 0.35, s * 0.6], color.clone().multiplyScalar(0.6));
       }
     }
+  }
+  return mesh.done();
+}
+
+/** A crown of small leaves, light on top and dark inside. */
+function leaves(mesh: Mesher, leaf: Color, roll: () => number): void {
+  for (let clump = 0; clump < 19; clump++) {
+    const turn = clump * 2.4;
+    const ring = Math.sqrt(clump / 19);
+    const middle = V(Math.cos(turn) * ring * 40, 70 + (1 - ring * ring) * 34 + (roll() - 0.5) * 16, Math.sin(turn) * ring * 40);
+    const wide = 15 + roll() * 7;
+    const own = 0.82 + roll() * 0.3;
+    for (let i = 0; i < 46; i++) {
+      const [a, b] = [roll() * 6.283, roll() * 2 - 1];
+      const flat = Math.sqrt(1 - b * b);
+      const out = V(Math.cos(a) * flat, b, Math.sin(a) * flat);
+      const at = middle.clone().add(out.clone().multiplyScalar(wide * (0.72 + roll() * 0.4)).multiply(V(1, 0.68, 1)));
+      const [c, s] = [Math.cos(roll() * 6.283) * 4.6, Math.sin(roll() * 6.283) * 4.6];
+      const color = leaf.clone().multiplyScalar(own * (0.5 + 0.42 * (b * 0.5 + 0.5) + 0.3 * Math.min(1, Math.max(0, (at.y - 50) / 60)) + roll() * 0.14));
+      const facing = out.clone().add(at.clone().sub(V(0, 72, 0)).multiplyScalar(0.02)).normalize();
+      mesh.quad([at.x - c, at.y - 2.6, at.z - s], [at.x + s * 0.5, at.y - 3.4, at.z - c * 0.5], [at.x + c, at.y + 2.6, at.z + s], [at.x - s * 0.5, at.y + 3.4, at.z + c * 0.5], [facing.x, facing.y, facing.z], color);
+    }
+  }
+}
+
+/** A flower: a stem and a head you can see from far away. */
+function flower(look: Look3D, color: Color, leaf: Color): BufferGeometry {
+  const mesh = new Mesher();
+  const box = new BoxGeometry(1, 1, 1);
+  const yolk = new Color('#ffd447');
+  mesh.add(box, leaf, at(0, 5, 0, look === 'blocks' ? 2.4 : 0.9, 10, look === 'blocks' ? 2.4 : 0.9));
+  if (look === 'blocks') mesh.add(box, color, at(0, 12, 0, 7, 4.8, 7)).add(box, yolk, at(0, 14.6, 0, 2.6, 1.6, 2.6));
+  else {
+    for (let i = 0; i < 5; i++) mesh.add(new IcosahedronGeometry(1, look === 'real' ? 2 : 0), color, at(Math.cos(i * 1.257) * 2.6, 11 + Math.sin(i * 1.257) * 1.5, Math.sin(i * 1.257) * 2.6, 2.1, 1, 2.1), look === 'real' ? 'own' : 'flat');
+    mesh.add(new IcosahedronGeometry(1.5, 1), yolk, at(0, 11.9, 0));
   }
   return mesh.done();
 }
@@ -352,9 +425,14 @@ export function buildLand(def: LandDef, look: Look3D, night: boolean, rich: numb
   const roll = dice(1000 + salt * 77);
   const leaf = new Color(def.leaf);
   const rock = new Color(def.rock);
-  if (look === 'real') { leaf.multiplyScalar(0.8); rock.multiplyScalar(0.9); }
+  if (look === 'real') {
+    leaf.multiplyScalar(0.8);
+    rock.multiplyScalar(0.9);
+    // Dust and stone, not candy.
+    if (def.stars) def = { ...def, ...Object.fromEntries((['ground', 'patch', 'hills', 'far'] as const).map((part) => [part, `#${new Color(def[part]).offsetHSL(0, -0.3, -0.03).getHexString()}`])) };
+  }
   if (look === 'blocks') leaf.offsetHSL(0, 0.12, 0.02);
-  const dome = sky(look, night ? def.night : def.day, Boolean(def.stars), night, time);
+  const dome = sky(look, def, night, time);
   group.add(dome);
   const floor = terrain(def, look);
   floor.receiveShadow = true;
@@ -391,7 +469,7 @@ export function buildLand(def: LandDef, look: Look3D, night: boolean, rich: numb
   }
   if (def.tree === 'none') crowd(crater(look, rock.clone().lerp(new Color(def.ground), 0.4)), painted(look, { grain: 6 }), Array.from({ length: 16 }, (_, i) => ({ ...(i < 4 ? { x: -480 + i * 330, z: 96 + (i % 2) * 40 } : spot(FREE.back, -1700)), size: 0.6 + roll() * 1.5, turn: quarter() })), false);
   if (def.grass > 0) {
-    const count = Math.round({ blocks: 420, poly: 620, real: 7600 }[look] * def.grass * rich);
+    const count = Math.round({ blocks: 520, poly: 900, real: 9000 }[look] * def.grass * rich);
     const places = Array.from({ length: count }, () => {
       // Short where people stand, so nobody loses their feet.
       const z = 400 - 1235 * roll() ** 1.2;
@@ -400,16 +478,29 @@ export function buildLand(def: LandDef, look: Look3D, night: boolean, rich: numb
     });
     crowd(blades(look, leaf.clone().lerp(new Color(def.patch), look === 'real' ? 0.42 : 0.25)), painted(look, { sway: time, both: true, smooth: true, grain: look === 'blocks' ? 3 : 30 }), places, false);
   }
+  def.flowers.forEach((color, k) => {
+    const places = Array.from({ length: Math.round(26 * (0.4 + 0.6 * def.grass)) }, () => {
+      const front = roll() < 0.4;
+      const z = front ? 60 + roll() * 190 : -140 - roll() * 900;
+      return { x: (roll() - 0.5) * 2 * (650 + Math.max(0, -z) * 0.8) + k * 20, z, size: (front ? 0.8 : 1.15) * (0.8 + roll() * 0.5), turn: quarter() };
+    });
+    crowd(flower(look, new Color(color), leaf), painted(look, { sway: time, grain: look === 'blocks' ? 2.4 : 30 }), places, false);
+  });
   if (look !== 'real' && !def.stars) {
     const puffs = new Mesh(cloudsOf(look, roll), painted('poly', {}));
-    if (night) for (const m of [puffs.material].flat()) (m as unknown as { color: Color }).color.set('#5a6288');
+    // Clouds glow a little by themselves, or the ground would color them brown.
+    for (const m of [puffs.material].flat() as MeshLambertMaterial[]) {
+      m.fog = false;
+      if (night) m.color.set('#5a6288');
+      else m.emissive.set('#8f9bb0');
+    }
     group.add(puffs);
   }
   const flying = air && buildAir(air, look, rich, time);
   if (flying) group.add(flying);
-  const { high, low } = (dome.material as ShaderMaterial).uniforms as Land['sky'];
+  const { high, low, sun } = (dome.material as ShaderMaterial).uniforms as Land['sky'];
   return {
-    group, time, sky: { high, low },
+    group, time, dome, sky: { high, low, sun },
     pixels: flying ? ((flying.material as ShaderMaterial).uniforms.pixels as { value: number }) : null,
     dispose() {
       group.traverse((thing) => {

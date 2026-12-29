@@ -10,7 +10,7 @@ float grain(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f
 `;
 
 /** Pixels on cubes, or dirt and scratches. `size` is how big the grain is in the model's own units. */
-function textured(material: MeshLambertMaterial | MeshStandardMaterial, look: Look3D, size: number, sway: { value: number } | null): void {
+function textured(material: MeshLambertMaterial | MeshStandardMaterial, look: Look3D, size: number, sway: { value: number } | null, rim: number, bump: number): void {
   material.onBeforeCompile = (shader) => {
     if (sway) shader.uniforms.time = sway;
     shader.vertexShader = shader.vertexShader
@@ -28,14 +28,21 @@ function textured(material: MeshLambertMaterial | MeshStandardMaterial, look: Lo
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
           float rough1 = grain(vGrain / ${size.toFixed(2)}), rough2 = grain(vGrain / ${(size * 0.27).toFixed(2)});
-          diffuseColor.rgb *= 0.66 + 0.42 * rough1 + 0.2 * rough2;`)
+          float close = smoothstep(2600.0, 300.0, length(vViewPosition));
+          float rough3 = mix(0.5, grain(vGrain / ${(size * 0.075).toFixed(3)}), close);
+          diffuseColor.rgb *= 0.74 + 0.22 * rough1 + 0.16 * rough2 + 0.16 * rough3;`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-          { float h = rough1 * 1.4 + rough2; vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition);
+          { float h = rough1 * 1.4 + rough2 + rough3 * 0.35; vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition);
             vec3 g = cross(py, normal) * dFdx(h) + cross(normal, px) * dFdy(h);
-            float d = dot(px, cross(py, normal)); normal = normalize(abs(d) * normal - sign(d) * g * ${(size * 0.05).toFixed(3)}); }`);
+            float d = dot(px, cross(py, normal)); normal = normalize(abs(d) * normal - sign(d) * g * ${(size * 0.05 * bump).toFixed(3)}); }`);
     }
+    // Light from behind on every edge, so people stand out from the land.
+    if (rim > 0) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      { float edge = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
+        outgoingLight += (diffuseColor.rgb * 0.75 + 0.12) * pow(edge, 2.6) * smoothstep(-0.5, 0.7, normal.y) * ${rim.toFixed(2)}; }
+      #include <opaque_fragment>`);
   };
-  material.customProgramCacheKey = () => `${look}/${size}/${sway !== null}`;
+  material.customProgramCacheKey = () => `${look}/${size}/${sway !== null}/${rim}/${bump}`;
 }
 
 export interface PaintOptions {
@@ -43,14 +50,18 @@ export interface PaintOptions {
   sway?: { value: number };
   both?: boolean;
   smooth?: boolean;
+  /** How bright the edges are. */
+  rim?: number;
+  /** How rough it feels, in the realistic look. */
+  bump?: number;
 }
 
-export function painted(look: Look3D, { grain = look === 'blocks' ? 2.2 : 9, sway, both = false, smooth = false }: PaintOptions = {}): Material {
+export function painted(look: Look3D, { grain = look === 'blocks' ? 2.2 : 9, sway, both = false, smooth = false, rim = 0, bump = 1 }: PaintOptions = {}): Material {
   const side = both ? DoubleSide : FrontSide;
   const material = look === 'real'
     ? new MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.06, side })
     : new MeshLambertMaterial({ vertexColors: true, side, flatShading: look === 'poly' && !smooth });
-  if (look !== 'poly' || sway) textured(material, look, grain, sway ?? null);
+  if (look !== 'poly' || sway || rim) textured(material, look, grain, sway ?? null, rim, bump);
   return material;
 }
 

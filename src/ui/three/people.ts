@@ -20,7 +20,7 @@ interface Build {
 const BUILDS: Record<Look3D, Build> = {
   blocks: { head: { y: 86, r: 14 }, shoulder: { y: 66, z: 18.5 }, hip: 37, legs: 6.6 },
   poly: { head: { y: 87, r: 12 }, shoulder: { y: 69, z: 14 }, hip: 40, legs: 6 },
-  real: { head: { y: 92, r: 8.6 }, shoulder: { y: 77, z: 12.5 }, hip: 47, legs: 5.4 },
+  real: { head: { y: 93, r: 9.8 }, shoulder: { y: 77, z: 12.5 }, hip: 47, legs: 5.4 },
 };
 /** How far the hands are from the middle, so whatever they hold can go there too. */
 export const HAND_Z: Record<Look3D, number> = { blocks: 18.5, poly: 15, real: 14 };
@@ -141,7 +141,7 @@ export function addPerson(parts: Parts, someone: Someone, hats: Shape[], look: L
     put(body, real ? ball : new SphereGeometry(1, 8, 6), skin, at(x, head.y, 0, r * 0.98, r * 1.16, r * 0.86), true);
     // Hair sits a little back, so the face stays free.
     const cap = new SphereGeometry(1, real ? 18 : 8, real ? 9 : 4, 0, Math.PI * 2, 0, Math.PI * 0.56);
-    put(body, cap, hair, new Matrix4().multiplyMatrices(at(x - r * 0.12, head.y + r * 0.08, 0, r * 1.05, r * 1.2, r * 0.97), new Matrix4().makeRotationZ(0.42)), true);
+    put(body, cap, hair, new Matrix4().multiplyMatrices(at(x - r * 0.12, head.y + r * 0.08, 0, r * (real ? 1.06 : 1.16), r * (real ? 1.21 : 1.3), r * (real ? 0.99 : 1.07)), new Matrix4().makeRotationZ(0.42)), true);
     if (helmet) {
       const steel = new Color(real ? '#8d9296' : '#9aa3ad');
       put(body, new SphereGeometry(1, real ? 20 : 8, real ? 9 : 4, 0, Math.PI * 2, 0, Math.PI / 2), steel, at(x, head.y + r * 0.34, 0, r * 1.2, r * 1.12, r * 1.12), true);
@@ -153,10 +153,11 @@ export function addPerson(parts: Parts, someone: Someone, hats: Shape[], look: L
     for (const way of [-1, 1]) {
       const z = way * r * 0.36;
       if (real) {
-        put(body, ball, new Color('#e9e4da'), at(front - r * 0.1, head.y + r * 0.14, z, r * 0.12, r * 0.1, r * 0.17), true);
+        put(body, ball, new Color('#e9e4da'), at(front - r * 0.1, head.y + r * 0.14, z, r * 0.13, r * 0.15, r * 0.2), true);
         put(body, ball, skin, at(x - r * 0.05, head.y, way * r * 0.86, r * 0.18, r * 0.27, r * 0.1), true);
       }
-      put(body, real ? ball : box, dark, real ? at(front - r * 0.01, head.y + r * 0.14, z, r * 0.07, r * 0.09, r * 0.08) : at(front - r * 0.04, head.y + r * 0.16, z, r * 0.16, r * 0.26, r * 0.2), true);
+      if (!real) put(body, box, new Color('#fbf8f2'), at(front - r * 0.1, head.y + r * 0.16, z, r * 0.16, r * 0.3, r * 0.4));
+      put(body, real ? ball : box, dark, real ? at(front + r * 0.01, head.y + r * 0.14, z, r * 0.07, r * 0.12, r * 0.1) : at(front - r * 0.04, head.y + r * 0.16, z, r * 0.16, r * 0.26, r * 0.2), true);
       put(body, box, hair, new Matrix4().multiplyMatrices(at(front - r * 0.05, head.y + r * 0.42, z), new Matrix4().makeRotationX(cross * way * -0.4).scale(V(r * 0.18, r * 0.1, r * 0.46))));
     }
     put(body, box, new Color(real ? '#8a4a3c' : '#a4523f'), at(front - r * 0.1, head.y - r * 0.5, 0, r * 0.16, r * 0.1, r * (someone.mood === 'happy' ? 0.62 : 0.42)));

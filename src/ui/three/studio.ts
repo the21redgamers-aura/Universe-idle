@@ -1,6 +1,6 @@
 /** Takes a photo of one model, for buttons, cards and every small canvas. */
 import {
-  ACESFilmicToneMapping, CircleGeometry, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicMaterial, NoToneMapping, OrthographicCamera,
+  CircleGeometry, Color, DirectionalLight, Fog, HemisphereLight, Mesh, MeshBasicMaterial, NeutralToneMapping, NoToneMapping, OrthographicCamera,
   PerspectiveCamera, PlaneGeometry, Scene, SRGBColorSpace, WebGLRenderer, type Material,
 } from 'three';
 import type { LandDef } from '../../data/lands.ts';
@@ -43,7 +43,7 @@ export function photo(art: Doodle, look: Look3D, box: [number, number, number, n
   canvas.height = Math.max(1, Math.ceil((bottom - top) * scale));
   const [wide, tall] = [Math.max(1, Math.floor(canvas.width * small)), Math.max(1, Math.floor(canvas.height * small))];
   const model = modelOf(art, look, false);
-  const [body, clear] = (studio.paints[look] ??= [painted(look), glass(look)]);
+  const [body, clear] = (studio.paints[look] ??= [painted(look, { rim: 0.35, ...(look === 'real' ? { grain: 5, bump: 0.35 } : {}) }), glass(look)]);
   const meshes = model.parts.map(({ geo, glass: see }) => new Mesh(geo, see ? clear : body));
   for (const mesh of meshes) {
     mesh.rotation.y = model.person ? -0.62 : -0.3;
@@ -51,7 +51,7 @@ export function photo(art: Doodle, look: Look3D, box: [number, number, number, n
   }
   Object.assign(camera, { left, right, top: -top, bottom: -bottom, near: -2000, far: 2000 });
   camera.updateProjectionMatrix();
-  renderer.toneMapping = look === 'real' ? ACESFilmicToneMapping : NoToneMapping;
+  renderer.toneMapping = look === 'real' ? NeutralToneMapping : NoToneMapping;
   renderer.setViewport(0, LARGEST - tall, wide, tall);
   renderer.setScissor(0, LARGEST - tall, wide, tall);
   renderer.setScissorTest(true);
@@ -92,7 +92,7 @@ export function landPhoto(def: LandDef, look: Look3D, width: number, height: num
   renderer.setSize(wide, tall, false);
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, wide, tall);
-  renderer.toneMapping = look === 'real' ? ACESFilmicToneMapping : NoToneMapping;
+  renderer.toneMapping = look === 'real' ? NeutralToneMapping : NoToneMapping;
   renderer.clear();
   renderer.render(scene, camera);
   const canvas = document.createElement('canvas');

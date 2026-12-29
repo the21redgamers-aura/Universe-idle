@@ -9,6 +9,7 @@ import { guardAt } from '../engine/guards.ts';
 import { format,  } from '../engine/num.ts';
 import { generationOf, levelOf, type GameState } from '../engine/state.ts';
 import { defenderArt, friendArt, guardArt, invaderArt } from './art/defenders.ts';
+import { drawPage } from './art/page.ts';
 import { COLORS, WOBBLE_FRAMES, wobbleFrame, type Doodle } from './art/pen.ts';
 import {
   boxArt, burstArt, crateArt, flagArt, gooseArt, guyArt, looksOf, ourFlagArt, plainGooseArt, poofArt, spoonGuyArt,
@@ -28,7 +29,7 @@ import { figureCounts, formation, ROW_STEP, type Formation, type Slot } from './
 import { drawDiorama } from './diorama.ts';
 import { sceneryArt } from './art/scenery.ts';
 import { airOf, DRAWN_AIR } from '../data/lands.ts';
-import { FADE_LEVELS, fontNow, lookNow, Sprites } from './sprites.ts';
+import { fontNow, lookNow, Sprites } from './sprites.ts';
 import { CAMERA, can3D, HORIZON, Stage, type Pose } from './three/stage.ts';
 
 const TAU = Math.PI * 2;
@@ -1260,6 +1261,7 @@ export class Battlefield {
     const scene = this.scene();
     scene?.begin();
     if (!scene && look !== 'notebook' && outside) drawDiorama(this.ctx, this.width, this.height, GROUND, state.levelId, Boolean(lookOf(state.levelId).space), look);
+    if (!scene && look === 'notebook' && outside) drawPage(this.ctx, this.width, this.height, this.height * GROUND + 2, state.levelId, conquestOrder(state)[Math.min(state.run.conquered, conquestOrder(state).length - 1)].id, state.settings.dark);
     if (!scene && lookOf(state.levelId).space) this.drawStars();
     if (!scene && (look === 'notebook' || !outside)) this.drawGround(frame);
     const started = Boolean(state.progress.unlocked.shop);
@@ -1355,12 +1357,12 @@ export class Battlefield {
       }
       return;
     }
-    const strength = lookNow() === 'notebook' ? 0.75 : 0.85;
+    const strength = lookNow() === 'notebook' ? 1 : 0.85;
     for (const [which, share] of [[before, 1 - come], [id, come]] as const) {
       const art = which && share > 0 ? sceneryArt(state.levelId, which) : null;
       if (!art) continue;
       ctx.globalAlpha = share * strength;
-      this.sprites.draw(ctx, art, this.width * 0.56, this.height * GROUND, scale, 0, { fade: lookNow() === 'notebook' ? FADE_LEVELS : 2 });
+      this.sprites.draw(ctx, art, this.width * 0.56, this.height * GROUND, scale, 0, { fade: lookNow() === 'notebook' ? 3 : 2 });
     }
     ctx.globalAlpha = 1;
   }
@@ -1381,7 +1383,7 @@ export class Battlefield {
       else ctx.lineTo(x, y + wobble);
     }
     ctx.stroke();
-    if (!started) return;
+    if (!started || !lookOf(this.state.levelId).space) return;
     ctx.strokeStyle = COLORS.faint;
     ctx.lineWidth = 1.6;
     ctx.beginPath();

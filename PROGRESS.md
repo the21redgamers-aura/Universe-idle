@@ -151,6 +151,16 @@ page, the versus card and the burst for a new weapon.
 
 Do not bring any of these back, and do not add another side system without a wish for it.
 
+## All four looks redone (29 December)
+The user asked to go through every graphics style because they looked bad.
+- **Everywhere in 3D:** brighter colors per land (`src/data/lands.ts`, now with `flowers` and `planet`), a painted sky with a sun, a moon or the planet next door, baked shade in every model (`Mesher.shade`), a bright edge (`rim` in `materials.ts`), a soft light on the army's faces, soft spots under feet (`stage.ts`).
+- **Real:** trees made of leaves, fuller grass, heaped clouds, a sky that things mirror, fur on animals (tag `fur`).
+- **Low-poly:** clean bright colors, clouds that stay white, faces with real eyes.
+- **Blocks:** finer cubes that no longer fall apart, square sun and stars, eyes on every creature.
+- **Notebook:** everything is colored in with pencil and has a paper edge, so an army is no longer a tangle (`paintPencil` in `pen.ts`). The land behind the fight is `art/page.ts`; the ruled lines shine through. People wear shirts, Guy's is yellow.
+- Two equal dots next to each other count as eyes in 3D (`eyesOf` in `things.ts`), dots on top of each other are buttons.
+- Not measured: speed on a real graphics card. The quality still lowers itself when frames get slow.
+
 ## The fight comes first (28 December, "make it a lot better")
 A big army used to shrink into dots. Now few and big beats many and tiny:
 - At most 28 figures (`MAX_FIGURES`), and nobody gets smaller than `LEAST` in `battlefield.ts` (shares of the height).

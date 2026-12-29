@@ -51,6 +51,19 @@ export class Mesher {
     }
   }
 
+  /** Soft shade that is always there: darker near the ground and below, as if the light came from the sky. */
+  shade(tall: number, amount: number): this {
+    for (let i = 0; i < this.positions.length; i += 3) {
+      const low = 1 - Math.min(1, Math.max(0, this.positions[i + 1] / tall));
+      const under = Math.max(0, -this.normals[i + 1]);
+      const keep = (1 - amount * low * low) * (1 - amount * 0.8 * under);
+      this.colors[i] *= keep;
+      this.colors[i + 1] *= keep;
+      this.colors[i + 2] *= keep * (1 + (1 - keep) * 0.25);
+    }
+    return this;
+  }
+
   done(): BufferGeometry {
     const geo = new BufferGeometry();
     geo.setAttribute('position', new BufferAttribute(new Float32Array(this.positions), 3));

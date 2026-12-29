@@ -3,8 +3,9 @@
  * upright plane that is parallel to the screen, so a click still lands exactly on what it looks like. Depth goes away from you.
  */
 import {
-  ACESFilmicToneMapping, Color, DirectionalLight, Fog, HemisphereLight, InstancedMesh, Matrix4, NoToneMapping, PCFShadowMap,
-  PerspectiveCamera, Quaternion, Scene, SRGBColorSpace, Vector3, WebGLRenderer, type BufferGeometry, type Material,
+  CircleGeometry, Color, DirectionalLight, Fog, HemisphereLight, InstancedMesh, Matrix4, NeutralToneMapping, NoToneMapping, PCFShadowMap,
+  PerspectiveCamera, PMREMGenerator, Quaternion, Scene, ShaderMaterial, SRGBColorSpace, Vector3, WebGLRenderer, type BufferGeometry, type Material,
+  type WebGLRenderTarget,
 } from 'three';
 import { AIR, DAY, HOURS, LAND_OF_LEVEL, LAND_OF_PLACE, LANDS, RAINY, type LandDef } from '../../data/lands.ts';
 import type { Doodle } from '../art/pen.ts';
@@ -107,6 +108,10 @@ export class Stage {
   /** The light now, and the light it is changing to. */
   private readonly light = { high: new Color(), low: new Color(), sun: new Color(), from: new Vector3(), strength: 1 };
   private readonly goal = { high: new Color(), low: new Color(), sun: new Color(), from: new Vector3(), strength: 1 };
+  /** A soft light from the other side, on the faces of the army. And what shiny things mirror. */
+  private readonly back = new DirectionalLight();
+  private mirror: WebGLRenderTarget | null = null;
+  private readonly feet = shadowsAtFeet();
   private body!: Material;
   private clear!: Material;
   private readonly crowds = new Map<BufferGeometry, InstancedMesh>();
@@ -136,7 +141,7 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.camera.matrixAutoUpdate = true;
     this.sun.castShadow = true;
-    this.scene.add(this.sun, this.sun.target, this.air);
+    this.scene.add(this.sun, this.sun.target, this.air, this.back, this.feet);
     this.canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); this.alive = false; this.canvas.style.visibility = 'hidden'; });
     this.canvas.addEventListener('webglcontextrestored', () => { this.alive = true; this.canvas.style.visibility = ''; });
   }
@@ -147,12 +152,12 @@ export class Stage {
     this.forget();
     this.body?.dispose();
     this.clear?.dispose();
-    this.body = painted(look);
+    this.body = painted(look, { rim: look === 'real' ? 0.55 : 0.4, ...(look === 'real' ? { grain: 5, bump: 0.35 } : {}) });
     this.clear = glass(look);
     this.landKey = '';
     const real = look === 'real';
-    this.renderer.toneMapping = real ? ACESFilmicToneMapping : NoToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMapping = real ? NeutralToneMapping : NoToneMapping;
+    this.renderer.toneMappingExposure = 1;
   }
 
   /** Drops every soldier. Their shapes are rebuilt when they are needed again. */
@@ -228,9 +233,28 @@ export class Stage {
     this.scene.fog = new Fog(new Color(low), this.frame.height * FOG[0], this.frame.height * FOG[1]);
     this.air.color.set(high).lerp(new Color('#ffffff'), dark ? 0.55 : 0.6);
     this.air.groundColor.set(def.ground).lerp(new Color('#7a6a6a'), 0.4);
-    this.air.intensity = night && !def.stars ? 0.85 : real && !dark ? 1.15 : 1.35;
+    this.air.intensity = night && !def.stars ? 0.85 : real ? 0.7 : 1.45;
+    this.back.color.set(high).lerp(new Color('#fff4e6'), 0.7);
+    this.back.position.set(1.4, 0.6, 0.75);
+    this.back.intensity = dark ? 0.85 : 0.95;
     this.setHour(def, night, rain, number);
     this.shine(1);
+    this.reflect();
+  }
+
+  /** Real things mirror the sky they stand under. */
+  private reflect(): void {
+    this.mirror?.dispose();
+    this.mirror = null;
+    this.scene.environment = null;
+    if (this.look !== 'real' || !this.land) return;
+    const maker = new PMREMGenerator(this.renderer);
+    const around = new Scene();
+    around.add(this.land.dome.clone());
+    this.mirror = maker.fromScene(around, 0.04, 1, 20000);
+    maker.dispose();
+    this.scene.environment = this.mirror.texture;
+    this.scene.environmentIntensity = 0.55;
   }
 
   /** What time it is here. Places in space and dark mode have their own light. */
@@ -244,7 +268,7 @@ export class Stage {
     goal.low.set(low).lerp(new Color(hour.low), hour.amount);
     goal.sun.set(dark ? '#cfd8ff' : real ? '#ffedd0' : '#fff3dc').multiply(new Color(hour.sun));
     // A real night is darker than space, where the sun still shines.
-    goal.strength = (def.stars ? (real ? 2.7 : 1.9) : night ? 1.15 : real ? 3.4 : 2.5) * hour.strength;
+    goal.strength = (def.stars ? (real ? 2.9 : 2) : night ? 1.15 : real ? 3.2 : 2.5) * hour.strength;
     goal.from.set(...hour.from);
   }
 
@@ -259,6 +283,7 @@ export class Stage {
     light.strength += (goal.strength - light.strength) * share;
     land.sky.high.value.copy(light.high);
     land.sky.low.value.copy(light.low);
+    land.sky.sun.value.copy(light.sun);
     this.scene.fog?.color.copy(light.low);
     this.sun.color.copy(light.sun);
     this.sun.intensity = light.strength;
@@ -266,6 +291,7 @@ export class Stage {
   }
 
   begin(): void {
+    this.feet.count = 0;
     for (const mesh of this.crowds.values()) mesh.count = 0;
   }
 
@@ -279,6 +305,7 @@ export class Stage {
     this.twist.setFromAxisAngle(UP, (flip ? 1 : -1) * TURN[model.person ? 'person' : 'thing']);
     if (turn) this.twist.premultiply(this.lean.setFromAxisAngle(TOWARD, -turn));
     this.m.compose(this.spot, this.twist, this.size);
+    this.stand(art, x - width / 2, ground - y, depth, scale);
     for (const { geo, role, glass: see } of model.parts) {
       const mesh = this.crowd(geo, see);
       if (role === 'body' || stride === 0) mesh.setMatrixAt(mesh.count, this.m);
@@ -293,6 +320,18 @@ export class Stage {
       mesh.count += 1;
       mesh.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  /** A soft dark spot on the ground under whoever stands or hops there. Computers without real shadows have these at least. */
+  private stand({ box: [left, top, right, bottom] }: Doodle, x: number, up: number, depth: number, scale: number): void {
+    const { height } = this.frame;
+    const wide = (right - left) * scale;
+    if (bottom < -12 || -top * scale < height * 0.09 || up < -1 || up > height * 0.3 || depth > height * 0.85 || this.feet.count >= FEET) return;
+    const size = Math.min(wide * 0.62, height * 0.5) * (1 - up / (height * 0.4));
+    this.swing2.makeScale(size, 1, Math.min(size, height * 0.12)).setPosition(x + ((left + right) / 2) * scale * 0.5, height * 0.004, -depth);
+    this.feet.setMatrixAt(this.feet.count, this.swing2);
+    this.feet.count += 1;
+    this.feet.instanceMatrix.needsUpdate = true;
   }
 
   /** Room for one more of these. */
@@ -363,6 +402,20 @@ export class Stage {
     keepQuality(this.quality);
     return true;
   }
+}
+
+const FEET = 90;
+function shadowsAtFeet(): InstancedMesh {
+  const material = new ShaderMaterial({
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    vertexShader: 'varying vec2 spot; void main(){ spot = position.xz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec2 spot; void main(){ gl_FragColor = vec4(0.05, 0.05, 0.12, 0.42 * pow(max(0.0, 1.0 - length(spot)), 1.3)); }',
+  });
+  const mesh = new InstancedMesh(new CircleGeometry(1, 24).rotateX(-Math.PI / 2), material, FEET);
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  mesh.renderOrder = 1;
+  return mesh;
 }
 
 const UP = new Vector3(0, 1, 0);

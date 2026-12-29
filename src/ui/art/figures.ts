@@ -53,7 +53,9 @@ export function stickman(pen: Pen, pose: Pose = {}, extra: { hat?: () => void } 
     pen.line([feet[0], 0, feet[0] + 7, 0]).line([feet[1], 0, feet[1] + 7, 0]);
     pen.curve([0, HIP, lean / 2 - 1, -55, lean, -74]);
     limb(pen, lean, SHOULDER, back[0], back[1], -5);
-    pen.circle(HEAD.x + lean, HEAD.y, HEAD.r);
+    // A shirt, so everybody is somebody.
+    pen.shape([lean - 8, -69, lean + 8, -69, 10, HIP + 3, -9, HIP + 3], { wash: pose.hero ? 'yellow' : 'main', width: 2.6 });
+    pen.circle(HEAD.x + lean, HEAD.y, HEAD.r, { wash: null });
     face(pen, pose.face ?? 'calm', HEAD.x + lean + 1, HEAD.y + 1);
   });
   if (extra.hat) pen.as('hat', extra.hat);
@@ -107,6 +109,7 @@ export interface Beast {
 export function beast(pen: Pen, b: Beast, onHead: (pen: Pen) => void = () => {}): void {
   const [w, h] = b.body;
   const top = -b.legs - h;
+  pen.as('fur', () => {
   for (const x of [-w * 0.38, -w * 0.2, w * 0.2, w * 0.38]) pen.line([x, -b.legs - h * 0.2, x + 1, 0], { width: 4 }).line([x, 0, x + 6, 0]);
   if (b.tail) pen.curve([-w / 2, top + h * 0.35, -w / 2 - b.tail * 0.7, top + h * 0.3, -w / 2 - b.tail, top + h * 0.9]);
   const [nx, ny] = b.neck;
@@ -124,9 +127,13 @@ export function beast(pen: Pen, b: Beast, onHead: (pen: Pen) => void = () => {})
   } else {
     pen.blob([-w / 2, top + h * 0.5, -w * 0.4, top, 0, top - 2, w * 0.42, top, w / 2, top + h * 0.5, w * 0.35, top + h, 0, top + h + 3, -w * 0.38, top + h], { fill: b.fill ?? 'paper' });
   }
+  });
+  const [nx, ny] = b.neck;
   const [hw, hh] = b.head;
   pen.at(w * 0.3 + nx + hw * 0.35, top - ny, () => {
-    pen.oval(0, 0, hw, hh);
+    pen.as('fur', () => pen.oval(0, 0, hw, hh, { fill: b.fill ?? 'paper' }));
+    // A snout, a bit lighter than the rest.
+    if (hw > 8) pen.oval(hw * 0.42, hh * 0.52, hw * 0.52, hh * 0.38, { fill: 'pink', width: 1.8 });
     face(pen, b.face ?? 'calm', hw * 0.1, 0, Math.min(1, hw / 14));
     onHead(pen);
   });

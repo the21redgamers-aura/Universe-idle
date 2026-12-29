@@ -160,7 +160,7 @@ function teamColor(id: string): string {
 function inTeamColors(art: Doodle, color: string): Doodle {
   const dark = shade(color, 0.55);
   for (const shape of art.shapes) {
-    if (shape.color || shape.tag) continue;
+    if (shape.color || (shape.tag && shape.tag !== 'fur')) continue;
     const xs = shape.points.filter((_, i) => i % 2 === 0);
     const ys = shape.points.filter((_, i) => i % 2);
     const area = (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys));

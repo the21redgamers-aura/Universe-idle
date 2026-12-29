@@ -1,5 +1,5 @@
 /** Drawings turned into small pictures, so 150 figures cost almost nothing to draw. */
-import { COLORS, paint, toSvg, type Doodle } from './art/pen.ts';
+import { COLORS, EDGE, paintPencil, toSvg, type Doodle } from './art/pen.ts';
 import { LOOKS, type Look } from '../engine/state.ts';
 import { BLOCK_ROOM, paintBlocks } from './art/blocks.ts';
 import { paintSolid, SOLID_ROOM } from './art/solid.ts';
@@ -84,7 +84,7 @@ export function toPicture(art: Doodle): string {
 const SHADOW = 'rgba(18,22,44,.22)';
 const STEP = 1.25;
 /** How much paper color is mixed in per row further back. */
-const FADE_PER_LEVEL = 0.15;
+const FADE_PER_LEVEL = 0.12;
 export const FADE_LEVELS = 4;
 
 /** How big one unit is on the screen, however the page is turned or flipped. */
@@ -138,7 +138,7 @@ export class Sprites {
 }
 
 function render(art: Doodle, scale: number, frame: number, fade: number): Sprite {
-  const room = { notebook: 0, poly: SOLID_ROOM, blocks: BLOCK_ROOM, real: SOLID_ROOM }[look];
+  const room = { notebook: Math.ceil(EDGE), poly: SOLID_ROOM, blocks: BLOCK_ROOM, real: SOLID_ROOM }[look];
   const left = art.box[0] - room;
   const top = art.box[1] - room;
   const right = art.box[2] + room;
@@ -154,7 +154,7 @@ function render(art: Doodle, scale: number, frame: number, fade: number): Sprite
   if (modeled) ctx.setTransform(1, 0, 0, 1, 0, 0);
   else if (look === 'poly' || look === 'real') paintSolid(ctx, art);
   else if (look === 'blocks') paintBlocks(ctx, art);
-  else paint(ctx, art, frame);
+  else paintPencil(ctx, art, frame);
   if (fade > 0) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-atop';

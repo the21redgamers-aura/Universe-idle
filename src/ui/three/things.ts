@@ -100,16 +100,65 @@ const isRound = (line: Point[]): boolean => {
   return bent < Math.abs(area(line)) * 0.06;
 };
 
+/** Two dots next to each other look at you. */
+interface Eye { x: number; y: number; r: number }
+function eyesOf(shapes: Shape[]): Map<Shape, Eye> {
+  const dots = shapes.filter((shape) => shape.closed && shape.smooth && shape.fill && shape.fill !== 'paper' && !shape.ink).map((shape) => {
+    const [left, top, right, bottom] = size(corners(shape));
+    return { shape, x: (left + right) / 2, y: -(top + bottom) / 2, r: (right - left) / 2, round: Math.abs(right - left - (bottom - top)) < 1 };
+  }).filter(({ r, round }) => round && r > 1 && r < 6);
+  const eyes = new Map<Shape, Eye>();
+  for (const a of dots) {
+    // One above the other: those are buttons.
+    if (dots.some((b) => b !== a && Math.abs(b.x - a.x) < a.r && Math.abs(b.y - a.y) < a.r * 6)) continue;
+    const apart = Math.min(...dots.filter((b) => b !== a && Math.abs(b.y - a.y) < a.r * 1.6 && Math.abs(b.r - a.r) < 0.8).map((b) => Math.abs(b.x - a.x)));
+    if (apart > a.r * 2 && apart < a.r * 11) eyes.set(a.shape, { x: a.x, y: a.y, r: Math.min(a.r * 2, apart * 0.46) });
+  }
+  return eyes;
+}
+const EYE = { white: new Color('#fdfbf5'), pupil: new Color('#17141c') };
+
+/** Hair all over a body, lying down and back. */
+function fur(mesh: Mesher, body: Body, color: Color, seed: number): void {
+  const [left, low, right, high] = size(body.line);
+  let s = seed * 97 + 11;
+  const roll = (): number => (s = (s * 16807) % 2147483647) / 2147483647;
+  const count = Math.min(1500, Math.round((right - left) * (high - low) * 0.42));
+  for (let i = 0; i < count; i++) {
+    const [x, y] = [left + roll() * (right - left), low + roll() * (high - low)];
+    const deep = frontAt(body, x, y);
+    if (deep === null) continue;
+    const side = roll() < 0.72 ? 1 : -1;
+    const z = body.z + (deep - body.z) * side;
+    const out = new Vector3((x - (left + right) / 2) / (right - left), (y - (low + high) / 2) / (high - low), ((z - body.z) / body.half) * 0.55).normalize();
+    const long = 3.2 + roll() * 3.2;
+    const tip: [number, number, number] = [x - long * (0.35 + roll() * 0.3) + out.x, y - long * 0.8 + out.y, z + out.z * 1.7];
+    const own = color.clone().multiplyScalar(0.7 + roll() * 0.65);
+    mesh.quad([x - 0.7, y, z], [x + 0.7, y + 0.3, z], tip, tip, [out.x, out.y, out.z], own);
+  }
+}
+
 /** `zOf` says where something is that is not on top of anything: in a hand, or in the middle. */
 export function addThings(mesh: Mesher, shapes: Shape[], look: Look3D, seed: number, zOf: (box: [number, number, number, number]) => number): void {
   const real = look === 'real';
   const bodies: Body[] = [];
+  const eyes = eyesOf(shapes);
   const front = (x: number, y: number): number | null =>
     bodies.reduce<number | null>((most, body) => { const z = frontAt(body, x, y); return z === null ? most : Math.max(most ?? -Infinity, z); }, null);
   for (const shape of shapes) {
     let line = corners(shape).map(([x, y]): Point => [x, -y]).filter(([x, y], i, all) => i === 0 || Math.hypot(x - all[i - 1][0], y - all[i - 1][1]) > 0.15);
     if (shape.closed && line.length > 2 && Math.hypot(line[0][0] - line[line.length - 1][0], line[0][1] - line[line.length - 1][1]) < 0.15) line.pop();
     const color = shapeColor(shape, look, seed);
+    const eye = eyes.get(shape);
+    if (eye) {
+      const { x, y, r } = eye;
+      const z = front(x, y) ?? zOf(size(line));
+      const ball = new IcosahedronGeometry(1, real ? 4 : 1);
+      mesh.add(ball, EYE.white, at(x, y, z - r * 0.1, r, r * 1.08, r * 0.62), real ? 'own' : 'flat');
+      mesh.add(ball, EYE.pupil, at(x + r * 0.16, y - r * 0.08, z + r * 0.3, r * 0.55, r * 0.62, r * 0.34), real ? 'own' : 'flat');
+      mesh.add(ball, EYE.white, at(x + r * 0.32, y + r * 0.2, z + r * 0.58, r * 0.17, r * 0.17, r * 0.1), 'flat');
+      continue;
+    }
     const box = size(line);
     const small = Math.min(box[2] - box[0], box[3] - box[1]);
     const spots = [...line, [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2] as Point].map(([x, y]) => front(x, y));
@@ -130,7 +179,9 @@ export function addThings(mesh: Mesher, shapes: Shape[], look: Look3D, seed: num
         geo.translate(0, 0, -(half - edge));
         mesh.add(geo, color, place, real ? 'smooth' : 'flat');
       }
-      bodies.push({ line, z, half, edge: round ? small / 2 : edge });
+      const body = { line, z, half, edge: round ? small / 2 : edge };
+      bodies.push(body);
+      if (real && shape.tag === 'fur') fur(mesh, body, color, seed + bodies.length);
       continue;
     }
     if (!shape.ink) continue;
@@ -140,6 +191,13 @@ export function addThings(mesh: Mesher, shapes: Shape[], look: Look3D, seed: num
     const mostly = under.length > spots.length * 0.5;
     const rod = new CylinderGeometry(1, 1, 1, real ? 9 : 5, 1);
     const path = (shape.closed ? [...line, line[0]] : line).map(([x, y]) => new Vector3(x, y, mostly || thin ? (front(x, y) ?? loose) : zOf(box)));
+    const [head, foot] = [path[0], path[path.length - 1]];
+    if (!thin && path.length === 2 && foot.y < 2.5 && head.y > 9 && Math.abs(head.x - foot.x) < head.y * 0.4) {
+      // A leg: strong at the top, thin at the ankle, with a hoof.
+      mesh.add(new CylinderGeometry(wide * 2.3, wide * 1.15, 1, real ? 12 : 6, 1), color, along(foot, head, 1), real ? 'own' : 'flat');
+      mesh.add(new CylinderGeometry(1, 1.25, 1, real ? 12 : 6, 1), color.clone().multiplyScalar(0.32), at(foot.x, foot.y + wide * 0.9, foot.z, wide * 1.35, wide * 2, wide * 1.35), real ? 'own' : 'flat');
+      continue;
+    }
     for (let i = 0; i < path.length - 1; i++) {
       mesh.add(rod, color, along(path[i], path[i + 1], wide), real ? 'own' : 'flat');
       if (!thin && i > 0) mesh.add(new IcosahedronGeometry(1, real ? 2 : 0), color, at(path[i].x, path[i].y, path[i].z, wide), real ? 'own' : 'flat');
@@ -150,15 +208,18 @@ export function addThings(mesh: Mesher, shapes: Shape[], look: Look3D, seed: num
 // ---------------------------------------------------------------- made of cubes
 
 const FINE = 3;
-const ENOUGH = 0.38;
+/** Lines are at least one cube wide, so a leg never falls apart. */
+const ENOUGH = 0.34;
 
 /** The same drawing as a stack of cubes: thick in the middle, thin at the edges. */
-export function addCubes(mesh: Mesher, shapes: Shape[], seed: number, z: number, most = 26): void {
+export function addCubes(mesh: Mesher, shapes: Shape[], seed: number, z: number, most = 32): void {
+  const eyes = eyesOf(shapes);
+  shapes = shapes.filter((shape) => !eyes.has(shape));
   if (shapes.length === 0) return;
   const lines = shapes.map((shape) => corners(shape));
   const all = lines.map((line) => size(line));
   const [left, top, right, bottom] = [0, 1, 2, 3].map((k) => (k < 2 ? Math.min : Math.max)(...all.map((b) => b[k])));
-  const cube = Math.max(3.1, Math.min(9, Math.max(right - left, bottom - top) / most));
+  const cube = Math.max(2.8, Math.min(7.5, Math.max(right - left, bottom - top) / most));
   const wide = Math.ceil((right - left) / cube) + 2;
   const tall = Math.ceil((bottom - top) / cube) + 1;
   const canvas = document.createElement('canvas');
@@ -184,7 +245,7 @@ export function addCubes(mesh: Mesher, shapes: Shape[], seed: number, z: number,
     }
     if (shape.ink && !(shape.fill && shape.closed)) {
       ctx.strokeStyle = code(shapeColor(shape, 'blocks', seed).multiplyScalar(shape.width < PAINT_WIDTH ? 0.8 : 1));
-      ctx.lineWidth = Math.max(shape.width, cube * 0.62);
+      ctx.lineWidth = Math.max(shape.width, cube * (shape.width < PAINT_WIDTH ? 0.62 : 1.15));
       ctx.stroke(path);
     }
   });
@@ -227,5 +288,19 @@ export function addCubes(mesh: Mesher, shapes: Shape[], seed: number, z: number,
       if (deep(x, y - 1) < h) mesh.quad([a, b, f], [c, b, f], [c, b, k], [a, b, k], [0, 1, 0], color);
       if (deep(x, y + 1) < h) mesh.quad([a, d, k], [c, d, k], [c, d, f], [a, d, f], [0, -1, 0], color);
     }
+  }
+  for (const { x, y, r } of eyes.values()) {
+    const h = Math.max(0.5, deep(Math.floor((x - x0) / cube), Math.floor((-y - (top - base)) / cube)));
+    const wideEye = Math.max(r * 0.95, cube * 0.5);
+    const face = z + h * cube;
+    const plate = (mx: number, my: number, half: number, out: number, color: Color): void => {
+      const [a, c, d, b] = [mx - half, mx + half, my - half, my + half];
+      mesh.quad([a, d, out], [c, d, out], [c, b, out], [a, b, out], [0, 0, 1], color);
+      mesh.quad([c, d, out], [c, d, face], [c, b, face], [c, b, out], [1, 0, 0], color);
+      mesh.quad([a, d, face], [a, d, out], [a, b, out], [a, b, face], [-1, 0, 0], color);
+      mesh.quad([a, b, out], [c, b, out], [c, b, face], [a, b, face], [0, 1, 0], color);
+    };
+    plate(x, y, wideEye, face + 0.8, EYE.white);
+    plate(x + wideEye * 0.4, y - wideEye * 0.2, wideEye * 0.6, face + 1.4, EYE.pupil);
   }
 }

@@ -14,6 +14,8 @@ export interface Style {
   /** Fill color, or null for no fill. Closed shapes are filled with paper so they hide what is behind them. */
   fill?: Ink | null;
   width?: number;
+  /** Colored in with a pencil: a lot of this color, or none at all. Left out, a white shape gets a hint of its own line color. */
+  wash?: Ink | null;
 }
 
 export interface Shape {
@@ -23,6 +25,7 @@ export interface Shape {
   ink: Ink | null;
   fill: Ink | null;
   width: number;
+  wash?: Ink | null;
   /** What it is, for the 3D models: a stickman's own body, something on a head, or bare skin. */
   tag?: Tag;
   /** An exact color for the 3D looks. */
@@ -31,8 +34,8 @@ export interface Shape {
   who?: number;
 }
 
-/** `sky` things have no place in a 3D view, `land` takes the color of the land around it. */
-export type Tag = 'body' | 'hat' | 'skin' | 'sky' | 'land';
+/** `sky` things have no place in a 3D view, `land` takes the color of the land around it, `fur` is hairy up close. */
+export type Tag = 'body' | 'hat' | 'skin' | 'sky' | 'land' | 'fur';
 
 /** A stickman in a drawing. The 3D models put a whole person there. */
 export interface Someone {
@@ -52,6 +55,9 @@ export interface PathPart {
   ink: Ink | null;
   fill: Ink | null;
   width: number;
+  wash?: Ink | null;
+  /** Left, top, right, bottom of the shape. */
+  size: number[];
 }
 
 export const WOBBLE_FRAMES = 3;
@@ -116,6 +122,7 @@ export class Pen {
       ink: color(style.ink === undefined ? 'main' : style.ink),
       fill: color(style.fill === undefined ? (closed ? 'paper' : null) : style.fill),
       width: (style.width ?? 3) * Math.sqrt(Math.abs(a * d - b * c)),
+      ...(style.wash !== undefined && { wash: color(style.wash) }),
       ...(this.tag && { tag: this.tag, who: this.people.length - 1 }),
     });
     return this;
@@ -251,12 +258,19 @@ export function doodle(draw: (pen: Pen) => void, main: Ink = 'blue', wobble = 0.
       box[3] = Math.max(box[3], shape.points[i + 1] + edge);
     }
   }
+  const sizes = pen.shapes.map(({ points }) => {
+    const xs = points.filter((_, i) => i % 2 === 0);
+    const ys = points.filter((_, i) => i % 2 === 1);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  });
   const frames = Array.from({ length: WOBBLE_FRAMES }, (_, frame) =>
     pen.shapes.map((shape, i) => ({
       d: wobbly(shape, (frame + 1) * 1_000_003 + i * 611_953, wobble),
       ink: shape.ink,
       fill: shape.fill,
       width: shape.width,
+      ...(shape.wash !== undefined && { wash: shape.wash }),
+      size: sizes[i],
     })));
   return { frames, shapes: pen.shapes, people: pen.people, box };
 }
@@ -368,6 +382,78 @@ export function paint(ctx: CanvasRenderingContext2D, drawing: Doodle, frame: num
   }
 }
 
+/** Smaller things than this stay plain: eyes, buttons, letters. */
+const SMALLEST_SHADE = 11;
+/** The white edge around a finished figure, as if it was cut out and glued on. */
+export const EDGE = 2.4;
+
+/** How a part is colored in, or null when it stays plain. */
+function shadeOf({ fill, ink, wash, size: [left, top, right, bottom] }: PathPart): { color: Ink; strength: number; paper: boolean } | null {
+  if (!fill || wash === null || Math.min(right - left, bottom - top) < SMALLEST_SHADE) return null;
+  if (wash) return { color: wash, strength: 0.62, paper: true };
+  if (fill !== 'paper') return { color: fill, strength: 0, paper: false };
+  return ink && ink !== 'paper' ? { color: ink, strength: ink === 'gray' || ink === 'faint' ? 0.12 : 0.2, paper: true } : null;
+}
+
+/** Colored pencil on paper: every shape is colored in, darker on the side away from the light, with an edge around all of it. */
+export function paintPencil(ctx: CanvasRenderingContext2D, drawing: Doodle, frame: number, edge = true): void {
+  const parts = drawing.frames[frame % WOBBLE_FRAMES];
+  const pathOf = (part: PathPart): Path2D => {
+    let path = paths.get(part);
+    if (!path) paths.set(part, (path = new Path2D(part.d)));
+    return path;
+  };
+  const colorOf = (ink: Ink): string => COLORS[ink as keyof typeof COLORS];
+  ctx.lineCap = ctx.lineJoin = 'round';
+  if (edge) {
+    ctx.strokeStyle = COLORS.paper;
+    for (const part of parts) {
+      ctx.lineWidth = (part.ink ? part.width : 0) + EDGE * 2;
+      ctx.stroke(pathOf(part));
+    }
+  }
+  for (const part of parts) {
+    const path = pathOf(part);
+    if (part.fill) {
+      ctx.fillStyle = colorOf(part.fill);
+      ctx.fill(path);
+    }
+    const shade = shadeOf(part);
+    if (shade) {
+      const [left, top, right, bottom] = part.size;
+      const [wide, tall] = [right - left, bottom - top];
+      ctx.save();
+      ctx.clip(path);
+      ctx.globalAlpha = shade.strength;
+      ctx.fillStyle = colorOf(shade.color);
+      ctx.fillRect(left - 3, top - 3, wide + 6, tall + 6);
+      // What the light does not reach: the shape less the same shape moved up and to the left.
+      const dark = new Path2D();
+      dark.rect(left - wide, top - tall, wide * 3, tall * 3);
+      dark.addPath(path, new DOMMatrix().translate(-Math.min(9, wide * 0.2), -Math.min(8, tall * 0.13)));
+      ctx.clip(dark, 'evenodd');
+      ctx.globalAlpha = shade.paper ? Math.min(0.55, shade.strength + 0.25) : 0.24;
+      ctx.fillStyle = ctx.strokeStyle = shade.paper ? colorOf(shade.color) : '#101828';
+      ctx.globalAlpha *= 0.5;
+      ctx.fillRect(left - 3, top - 3, wide + 6, tall + 6);
+      ctx.globalAlpha *= 1.7;
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      for (let x = left - tall; x < right + 4; x += 4.2) {
+        ctx.moveTo(x, bottom + 2);
+        ctx.lineTo(x + tall + 4, top - 2);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (part.ink) {
+      ctx.strokeStyle = colorOf(part.ink);
+      ctx.lineWidth = part.width;
+      ctx.stroke(path);
+    }
+  }
+}
+
 /** Inline SVG with all wobble frames. The page shows them one after another. */
 export function toSvg(drawing: Doodle, className = '', padding = 2): string {
   const [left, top, right, bottom] = drawing.box;
@@ -376,7 +462,10 @@ export function toSvg(drawing: Doodle, className = '', padding = 2): string {
     const inner = parts.map((part) => {
       const fill = part.fill ? `var(--${part.fill})` : 'none';
       const stroke = part.ink ? ` stroke="var(--${part.ink})" stroke-width="${part.width.toFixed(1)}"` : '';
-      return `<path d="${part.d}" fill="${fill}"${stroke}/>`;
+      const shade = shadeOf(part);
+      if (!shade) return `<path d="${part.d}" fill="${fill}"${stroke}/>`;
+      const wash = shade.strength ? `<path d="${part.d}" fill="var(--${shade.color})" fill-opacity="${shade.strength}"/>` : '';
+      return `<path d="${part.d}" fill="${fill}"/>${wash}<path d="${part.d}" fill="url(#shade)"${stroke}/>`;
     }).join('');
     return `<g class="wob wob${f}">${inner}</g>`;
   }).join('');

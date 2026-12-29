@@ -13,7 +13,7 @@ const hsl = { h: 0, s: 0, l: 0 };
 export function tone(color: Color, look: Look3D): Color {
   if (look !== 'real') return color;
   color.getHSL(hsl);
-  return color.setHSL(hsl.h, hsl.s * 0.62, hsl.l * 0.72);
+  return color.setHSL(hsl.h, hsl.s * 0.84, hsl.l * 0.84);
 }
 
 export const paint = (hex: string, look: Look3D): Color => tone(new Color(hex), look);
@@ -22,7 +22,7 @@ export const inkPaint = (ink: Ink, look: Look3D): Color => paint(solidColor(ink)
 /** White paper inside an outline: pale things, with a hint of whose they are. */
 export function shapePaint(fill: Ink, ink: Ink | null, look: Look3D): Color {
   if (fill !== 'paper') return inkPaint(fill, look);
-  if (ink === 'blue') return new Color(look === 'real' ? '#a4a6a4' : look === 'blocks' ? '#c9ccd0' : '#d6d9de');
-  const base = new Color(look === 'real' ? '#a9a79f' : look === 'blocks' ? '#e4e0d4' : '#efeadf');
+  if (ink === 'blue') return new Color(look === 'real' ? '#c2c8ce' : look === 'blocks' ? '#c9ccd0' : '#d6d9de');
+  const base = new Color(look === 'real' ? '#cfcabd' : look === 'blocks' ? '#e4e0d4' : '#efeadf');
   return ink ? base.lerp(new Color(solidColor(ink)), look === 'real' ? 0.13 : 0.2) : base;
 }

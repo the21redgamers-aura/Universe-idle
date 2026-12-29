@@ -27,6 +27,8 @@ export interface LandDef {
   /** Leaves and grass blades. No grass where it is 0. */
   leaf: string;
   grass: number;
+  /** Colors of the flowers between the blades. */
+  flowers: readonly string[];
   /** How high the mountains at the end of the world are. From 1 on they have snow. */
   peaks: number;
   tree: 'pine' | 'palm' | 'round' | 'cactus' | 'crystal' | 'none';
@@ -35,18 +37,20 @@ export interface LandDef {
   day: [string, string];
   night: [string, string];
   stars?: true;
+  /** What hangs in the sky there: its color and that of its clouds. */
+  planet?: [string, string];
 }
 
 export const LANDS: Record<Biome, LandDef> = {
-  meadow: { ground: '#7fae4e', patch: '#94bd58', hills: '#6a9c56', far: '#8fa6b4', rock: '#8c8f94', leaf: '#3f7a43', grass: 1, peaks: 1, tree: 'pine', trees: 60, day: ['#4f9be8', '#dcecf5'], night: ['#101a38', '#4c5a86'] },
-  savanna: { ground: '#c9ad58', patch: '#b59a48', hills: '#b0934f', far: '#a79a92', rock: '#96826c', leaf: '#7e8d3c', grass: 0.8, peaks: 0.35, tree: 'round', trees: 24, day: ['#5aa7e6', '#f7e3bb'], night: ['#1a1a3a', '#7a5a70'] },
-  desert: { ground: '#e2c07e', patch: '#d8b06a', hills: '#d3a662', far: '#c39a78', rock: '#b08a62', leaf: '#5d8a4a', grass: 0.06, peaks: 0.45, tree: 'cactus', trees: 18, day: ['#4c9ce0', '#fae6bd'], night: ['#141a3c', '#6d587c'] },
-  snow: { ground: '#eef3f8', patch: '#dbe6f0', hills: '#d4e0ec', far: '#a9bccd', rock: '#8e9aa6', leaf: '#5e8a78', grass: 0.08, peaks: 1.25, tree: 'pine', trees: 60, day: ['#76b2e4', '#eaf4fb'], night: ['#0e1b3a', '#4c6f92'] },
-  jungle: { ground: '#5f9a42', patch: '#75ab48', hills: '#3f7f42', far: '#6d9a8c', rock: '#7c8578', leaf: '#2f7d3d', grass: 1, peaks: 0.7, tree: 'palm', trees: 46, day: ['#3f9fd8', '#d8f2e4'], night: ['#0c2036', '#3c6a70'] },
-  moon: { ground: '#a59a94', patch: '#948983', hills: '#857a78', far: '#6b6470', rock: '#7d7470', leaf: '#b8aca0', grass: 0, peaks: 0.6, tree: 'none', trees: 0, day: ['#080a18', '#2a2748'], night: ['#080a18', '#2a2748'], stars: true },
-  crystal: { ground: '#7a5aa8', patch: '#8a68ba', hills: '#5d4590', far: '#4a3a7c', rock: '#8e6cc4', leaf: '#d46ac8', grass: 0.25, peaks: 0.9, tree: 'crystal', trees: 40, day: ['#120a2c', '#7a3a8c'], night: ['#120a2c', '#7a3a8c'], stars: true },
-  deep: { ground: '#3f74ae', patch: '#4a82bc', hills: '#2f5c98', far: '#274c86', rock: '#6f9cd0', leaf: '#6fe0d0', grass: 0.2, peaks: 0.8, tree: 'crystal', trees: 26, day: ['#061838', '#2f7ab8'], night: ['#061838', '#2f7ab8'], stars: true },
-  paper: { ground: '#d8bd8a', patch: '#e2ca9a', hills: '#c4a26c', far: '#b89a78', rock: '#a88a62', leaf: '#8a9a4e', grass: 0.35, peaks: 0.6, tree: 'round', trees: 26, day: ['#e8b87a', '#fbeccb'], night: ['#e8b87a', '#fbeccb'] },
+  meadow: { ground: '#79bb47', patch: '#9bd158', hills: '#58a653', far: '#86a9c9', rock: '#8f96a3', leaf: '#2f8a45', flowers: ['#ffffff', '#ffd23f', '#ff7a8a'], grass: 1, peaks: 1, tree: 'pine', trees: 60, day: ['#2f8df0', '#d6efff'], night: ['#0c1740', '#46589c'] },
+  savanna: { ground: '#dcb850', patch: '#c9a644', hills: '#c99d4c', far: '#b9938c', rock: '#a08368', leaf: '#8ba336', flowers: ['#ff9a3c', '#fff1b8'], grass: 0.8, peaks: 0.35, tree: 'round', trees: 24, day: ['#3d9cf0', '#ffe8ba'], night: ['#17183f', '#8a5a80'] },
+  desert: { ground: '#f0c97c', patch: '#e6b96a', hills: '#dfa45e', far: '#cf9070', rock: '#c08c5c', leaf: '#4f9a52', flowers: ['#ff6fa0'], grass: 0.06, peaks: 0.45, tree: 'cactus', trees: 18, day: ['#2f94ec', '#ffebc2'], night: ['#111a44', '#76588c'] },
+  snow: { ground: '#f2f7fd', patch: '#dbe9f7', hills: '#d0e0f0', far: '#9db8d4', rock: '#8a98aa', leaf: '#3f8a76', flowers: [], grass: 0.08, peaks: 1.25, tree: 'pine', trees: 60, day: ['#4fa3ee', '#e4f4ff'], night: ['#0a1944', '#4a78a6'] },
+  jungle: { ground: '#5cae3e', patch: '#7cc446', hills: '#33924a', far: '#5fa59c', rock: '#7c8a80', leaf: '#239047', flowers: ['#ff5f8f', '#ffb02e', '#c86bff'], grass: 1, peaks: 0.7, tree: 'palm', trees: 46, day: ['#259ae6', '#d2f7ec'], night: ['#092238', '#36787c'] },
+  moon: { ground: '#aba8bf', patch: '#9a96b0', hills: '#7f7b9c', far: '#5b5686', rock: '#8a86a4', leaf: '#b8aca0', flowers: [], grass: 0, peaks: 0.6, tree: 'none', trees: 0, day: ['#050818', '#2f2c62'], night: ['#050818', '#2f2c62'], stars: true, planet: ['#2f7fe0', '#eaf6ff'] },
+  crystal: { ground: '#7c55c6', patch: '#9268da', hills: '#5c3dab', far: '#4a3292', rock: '#a176ea', leaf: '#ff70d2', flowers: ['#7af0ff', '#ffe27a'], grass: 0.25, peaks: 0.9, tree: 'crystal', trees: 40, day: ['#130a3a', '#a141ab'], night: ['#130a3a', '#a141ab'], stars: true, planet: ['#ff8a5c', '#ffd9a0'] },
+  deep: { ground: '#317ac8', patch: '#3f90de', hills: '#2560ae', far: '#1f4f9c', rock: '#74abe6', leaf: '#62f0dc', flowers: ['#ffd75e', '#ff8fd0'], grass: 0.2, peaks: 0.8, tree: 'crystal', trees: 26, day: ['#04123a', '#2a8ad2'], night: ['#04123a', '#2a8ad2'], stars: true, planet: ['#8a5cf0', '#e6c8ff'] },
+  paper: { ground: '#e4c583', patch: '#efd699', hills: '#cfa666', far: '#c39c78', rock: '#b08d62', leaf: '#93a648', flowers: ['#4f7be8', '#e85a4f'], grass: 0.35, peaks: 0.6, tree: 'round', trees: 26, day: ['#f0b56a', '#fff0cc'], night: ['#f0b56a', '#fff0cc'] },
 };
 
 export const AIR: Record<Biome | 'rain', AirDef> = {
