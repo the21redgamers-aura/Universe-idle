@@ -93,6 +93,21 @@ export function wallArt(id: string): Doodle {
   return art;
 }
 
+const rubble = new Map<string, Doodle>();
+/** A lump of that wall, about 26 wide around 0,0, in one of the colors the wall is painted in. */
+export function rubbleArt(id: string, which: number): Doodle {
+  const paints = [...new Set(wallArt(id).shapes.filter((s) => s.closed && s.fill).map((s) => s.fill!))];
+  // Mostly what walls are made of, now and then a bit of the pretty parts.
+  const paint = which % 3 === 0 ? paints[(which / 3) % paints.length] : paints[0];
+  const key = `${paint}/${which % 2}`;
+  let art = rubble.get(key);
+  if (!art) {
+    const points = which % 2 ? [-13, 5, -9, -9, 4, -11, 13, -3, 9, 9, -4, 10] : [-14, 7, -13, -7, 12, -9, 14, 6];
+    rubble.set(key, (art = doodle((p) => p.shape(points, { fill: paint }), 'red')));
+  }
+  return art;
+}
+
 /** One gag per wall: these pile up on it while it breaks. Each is about 30 wide, around 0,0. */
 const GAGS: Record<string, (p: Pen) => void> = {
   ...SPACE_GAGS,

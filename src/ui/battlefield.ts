@@ -23,7 +23,8 @@ import { HAND_WORDS, HANDS, STUNT, STUNTS, type Hand } from '../data/stunts.ts';
 import { stuntHere } from '../engine/stunts.ts';
 import type { Catch, Raid, Slam, Snack } from '../engine/raids.ts';
 import { saucerArt } from './art/space.ts';
-import { gagArt, wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
+import { gagArt, rubbleArt, wallArt, WALL_HEIGHT, WALL_WIDTH } from './art/walls.ts';
+import { FALL, gone, stoneAt } from './collapse.ts';
 import { captainOnFoot, finaleArt, lookOf, projectileArt, goldenArt, weaponArt } from './art/looks.ts';
 import { figureCounts, formation, ROW_STEP, type Formation, type Slot } from './formation.ts';
 import { drawDiorama } from './diorama.ts';
@@ -268,6 +269,10 @@ export class Battlefield {
   /** What the ruler threw, and what happened to it: 0 is still coming, or when Guy hit it. */
   /** The last place that was taken. */
   private won = { at: -1e9, big: false, party: false };
+  /** When the last wall hit the ground. */
+  private crashed = -1e9;
+  /** The capital wall that is coming down right now. */
+  private fall: { territory: Territory; ruler: { art: Doodle; feet: number }; at: number; x: number; scale: number; dusty: boolean } | null = null;
   private machineHit = { at: -1e9, big: false };
   private giantAt = -1e9;
 
@@ -321,6 +326,7 @@ export class Battlefield {
   /** Call when the game was swapped for another one (restore, erase). */
   reset(): void {
     this.squad = null;
+    this.fall = null;
     this.leaving = [];
     this.raid = null;
     this.effects = [];
@@ -1111,14 +1117,22 @@ export class Battlefield {
     else if (event.type === 'built') this.giantAt = now;
     else if (event.type === 'fired') this.giantFires();
     else if ((event.type === 'captured' || event.type === 'worldRetaken') && this.squad) {
-      if (event.type === 'captured' && (event.how === 'nuke' || event.capital)) {
+      const calm = now - this.won.at > PARTY.calmMs;
+      const falls = event.type === 'captured' && event.capital && this.squad.territory.capital && calm && !this.motion.still;
+      if (falls) this.fall = { territory: this.squad.territory, ruler: this.ruler(this.squad.territory), at: now, ...this.wallPlace(), dusty: false };
+      else if (event.type === 'captured' && (event.how === 'nuke' || event.capital)) {
         for (const side of [-1, 0, 1]) this.add({ kind: 'poof', x: this.width * (0.81 + side * 0.07), y: this.height * GROUND, vx: side * 50, vy: -6, size: this.height * 0.17, turn: 0, life: 800 });
       }
-      if (event.type === 'captured') this.won = { at: now, big: event.capital, party: now - this.won.at > PARTY.calmMs };
+      if (event.type === 'captured') this.won = { at: falls ? now + FALL.shiverMs + FALL.dropMs : now, big: event.capital, party: calm };
       this.squad.leftAt = now;
       this.leaving = [...this.leaving, this.squad].slice(-2);
       this.squad = null;
     }
+  }
+
+  /** Milliseconds until the wall that is coming down lies flat, or 0 without one. */
+  get fallLeft(): number {
+    return this.fall ? Math.max(0, this.fall.at + FALL.shiverMs + FALL.dropMs - performance.now()) : 0;
   }
 
   /** Everything flies at once. */
@@ -1253,6 +1267,11 @@ export class Battlefield {
     const sinceMega = now - this.landed;
     if (this.motion.shake && !this.motion.still && sinceMega < COMBO.shakeMs) {
       const push = this.shaken = Math.sin(sinceMega / 26) * 6 * (1 - sinceMega / COMBO.shakeMs);
+      ctx.translate(push, -push * 0.6);
+    }
+    const sinceCrash = now - this.crashed;
+    if (this.motion.shake && !this.motion.still && sinceCrash < COMBO.shakeMs) {
+      const push = this.shaken = Math.sin(sinceCrash / 26) * 5 * (1 - sinceCrash / COMBO.shakeMs);
       ctx.translate(push, -push * 0.6);
     }
     this.sprites.floor = this.height * GROUND - 3;
@@ -1566,13 +1585,13 @@ export class Battlefield {
   /** How happy everybody is about the place they just took: 1 at first, then less. */
   private joy(): number {
     const since = this.now - this.won.at;
-    return !this.won.party || this.motion.still || since > PARTY.jumpMs ? 0 : 1 - since / PARTY.jumpMs;
+    return !this.won.party || this.motion.still || since < 0 || since > PARTY.jumpMs ? 0 : 1 - since / PARTY.jumpMs;
   }
 
   /** It drops out of the sky, stands there for a moment, and gets folded for the next place. */
   private drawOurFlag(frame: number): void {
     const since = this.now - this.won.at;
-    if (since > PARTY.flagMs) return;
+    if (since < 0 || since > PARTY.flagMs) return;
     const { still } = this.motion;
     const fall = still ? 0 : (1 - clamp(since / PARTY.dropMs, 0, 1) ** 2) * this.height * 0.9;
     const landed = since - PARTY.dropMs;
@@ -1587,7 +1606,7 @@ export class Battlefield {
   /** Bits of paper in the air. Where each one is follows from the time, so there is nothing to keep. */
   private drawPaper(): void {
     const since = this.now - this.won.at;
-    if (!this.won.party || this.motion.still || since > PARTY.paperMs) return;
+    if (!this.won.party || this.motion.still || since < 0 || since > PARTY.paperMs) return;
     const { ctx } = this;
     const inks = [COLORS.blue, COLORS.yellow, COLORS.red, COLORS.green];
     const t = since / 1000;
@@ -1682,7 +1701,8 @@ export class Battlefield {
     const members = Array.from({ length: count }, (_, i) => ({
       x: i / (count - 1), row: (i * 2) % 3, phase: (i * 0.37) % 1,
     })).sort((a, b) => b.row - a.row);
-    return { territory, art, members, born: this.now, leftAt: 0 };
+    // They wait until the dust of the last wall has settled.
+    return { territory, art, members, born: this.fall ? Math.max(this.now, this.fall.at + FALL.runMs) : this.now, leftAt: 0 };
   }
 
   /** Uninvited guests come first, unless a siege is on. */
@@ -1699,7 +1719,8 @@ export class Battlefield {
     if (!target) this.squad = null;
     this.leaving = this.leaving.filter((squad) => this.now - squad.leftAt < 2300);
     for (const squad of this.leaving) this.drawSquad(squad, frame);
-    if (!this.squad) return this.drawParty(frame);
+    if (this.fall) this.drawFall(frame);
+    if (!this.squad) return this.fall ? undefined : this.drawParty(frame);
     // Whoever lives here is behind the boxes right now.
     const hidden = this.raid !== null && this.raid.kind !== 'throw';
     if (this.squad.territory.capital) this.drawWall(this.squad.territory, frame);
@@ -1732,6 +1753,7 @@ export class Battlefield {
   }
 
   private drawSquad(squad: Squad, frame: number): void {
+    if (this.now < squad.born) return;
     const unit = this.enemyUnit();
     const groundY = this.height * GROUND;
     const gone = squad.leftAt > 0 ? (this.now - squad.leftAt) / 1000 : -1;
@@ -1849,6 +1871,60 @@ export class Battlefield {
     this.drawSpot(frame);
   }
 
+  /** Down it goes, with everything that was stuck to it, and the ruler rides on top. */
+  private drawFall(frame: number): void {
+    const { territory, ruler, at, x, scale } = this.fall!;
+    const ms = this.now - at;
+    if (ms >= FALL.endMs || this.motion.still) {
+      this.fall = null;
+      return;
+    }
+    const { ctx } = this;
+    const groundY = this.height * GROUND;
+    const share = gone(ms);
+    const sunk = share * (WALL_HEIGHT + 40) * scale;
+    const top = ruler.feet * scale;
+    const landed = sunk >= top;
+    if (!landed) this.put(ruler.art, x, groundY - top + sunk, scale * RULER_SIZE, frame, { flip: true, turn: Math.sin(ms / 60) * 0.12 });
+    if (share < 1) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, this.width, groundY + 2);
+      ctx.clip();
+      this.put(wallArt(territory.id), x + Math.sin(ms / 24) * 2.5 * scale * (1 - share), groundY + sunk, scale, frame, { turn: share * FALL.lean });
+      ctx.restore();
+    }
+    for (let i = 0; i < FALL.stones + FALL.gags; i++) {
+      const stone = stoneAt(i + 1, ms, WALL_WIDTH, WALL_HEIGHT);
+      if (!stone) continue;
+      const art = i < FALL.stones ? rubbleArt(territory.id, i) : gagArt(territory.id);
+      const depth = stone.near * scale;
+      this.put(art, x + stone.x * scale, groundY - (stone.y + 7) * scale + (this.scene() ? 0 : depth * 0.12), stone.size * scale, (frame + i) % WOBBLE_FRAMES, { turn: stone.turn, depth });
+    }
+    if (landed) this.drawLoser(ruler.art, x, scale, ms, frame);
+    if (!this.fall!.dusty && share > 0.35) {
+      this.fall!.dusty = true;
+      this.crashed = this.now;
+      for (const side of [-1.5, -1, 1, 1.5]) this.add({ kind: 'poof', x: x + side * 46 * scale, y: groundY - 4 * scale, vx: side * 60, vy: -14, size: 40 * scale, turn: 0, life: 700 });
+    }
+  }
+
+  /** The ruler without a wall: dizzy, then a white flag, then gone. */
+  private drawLoser(art: Doodle, x: number, scale: number, ms: number, frame: number): void {
+    const size = scale * RULER_SIZE;
+    const running = Math.max(0, ms - FALL.runMs) / 1000;
+    const atX = x + running * running * this.width * 0.55;
+    const landedMs = ms - FALL.shiverMs - FALL.dropMs;
+    const hop = running > 0 ? Math.abs(Math.sin(running * 13)) * 12 : Math.max(0, Math.sin(clamp(landedMs / 260, 0, 1) * Math.PI)) * 16;
+    const y = this.height * GROUND - hop * size;
+    const squash = landedMs < 0 || landedMs > 420 ? 0 : Math.cos(landedMs / 48) * Math.exp(-landedMs / 110) * 0.22;
+    const depth = 14 * scale;
+    this.put(art, atX, y, size, frame, { flip: running === 0, turn: running > 0 ? 0 : Math.sin(ms / 230) * 0.09, stretch: 1 - squash, depth, stride: running > 0 ? Math.sin(this.now / 70) : 0 });
+    this.put(flagArt(), atX + 26 * size, y - 55 * size, size * 0.9, frame, { depth, turn: Math.sin(this.now / 90) * 0.22 });
+    const [overX, overY] = this.scene()?.project(atX, y + art.box[1] * size, depth) ?? [atX, y + art.box[1] * size];
+    this.drawDizzy(overX, overY, 100 * size, 0);
+  }
+
   private drawSpot(frame: number): void {
     const { ctx } = this;
     const weak = this.weakSpot();
@@ -1948,7 +2024,7 @@ export class Battlefield {
           if (shot.mega) {
             this.landed = this.now;
             // Dust rolls away to both sides.
-            for (const side of [-1, 1]) this.add({ kind: 'poof', x: shot.toX + side * this.enemyUnit() * 0.5, y: this.height * GROUND - this.enemyUnit() * 0.12, vx: side * 90, vy: -14, size: this.enemyUnit() * 0.6, turn: 0, life: 650 });
+            for (const side of [-1, 1]) this.add({ kind: 'poof', x: shot.toX + side * this.enemyUnit() * 0.5, y: this.height * GROUND - this.enemyUnit() * 0.12, vx: side * 90, vy: -14, size: this.enemyUnit() * 0.34, turn: 0, life: 650 });
           }
         } else this.add({ kind: 'star', x: shot.toX, y: shot.toY, vx: 0, vy: -30, size: 9, turn: random(0, TAU), life: 220 });
         return false;

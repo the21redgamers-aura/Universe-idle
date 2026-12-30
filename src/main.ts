@@ -433,7 +433,11 @@ game.onEvent((event) => {
     }
     case 'captured': {
       const territory = conquestOrder(state)[event.position];
-      sound.play(event.how === 'nuke' ? 'poof' : event.capital ? 'fanfare' : 'paper');
+      const wait = battlefield.fallLeft;
+      if (wait > 0) {
+        sound.play('crumble');
+        setTimeout(() => sound.play('fanfare'), wait);
+      } else sound.play(event.how === 'nuke' ? 'poof' : event.capital ? 'fanfare' : 'paper');
       ui.say(`${territory.name} is yours!`);
       field.postcard(event.position);
       // A page nobody in the family ever saw.

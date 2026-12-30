@@ -3,7 +3,7 @@
 import { Band } from './music.ts';
 
 export type SoundName =
-  | 'bonk' | 'weak' | 'buy' | 'upgrade' | 'paper' | 'fanfare' | 'goose' | 'drop' | 'claim' | 'lose' | 'poof' | 'siege' | 'return' | 'unveil' | 'mega' | 'thud' | 'tap' | 'nudge';
+  | 'bonk' | 'weak' | 'buy' | 'upgrade' | 'paper' | 'fanfare' | 'goose' | 'drop' | 'claim' | 'lose' | 'poof' | 'siege' | 'return' | 'unveil' | 'mega' | 'thud' | 'tap' | 'nudge' | 'crumble';
 
 /** Shortest time between two of the same sound, so nothing turns into a buzz. */
 const GAP_MS: Partial<Record<SoundName, number>> = { bonk: 45, weak: 45, buy: 60, paper: 200, fanfare: 600 };
@@ -185,6 +185,12 @@ export class Sound {
         // The same rock, and only grass.
         this.tone('sine', 110 * shift, 50, 0, 0.14, 0.2);
         this.hiss(380, 0.7, 0, 0.07, 0.14);
+        break;
+      case 'crumble':
+        // A lot of wall, then the ground, then the last few stones. The trumpets wait for it.
+        this.hiss(260, 0.5, 0.1, 0.9, 0.4);
+        this.tone('sine', 95, 34, 0.6, 0.6, 0.5);
+        [0.32, 0.48, 0.8, 1.02, 1.17].forEach((at, i) => this.tone('triangle', 300 - i * 28, 90, at, 0.09, 0.2));
         break;
       case 'siege':
         [196, 262, 330].forEach((pitch, i) => this.kazoo(pitch, i * 0.12, 0.14));
